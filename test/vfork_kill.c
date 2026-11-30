@@ -1,7 +1,8 @@
-/* vfork_kill [runs] [zero]: a vfork child is SIGKILLed at a random point from its creation on, so some die before their
- * thread setup or while holding a lock of the translator's; the rest exec /bin/true. The parent must go on: set a
- * handler, create a thread, vfork again, exit. zero kills at once, mostly before the child's thread setup. Same output
- * natively and translated: "PASS" as the last line. */
+/* vfork_kill [runs] [zero|random] [outside]: a vfork child is SIGKILLed at a random point from its creation on, so
+ * some die before their thread setup or while holding a lock of the translator's; the rest exec /bin/true. The parent
+ * must go on: set a handler, create a thread, vfork again, exit. zero kills at once, mostly before the child's thread
+ * setup. With outside the killer is another process (forked first), whose kills the translator of this one does not
+ * see. Same output natively and translated: "PASS" as the last line. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <pthread.h>
@@ -10,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -20,7 +22,11 @@
 
 struct args { uint64_t flags, pidfd, child_tid, parent_tid, exit_signal, stack, stack_size, tls; };
 
-static volatile int child_tid, delay, killed;
+/* Shared with the killer, which may be another process. */
+static struct { volatile int child_tid, delay, killed; } *sh;
+#define child_tid (sh->child_tid)
+#define delay (sh->delay)
+#define killed (sh->killed)
 static char *const targv[] = {"true", 0};
 static char *const tenv[] = {0};
 
@@ -67,8 +73,15 @@ static void *nothing(void *a) { return a; }
 
 int main(int argc, char **argv) {
     int runs = argc > 1 ? atoi(argv[1]) : 300, zero = argc > 2 && !strcmp(argv[2], "zero"), by_kill = 0, by_exec = 0, bad = 0, st;
+    int outside = argc > 3 && !strcmp(argv[3], "outside");
     pthread_t k, t;
-    if (pthread_create(&k, 0, killer, 0)) return 2;
+    pid_t kp = 0;
+    sh = mmap(0, sizeof *sh, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    if (sh == MAP_FAILED) return 2;
+    if (outside) {
+        if ((kp = fork()) < 0) return 2;
+        if (kp == 0) { killer(0); _exit(0); }
+    } else if (pthread_create(&k, 0, killer, 0)) return 2;
     srand(getpid()); /* vfork_kill.sh retries a run: each must draw new delays. */
     for (int i = 0; i < runs; i++) {
         /* Most kills land in the first few tens of microseconds. */
@@ -84,7 +97,8 @@ int main(int argc, char **argv) {
         else { printf("FAIL child status %#x\n", st); bad = 1; }
     }
     __atomic_store_n(&child_tid, -1, __ATOMIC_RELEASE);
-    pthread_join(k, 0);
+    if (outside) waitpid(kp, &st, 0);
+    else pthread_join(k, 0);
     printf("ok %d killed, %d exec'ed\n", by_kill, by_exec);
 
     /* A handler change waits for children that have not copied the handlers yet: a dead one must not count. */

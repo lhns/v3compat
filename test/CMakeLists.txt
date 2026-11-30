@@ -84,6 +84,7 @@ shape(clone3 clone3.c)
 shape(vfork_sig vfork_sig.c)
 shape(vfork_exit vfork_exit.c)
 shape(vfork_kill vfork_kill.c)
+shape(vfork_sigign vfork_sigign.c)
 add_executable(selfprobe_nopie selfprobe.c)
 target_link_options(selfprobe_nopie PRIVATE -no-pie)
 target_compile_options(selfprobe_nopie PRIVATE -fno-pie)
@@ -295,6 +296,14 @@ foreach(k dyn static spie)
   set_tests_properties(vfork-sig-${k} vfork-sig-term-${k} PROPERTIES TIMEOUT 60)
 endforeach()
 v3test(vfork-sig-native stdout-has PASS exit 0 -- $<TARGET_FILE:vfork_sig_static>)
+# A vfork child sent a signal it ignores or handles before its exec must not die of it.
+foreach(k dyn static spie)
+  foreach(m ign handler)
+    v3test(vfork-sigign-${m}-${k} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:vfork_sigign_${k}> 30 ${m})
+    set_tests_properties(vfork-sigign-${m}-${k} PROPERTIES TIMEOUT 60)
+  endforeach()
+endforeach()
+v3test(vfork-sigign-native stdout-has PASS exit 0 -- $<TARGET_FILE:vfork_sigign_static> 30 ign)
 
 # A process ending while a thread waits in vfork must not wait for the child.
 foreach(k dyn static spie)
@@ -304,10 +313,16 @@ endforeach()
 v3test(vfork-exit-native stdout-has PASS exit 0 -- $<TARGET_FILE:vfork_exit_static> 3)
 add_test(NAME vfork-exit-load COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/vfork_exit_load.sh" ${RUN} $<TARGET_FILE:vfork_exit_dyn> 60)
 set_tests_properties(vfork-exit-load PROPERTIES TIMEOUT 200)
-# vfork children SIGKILLed at any point, in their thread init too: the parent goes on, or ends cleanly if one
-# died holding a DynamoRIO lock, never hangs or crashes.
+# vfork children SIGKILLed at any point, in their thread init too: the parent goes on. Killed from another process,
+# one that died holding a DynamoRIO lock may end the process cleanly (status 89), never hang or crash it.
 add_test(NAME vfork-kill COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/vfork_kill.sh" ${RUN} $<TARGET_FILE:vfork_kill_dyn> 50)
 set_tests_properties(vfork-kill PROPERTIES TIMEOUT 60)
+# A process ending, by a fault or an exit, while a vfork child shares its memory: native's status, the child unharmed.
+add_executable(group_end group_end.c)
+target_link_libraries(group_end PRIVATE pthread)
+add_test(NAME vfork-group-end COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/vfork_group_end.sh" ${RUN} $<TARGET_FILE:group_end> 5)
+add_test(NAME vfork-group-end-native COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/vfork_group_end.sh" env $<TARGET_FILE:group_end> 5)
+set_tests_properties(vfork-group-end vfork-group-end-native PROPERTIES TIMEOUT 200 RESOURCE_LOCK group_end)
 # vfork-like syscalls that fail: the lock DynamoRIO takes for a vfork child must be given back without one.
 add_executable(vfork_fail vfork_fail.c)
 target_link_libraries(vfork_fail PRIVATE pthread)
