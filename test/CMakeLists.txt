@@ -220,6 +220,8 @@ v3test(regstress-control exit 77 -- ${RUN} -- $<TARGET_FILE:regstress> 8 10 bads
 v3test(regstress-xlsig stdout-has ok exit 0 -- ${RUN} -- $<TARGET_FILE:regstress> 8 10 xlsig jit)
 # SIGXCPU the kernel raises (kio.h): DynamoRIO took it for undelayable and crashed when it arrived in its own code.
 v3test(regstress-kio stdout-has ok exit 0 -- ${RUN} -- $<TARGET_FILE:regstress> 8 10 kio jit)
+# The scalar FMA sites in mmap'd code, signals from the kernel and from threads, every ymm and the GPRs checked.
+v3test(regstress-fmajit stdout-has ok exit 0 -- ${RUN} -- $<TARGET_FILE:regstress> 8 10 fmajit sig kio)
 # Those signals sent from outside to a process with no handler: it still dies of each.
 add_executable(killed killed.c)
 v3test(killed stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:killed>)

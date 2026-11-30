@@ -1,6 +1,6 @@
 // fma_inline: the scalar FMA forms (vf{,n}m{add,sub}{132,213,231}{sd,ss}, xmm destination) against silicon.
-//   fma_inline gen FILE    natively: runs every case and records the results (needs FMA; exit 77 without)
-//   fma_inline check FILE  under the client, inline and with V3COMPAT_HELPERS_ONLY=1: every record must match
+//   fma_inline gen FILE [SEED]    natively: runs every case and records the results (needs FMA; exit 77 without)
+//   fma_inline check FILE [SEED]  under the client, inline and with V3COMPAT_HELPERS_ONLY=1: every record must match
 //   fma_inline segv        a memory source on an unmapped page: SIGSEGV at the instruction, every register intact
 // A record is the whole ymm result (the destination's upper half must be zeroed, the kept upper bits of the low half
 // preserved), the whole MXCSR, and for an unmasked exception the SIGFPE's si_code and MXCSR. Operands sit at each
@@ -68,7 +68,7 @@ static const form_t forms[] = {
 #define NFORM ((int)(sizeof forms / sizeof forms[0]))
 static const char *shape_name[NSHAPE] = {"reg", "mem", "dst=vvvv", "dst=rm", "all-same", "mem[rcx]"};
 
-static uint64_t rs = 88172645463325252ull;
+static uint64_t rs = 88172645463325252ull, seed;
 static uint64_t rnd(void) { rs ^= rs << 13; rs ^= rs >> 7; rs ^= rs << 17; return rs * 0x2545F4914F6CDD1Dull; }
 
 #define P2D(k) ((uint64_t)((k) + 1023) << 52)
@@ -182,7 +182,7 @@ static void hex(const uint8_t *p, int n) { for (int i = n - 1; i >= 0; i--) prin
 // Calls cb(f, shape, case) for every case in a fixed order.
 typedef void (*cb_t)(const form_t *, int, const cas_t *, int);
 static void cases(cb_t cb) {
-    rs = 88172645463325252ull;
+    rs = 88172645463325252ull ^ (seed * 0x9e3779b97f4a7c15ull);
     for (int fi = 0; fi < NFORM; fi++) {
         const form_t *f = &forms[fi];
         int dbl = f->dbl;
@@ -330,6 +330,7 @@ int main(int argc, char **argv) {
     sigaction(SIGFPE, &sa, NULL);
     if (strcmp(argv[1], "segv") == 0) return segv();
     if (argc < 3) return 2;
+    if (argc > 3) seed = strtoull(argv[3], NULL, 0);
     checking = strcmp(argv[1], "check") == 0;
     fp = fopen(argv[2], checking ? "rb" : "wb");
     if (fp == NULL) { perror("fopen"); return 2; }
