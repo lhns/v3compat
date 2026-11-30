@@ -1,16 +1,9 @@
-# One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
-# /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-ab bash bench/ab.sh 6
-duck bash lab/stress.sh duck 240
-siga bash lab/stress.sh sig 434
-sigb bash lab/stress.sh sig 433
-sigc bash lab/stress.sh sig 433
-regc bash lab/stress.sh regc 340
-regd bash lab/stress.sh regd 340
-shorta bash lab/stress.sh short 1500
-shortb bash lab/stress.sh short 1500
-shortc bash lab/stress.sh short 1500
-# The javac crash under any client (plan, Open items): uncomment on a lab branch.
-# javac bash lab/javac.sh 8
-# vfork_exit and a lost SIGCHLD, base (origin/main) against this branch, EPYC 7763 only: over-launch, most runners skip.
-# ab-vfx bash lab/vfxab.sh 500
+# lab-perf-profile: where time goes with traces off, and cheap DR option variants.
+ladder1 bash lab/prof.sh ladder 3
+ladder2 bash lab/prof.sh ladder 3
+perf1 bash lab/prof.sh perf
+perf2 bash lab/prof.sh perf
+optsa1 WL="duck42 duckcomp node0 javaver jitjs" OPTS='base=;sbibt=-shared_bb_ibt_tables;r2s0=-ro2sandbox_threshold 0;nohwcc=-no_hw_cache_consistency;heap=-heap_commit_increment 64K' bash lab/prof.sh opts 6
+optsa2 WL="duck42 duckcomp node0 javaver jitjs" OPTS='base=;sbibt=-shared_bb_ibt_tables;r2s0=-ro2sandbox_threshold 0;nohwcc=-no_hw_cache_consistency;heap=-heap_commit_increment 64K' bash lab/prof.sh opts 6
+optsb1 WL="javac java" OPTS='base=;sbibt=-shared_bb_ibt_tables;r2s0=-ro2sandbox_threshold 0;nohwcc=-no_hw_cache_consistency;heap=-heap_commit_increment 64K' bash lab/prof.sh opts 3
+optsb2 WL="javac java" OPTS='base=;sbibt=-shared_bb_ibt_tables;r2s0=-ro2sandbox_threshold 0;nohwcc=-no_hw_cache_consistency;heap=-heap_commit_increment 64K' bash lab/prof.sh opts 3
