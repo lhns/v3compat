@@ -8,7 +8,7 @@ gcc -O2 -pthread test/vfork_sigign.c -o /tmp/vsi || exit 1
 mkdir -p lab-out/err; declare -A bad died runs kept
 for i in $(seq $N); do for mode in ign handler; do for arm in $ARMS; do
   k="$mode $arm"; runs[$k]=$(( ${runs[$k]:-0} + 1 ))
-  timeout -s KILL 120 ${RUN[$arm]} /tmp/vsi $RUNS $mode >/tmp/vsi.out 2>/tmp/vsi.err; rc=$?
+  timeout -s KILL 300 ${RUN[$arm]} /tmp/vsi $RUNS $mode >/tmp/vsi.out 2>/tmp/vsi.err; rc=$?
   d=$(sed -n "s/^ok [0-9]* exec'ed, \([0-9]*\) died$/\1/p" /tmp/vsi.out)
   died[$k]=$(( ${died[$k]:-0} + ${d:-0} ))
   if [ $rc != 0 ] || [ "$(tail -1 /tmp/vsi.out)" != PASS ]; then

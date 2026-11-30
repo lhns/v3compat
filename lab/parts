@@ -4,3 +4,5 @@ abvd1 ONLY="native fix diag" WHENS=pre EXTRA="diag=a38700d6d011fab53bf61745e14e3
 abvd2 ONLY="native fix diag" WHENS=pre EXTRA="diag=a38700d6d011fab53bf61745e14e3973ba864e8c" bash lab/vfw.sh 8 "segv ill abrt"
 abjs1 bash lab/jterm.sh 16
 abjs2 bash lab/jterm.sh 16
+abvs1 EXTRA="blocked=c03187b4f5384a75fb7faba1d0fdac3ca23d4202" bash lab/vsi.sh 8 40
+abvs2 EXTRA="blocked=c03187b4f5384a75fb7faba1d0fdac3ca23d4202" bash lab/vsi.sh 8 40
