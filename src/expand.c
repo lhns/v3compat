@@ -435,9 +435,10 @@ static void pending_operands(tls_t *t, uint32_t ex) {
 static uint64 fma_calls[256][4], fma_hits[256][4];
 static void vec_call(uint64 d) {
     tls_t *t = my_tls();
-    uint64 vres = *(uint64 *)(t->b.b + 16);
-    uint32_t vcsr = *(uint32_t *)(t->b.b + 24), vtag = *(uint32_t *)(t->b.b + 28);
-    t->b.b[28] = t->b.b[29] = t->b.b[30] = t->b.b[31] = 0;
+    uint64 vres = *(uint64 *)(t->b.b + 8);
+    uint32_t vcsr = *(uint32_t *)(t->b.b + 16);
+    uint32_t vtag = *(uint32_t *)(t->b.b + 24) == 0x5afe1234u && *(uint32_t *)(t->b.b + 28) == 0x19cdef01u;
+    if (vtag) *(uint64 *)(t->b.b + 24) = 0;
     uint fl = (uint)(d >> 24);
     uint8_t imm = (uint8_t)(d >> 16);
     if ((fl & D_NARROW) && !(fl & D_GPR))
@@ -767,7 +768,6 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
         }
     }
     I(INSTR_CREATE_vmovdqu(dc, FRAME(c), reg(ymm_of(d))));
-    I(INSTR_CREATE_mov_st(dc, SL(B + 28, OPSZ_4), OPND_CREATE_INT32(0)));   /* LAB: no FAST yet */
     I(INSTR_CREATE_mov_ld(dc, reg(DR_REG_RCX), tls_opnd(offsetof(tls_t, consts), OPSZ_8)));
 
     /* Phase 1. */
@@ -891,10 +891,12 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
     /* FAST: the rounding to float comes after the test, where it cannot raise OE or UE. */
     if (!dbl) I(INSTR_CREATE_vcvtsd2ss(dc, X(res), X(res), X(res)));
     /* LAB verify: record the result and MXCSR, and let the helper run and compare (vec_call). */
-    /* in b's upper half (the helper ignores it and zeroes it): result at +16, MXCSR at +24, tag at +28 */
-    I(INSTR_CREATE_vmovq(dc, SL(B + 16, OPSZ_8), X(res)));
-    I(INSTR_CREATE_vstmxcsr(dc, SL(B + 24, OPSZ_4)));
-    I(INSTR_CREATE_mov_st(dc, SL(B + 28, OPSZ_4), OPND_CREATE_INT32(1)));
+    /* in b (a scalar form reads only its element 0; the rest is dead from here): result at +8, MXCSR at +16, a 64-bit
+     * tag at +24 that no operand data has (a site past the per-block budget, on the plain helper path, leaves it as is) */
+    I(INSTR_CREATE_vmovq(dc, SL(B + 8, OPSZ_8), X(res)));
+    I(INSTR_CREATE_vstmxcsr(dc, SL(B + 16, OPSZ_4)));
+    I(INSTR_CREATE_mov_st(dc, SL(B + 24, OPSZ_4), OPND_CREATE_INT32(0x5afe1234)));
+    I(INSTR_CREATE_mov_st(dc, SL(B + 28, OPSZ_4), OPND_CREATE_INT32(0x19cdef01)));
     I(INSTR_CREATE_jmp(dc, opnd_create_instr(slow)));
     /* commit: keeps dst[127:64] ([127:32]) and zeroes the ymm upper half, as VEX.128 does */
     if (dbl) I(INSTR_CREATE_vmovsd_NDS(dc, reg(d), reg(d), X(res)));
