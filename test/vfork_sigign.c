@@ -2,7 +2,7 @@
  * /bin/true. With ign the parent ignores SIGTERM (set at run time), with handler it handles it; either way natively no
  * child dies of it: an ignored signal stays ignored in the child, and a handled one runs the handler there (shared
  * memory) and returns. With ign the sends go on past the exec (an ignored signal stays ignored there too); with handler
- * the child stops them and waits for the ones sent to arrive first, as exec resets a handled signal. Same output
+ * the child stops them and lets the last one sent arrive first, as exec resets a handled signal. Same output
  * natively and translated: "PASS" as the last line. */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -22,7 +22,7 @@
 
 struct args { uint64_t flags, pidfd, child_tid, parent_tid, exit_signal, stack, stack_size, tls; };
 
-static volatile int child_tid, handled, sent, stop_req, stop_ack, use_handler;
+static volatile int child_tid, handled, stop_req, stop_ack, use_handler;
 static char *const targv[] = {"true", 0};
 static char *const tenv[] = {0};
 
@@ -36,7 +36,13 @@ static __attribute__((noreturn)) void child(void) {
     if (use_handler) {
         __atomic_store_n(&stop_req, 1, __ATOMIC_RELEASE);
         while (!__atomic_load_n(&stop_ack, __ATOMIC_ACQUIRE)) __builtin_ia32_pause();
-        for (long i = 0; i < 50000000 && handled != sent; i++) __builtin_ia32_pause();
+        /* Standard signals do not queue: wait until none is pending, so each one sent is handled before the exec. */
+        for (long i = 0; i < 50000000; i++) {
+            unsigned long pend = 0;
+            __asm__ volatile("syscall" : "=a"(r) : "a"(SYS_rt_sigpending), "D"(&pend), "S"(8) : "rcx", "r11", "memory");
+            if (r != 0 || !(pend & (1ul << (SIGTERM - 1)))) break;
+            __builtin_ia32_pause();
+        }
     }
     __asm__ volatile("syscall" : "=a"(r) : "a"(SYS_execve), "D"("/bin/true"), "S"(targv), "d"(tenv) : "rcx", "r11", "memory");
     __asm__ volatile("syscall" : : "a"(SYS_exit_group), "D"(127) : "rcx", "r11", "memory");
@@ -71,14 +77,14 @@ static void *sender(void *a) {
             while (__atomic_load_n(&stop_req, __ATOMIC_ACQUIRE)) __builtin_ia32_pause();
             continue;
         }
-        if (t > 0 && kill(t, SIGTERM) == 0) sent++;
+        if (t > 0) kill(t, SIGTERM);
         else __builtin_ia32_pause();
     }
 }
 
 int main(int argc, char **argv) {
     int runs = argc > 1 ? atoi(argv[1]) : 300;
-    int by_sig = 0, by_exec = 0, bad = 0, st;
+    int by_sig = 0, by_exec = 0, bad = 0, st, aborted = 0, termed = 0;
     struct sigaction sa;
     pthread_t s;
     use_handler = argc > 2 && !strcmp(argv[2], "handler");
@@ -87,7 +93,7 @@ int main(int argc, char **argv) {
     if (sigaction(SIGTERM, &sa, 0)) return 2;
     if (pthread_create(&s, 0, sender, 0)) return 2;
     for (int i = 0; i < runs; i++) {
-        handled = sent = stop_ack = 0;
+        handled = stop_ack = 0;
         pid_t c = clone3_vfork();
         if (c < 0) { printf("FAIL clone3: %s\n", strerror(errno)); return 1; }
         __atomic_store_n(&child_tid, 0, __ATOMIC_RELEASE);
@@ -96,12 +102,15 @@ int main(int argc, char **argv) {
         if (WIFEXITED(st) && WEXITSTATUS(st) == 0) by_exec++;
         else {
             by_sig++;
+            if (WIFEXITED(st) && WEXITSTATUS(st) == 40) aborted++; /* the translator's "cannot handle" exit */
+            if (WIFSIGNALED(st) && WTERMSIG(st) == SIGTERM) termed++;
             if (by_sig <= 5) printf("FAIL child %d status %#x\n", i, st);
             bad = 1;
         }
     }
     __atomic_store_n(&child_tid, -1, __ATOMIC_RELEASE);
     pthread_join(s, 0);
+    printf("died: %d with status 40, %d of SIGTERM, %d otherwise\n", aborted, termed, by_sig - aborted - termed);
     printf("ok %d exec'ed, %d died\n", by_exec, by_sig);
     printf("%s\n", bad ? "FAILED" : "PASS");
     return bad;
