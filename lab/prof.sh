@@ -19,9 +19,11 @@ declare -A W=([duck42]="./duckdb -csv -noheader -c 'select 42'"
   [duckcomp]="./duckdb -csv -noheader -c 'select sum(range*range) from range(30000000)'"
   [node0]="node -e 0" [jitjs]="node bench/jit.js 8 1" [javaver]="java -XX:UseAVX=2 -version"
   [javac]="javac -J-XX:UseAVX=2 -d /tmp/jo bench/Bench.java" [java]="java -XX:UseAVX=2 -cp $B/classes Bench 8 1")
-one() { # key cmd: wall, user, sys, faults; digest of stdout
-  eval "/usr/bin/time -f '%e %U %S %F %R %c %w' -o /tmp/t timeout -k 10 1200 $2" >/tmp/o 2>/tmp/e; local rc=$?
-  echo "RESULT $1 rc=$rc wall,user,sys,majflt,minflt,invcs,vcs=$(tail -1 /tmp/t) out=$(grep -vE '^(round|total|micro) ' /tmp/o | sed -E 's/[0-9]+\.[0-9]+ (s|ms)//g' | sha256sum | cut -c1-10)"
+one() { # key cmd: wall (monotonic, ms resolution), user, sys, faults; digest of stdout
+  local t0=$EPOCHREALTIME
+  eval "/usr/bin/time -f '%U %S %F %R %c %w' -o /tmp/t timeout -k 10 1200 $2" >/tmp/o 2>/tmp/e; local rc=$?
+  local wall=$(python3 -c "print('%.3f' % ($EPOCHREALTIME - $t0))")
+  echo "RESULT $1 rc=$rc wall,user,sys,majflt,minflt,invcs,vcs=$wall $(tail -1 /tmp/t) out=$(grep -vE '^(round|total|micro) ' /tmp/o | sed -E 's/[0-9]+\.[0-9]+ (s|ms)//g' | sha256sum | cut -c1-10)"
 }
 case $MODE in
 ladder)
