@@ -468,8 +468,7 @@ static void vec_call(uint64 d) {
             for (int i = 0; i < nb; i++)
                 if (t->out.b[i] != ((uint8_t *)&t->vres)[i]) same = 0;
             if (r != 1 || after != (uint32_t)t->vcsr || !same) {
-                dr_fprintf(STDERR, "FMAVERIFY mismatch op=%d type=%d fast=%x:%x helper=%x:%x mxcsr fast=%x helper=%x r=%d
-", op, ty,
+                dr_fprintf(STDERR, "FMAVERIFY mismatch op=%d type=%d fast=%x:%x helper=%x:%x mxcsr fast=%x helper=%x r=%d\n", op, ty,
                            (uint32_t)(t->vres >> 32), (uint32_t)t->vres, *(uint32_t *)(t->out.b + 4), *(uint32_t *)t->out.b,
                            (uint32_t)t->vcsr, after, r);
                 dr_exit_process(88);
@@ -1804,8 +1803,7 @@ void expand_exit(void) {
         const form_t *f = &vec_forms[i];
         if (f->kind != K_FMA || f->type > FT_SD) continue;
         uint64 c = fma_calls[f->op][f->type], h = fma_hits[f->op][f->type];
-        if (c) dr_fprintf(STDERR, "FMAV %s hits=%d calls=%d
-", decode_opcode_name(f->opc), (int)h, (int)c);
+        if (c) dr_fprintf(STDERR, "FMAV %s hits=%d calls=%d\n", decode_opcode_name(f->opc), (int)h, (int)c);
     }
     drmgr_unregister_restore_state_ex_event(event_restore);
     drmgr_unregister_thread_init_event(event_thread_init);
