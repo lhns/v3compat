@@ -1628,7 +1628,7 @@ void expand_refuse(void *dc, instrlist_t *bb, instr_t *in) {
     instr_destroy(dc, in);
 }
 
-void expand_instr(void *dc, instrlist_t *bb, instr_t *in, bool lacked) {
+void expand_instr(void *dc, instrlist_t *bb, instr_t *in, bool lacked, int *fma_sites) {
     int opc = instr_get_opcode(in);
     if (!lacked && opc != OP_cpuid) return;
     if (lacked && !instr_is_evex_encoded(dc, in) && substitute(in)) return;
@@ -1656,7 +1656,10 @@ void expand_instr(void *dc, instrlist_t *bb, instr_t *in, bool lacked) {
         pick_scratch(&e, in);
         const fma1_t *fm = fma1_find(opc);
         opnd_t fsrc[2];
-        if (fm != NULL && !helpers_only && fma1_shape(in, fm, fsrc)) expand_fma1(&e, in, fm, f, fsrc[0], fsrc[1]);
+        if (fm != NULL && !helpers_only && *fma_sites > 0 && fma1_shape(in, fm, fsrc)) {
+            (*fma_sites)--;
+            expand_fma1(&e, in, fm, f, fsrc[0], fsrc[1]);
+        }
         else if (inline_form(opc) && !helpers_only && vec_shape_ok(in)) expand_inline(&e, in);
         else if ((wide_form(opc) || bcast_form(opc) || abs_form(opc)) && !helpers_only && oneop_ok(in))
             expand_oneop(&e, in);

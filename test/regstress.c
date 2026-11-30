@@ -157,7 +157,8 @@ typedef struct {
     uint64_t g[8];           /* 832: rcx rdx rsi r8 r9 r10 r11 */
     double memd;             /* 896 */
     float memf;              /* 904 */
-    uint32_t fail;           /* 912: 1 + the failing site */
+    uint32_t pad0;
+    uint32_t fail;           /* 912: the failing site's expected-value offset */
     uint8_t pad[44];
     uint8_t out[16][32];     /* 960: ymm0..15 at the end */
 } jctx;
