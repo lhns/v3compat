@@ -1,21 +1,4 @@
-# lab-perf-shift: fork perf-exit-shift-once (bb exit offsets in one walk) against main, plus the stress set.
-ab1 WL="duck42 duckcomp node0 javaver jitjs" bash lab/prof.sh ab 10
-ab2 WL="duck42 duckcomp node0 javaver jitjs" bash lab/prof.sh ab 10
-ab3 WL="duck42 duckcomp node0 javaver jitjs" bash lab/prof.sh ab 10
-abj1 WL="javac java" bash lab/prof.sh ab 4
-abj2 WL="javac java" bash lab/prof.sh ab 4
-duck bash lab/stress.sh duck 240
-siga bash lab/stress.sh sig 434
-sigb bash lab/stress.sh sig 433
-sigc bash lab/stress.sh sig 433
-regc bash lab/stress.sh regc 340
-regd bash lab/stress.sh regd 340
-shorta bash lab/stress.sh short 1500
-shortb bash lab/stress.sh short 1500
-shortc bash lab/stress.sh short 1500
-segv1 bash lab/stress.sh segv 1500
-segv2 bash lab/stress.sh segv 1500
-segv3 bash lab/stress.sh segv 1500
-segv4 bash lab/stress.sh segv 1500
-segv5 bash lab/stress.sh segv 1500
-segv6 bash lab/stress.sh segv 1500
+# lab-perf-shiftcheck: lab-only fork commit comparing the one-walk exit shift with the walk per shift; aborts on a mismatch.
+chk1 WL="duck42 duckcomp node0 javaver jitjs javac java" bash lab/prof.sh opts 2
+chk2 WL="duck42 duckcomp node0 javaver jitjs javac java" bash lab/prof.sh opts 2
+chkreg bash lab/stress.sh regc 100
