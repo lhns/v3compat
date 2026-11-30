@@ -23,6 +23,7 @@ static dr_emit_flags_t event_app2app(void *drcontext, void *tag, instrlist_t *bb
     /* Runs when translating too: DR maps PCs through the list, so it must come out the same. */
     (void)for_trace;
     int n[C_N] = {0};
+    int fma_sites = FMA_SITES_PER_BB;
     instr_t *next;
     for (instr_t *in = instrlist_first_app(bb); in != NULL; in = next) {
         next = instr_get_next_app(in);
@@ -47,7 +48,7 @@ static dr_emit_flags_t event_app2app(void *drcontext, void *tag, instrlist_t *bb
             }
             n[C_INSTRS]++;
         }
-        expand_instr(drcontext, bb, in, c != C_N);
+        expand_instr(drcontext, bb, in, c != C_N, &fma_sites);
     }
     for (int c = 0; c < C_N; c++)
         if (n[c] != 0)
