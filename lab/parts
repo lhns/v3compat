@@ -1,16 +1,11 @@
-# One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
-# /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-ab bash bench/ab.sh 6
-duck bash lab/stress.sh duck 240
-siga bash lab/stress.sh sig 434
-sigb bash lab/stress.sh sig 433
-sigc bash lab/stress.sh sig 433
-regc bash lab/stress.sh regc 340
-regd bash lab/stress.sh regd 340
-shorta bash lab/stress.sh short 1500
-shortb bash lab/stress.sh short 1500
-shortc bash lab/stress.sh short 1500
-# The javac crash under any client (plan, Open items): uncomment on a lab branch.
-# javac bash lab/javac.sh 8
-# vfork_exit and a lost SIGCHLD, base (origin/main) against this branch, EPYC 7763 only: over-launch, most runners skip.
-# ab-vfx bash lab/vfxab.sh 500
+# The vfork window, a vfork child killed holding a lock, signals before a vfork child's exec, Java under SIGTERM storms:
+# baselines. base = origin/main's pin, fix = fork fix-exit-default-action (3c68dcb9), diag = it with markers.
+abvfw1 DIAG=81942bc54f7c69b08d2fb417d743e4d096a23210 bash lab/vfw.sh 6
+abvfw2 DIAG=81942bc54f7c69b08d2fb417d743e4d096a23210 bash lab/vfw.sh 6
+abvfw3 DIAG=81942bc54f7c69b08d2fb417d743e4d096a23210 bash lab/vfw.sh 6
+abvfw4 DIAG=81942bc54f7c69b08d2fb417d743e4d096a23210 bash lab/vfw.sh 6
+abvsi1 DIAG=81942bc54f7c69b08d2fb417d743e4d096a23210 bash lab/vsi.sh 6 300
+abvsi2 DIAG=81942bc54f7c69b08d2fb417d743e4d096a23210 bash lab/vsi.sh 6 300
+abjt1 bash lab/jterm.sh 8
+abjt2 bash lab/jterm.sh 8
+abvk bash lab/vk.sh 12
