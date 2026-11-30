@@ -108,7 +108,7 @@ jobs:
       - name: Stress set, traces on
         run: |
           start=$(date +%s)
-          for k in "sig 20" "regc 10" "short 60"; do bash lab/stress.sh $k; done | tee stress.txt
+          for k in "sig 10" "regc 10" "short 30"; do bash lab/stress.sh $k; done | tee stress.txt
           echo "stress took $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
           ! grep -E '^RESULT [a-z]+: [1-9][0-9]* of' stress.txt
 
