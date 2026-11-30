@@ -872,6 +872,11 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
     if (dbl) I(INSTR_CREATE_vmovsd_NDS(dc, reg(d), reg(d), X(res)));
     else I(INSTR_CREATE_vmovss_NDS(dc, reg(d), reg(d), X(res)));
     to_next_pc(e);
+    /* LAB, deliberately broken: a second reload site, here in FAST. A scan that reaches SLOW sees these loads and takes
+     * the slots for dead, though SLOW has not run them. */
+    for (int i = 0; i < FMA_NT; i++)
+        I(INSTR_CREATE_vmovdqu(dc, reg(fx[i]), tls_opnd(offsetof(tls_t, fsave) + i * sizeof(ymm256), OPSZ_32)));
+    I(INSTR_CREATE_mov_ld(dc, reg(DR_REG_RCX), SAVE_G(2)));
     I(INSTR_CREATE_jmp(dc, opnd_create_instr(join)));
 
     /* SLOW: expand_vec's call, from the frame. rcx is the application's again, and stored back so that a scan
@@ -885,10 +890,10 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
     insert_pending_check(e);
     I(INSTR_CREATE_vmovdqu(dc, reg(d), FRAME_X(out)));
     to_next_pc(e);
-    I(join);
     for (int i = 0; i < FMA_NT; i++)
         I(INSTR_CREATE_vmovdqu(dc, reg(fx[i]), tls_opnd(offsetof(tls_t, fsave) + i * sizeof(ymm256), OPSZ_32)));
     I(INSTR_CREATE_mov_ld(dc, reg(DR_REG_RCX), SAVE_G(2)));
+    I(join);
 #undef I
 #undef X
 #undef XN
