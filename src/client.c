@@ -19,9 +19,11 @@ static uint64 op_counts[OP_LAST];
 static void add_op(int op) { __atomic_add_fetch(&op_counts[op], 1, __ATOMIC_RELAXED); }
 
 /* Address ranges of the modules whose load event has run, for a lookup per block without dr_lookup_module's copy of
- * the module's data (heap allocations under a global lock). A block in a module that is not here yet (its load event
- * runs in another thread) falls back to dr_lookup_module. Removed at the unload event, which DR sends before the
- * unmap, so no other code can be mapped at a listed range. */
+ * the module's data (heap allocations under a global lock). Removed at the unload event, which DR sends before the
+ * unmap, so no other code can be mapped at a listed range. A block in a module whose load event is still running in
+ * another thread is taken as outside modules: it stores its translations, which is correct anywhere (and the
+ * translation cache does not cache it). Asking dr_lookup_module on a miss instead cost javac 1-2%: most of its blocks
+ * are JIT code, outside every module. */
 typedef struct { app_pc start, end, base; } range_t;
 static range_t *ranges;
 static uint n_ranges, cap_ranges;
@@ -63,11 +65,7 @@ static bool in_module(app_pc pc) {
     while (lo < hi) { uint m = (lo + hi) / 2; if (ranges[m].start <= pc) lo = m + 1; else hi = m; }
     bool hit = lo > 0 && pc < ranges[lo - 1].end;
     dr_rwlock_read_unlock(ranges_lock);
-    if (hit) return true;
-    module_data_t *m = dr_lookup_module(pc);
-    if (m == NULL) return false;
-    dr_free_module_data(m);
-    return true;
+    return hit;
 }
 
 static dr_emit_flags_t event_app2app(void *drcontext, void *tag, instrlist_t *bb, bool for_trace,
