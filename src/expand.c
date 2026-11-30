@@ -64,7 +64,9 @@ typedef struct {
     reg_id_t scratch[3];
 } emit_t;
 
+static unsigned put_bytes;
 static instr_t *put(emit_t *e, instr_t *i) {
+    if (!instr_is_label(i)) put_bytes += instr_length(e->dc, i);
     instrlist_meta_preinsert(e->bb, e->where, i);
     return i;
 }
@@ -308,7 +310,8 @@ static void expand_oneop(emit_t *e, instr_t *in) {
 
 /* A helper could not do its form: say so, as refuse_call does, and exit. */
 static void refuse_helper(const char *which, uint64 d, int r) {
-    dr_fprintf(STDERR, "v3compat: refusing: the %s returned %d for op %d\n", which, r, (int)(d & 0xff));
+    dr_fprintf(STDERR, "v3compat: refusing: the %s returned %d for op %d
+", which, r, (int)(d & 0xff));
     dr_exit_process(V3COMPAT_REFUSED);
 }
 
@@ -319,7 +322,8 @@ static void refuse_call(app_pc pc, int opc) {
     instr_init(dc, &in);
     if (decode(dc, pc, &in) != NULL && instr_valid(&in)) allow_key(dc, &in, text);
     instr_free(dc, &in);
-    dr_fprintf(STDERR, "v3compat: refusing %s at %p: not on the audited list or not emulated (%s)\n",
+    dr_fprintf(STDERR, "v3compat: refusing %s at %p: not on the audited list or not emulated (%s)
+",
                decode_opcode_name(opc), pc, text);
     dr_exit_process(V3COMPAT_REFUSED);
 }
@@ -476,30 +480,93 @@ __attribute__((visibility("hidden"), used)) void lean_entry(void) { vec_call(my_
  * writes the raised flags to it on purpose. A pc here is outside the cache, so DynamoRIO defers signals and
  * does not take the thread as a safe spot, as for its own clean callee.
  */
-__asm__(".text\n"
-        ".p2align 4\n"
-        ".type lean_thunk, @function\n"
-        "lean_thunk:\n"
-        "pushfq\n cld\n"
-        "push %rax\n push %rcx\n push %rdx\n push %rsi\n push %rdi\n"
-        "push %r8\n push %r9\n push %r10\n push %r11\n"
+__asm__(".text
+"
+        ".p2align 4
+"
+        ".type lean_thunk, @function
+"
+        "lean_thunk:
+"
+        "pushfq
+ cld
+"
+        "push %rax
+ push %rcx
+ push %rdx
+ push %rsi
+ push %rdi
+"
+        "push %r8
+ push %r9
+ push %r10
+ push %r11
+"
         /* stack top 32-aligned: 8 (return) + 80 (pushes) + 520 is a multiple of 32 */
-        "sub $520, %rsp\n"
-        "vmovdqa %ymm0, 0(%rsp)\n vmovdqa %ymm1, 32(%rsp)\n vmovdqa %ymm2, 64(%rsp)\n vmovdqa %ymm3, 96(%rsp)\n"
-        "vmovdqa %ymm4, 128(%rsp)\n vmovdqa %ymm5, 160(%rsp)\n vmovdqa %ymm6, 192(%rsp)\n vmovdqa %ymm7, 224(%rsp)\n"
-        "vmovdqa %ymm8, 256(%rsp)\n vmovdqa %ymm9, 288(%rsp)\n vmovdqa %ymm10, 320(%rsp)\n vmovdqa %ymm11, 352(%rsp)\n"
-        "vmovdqa %ymm12, 384(%rsp)\n vmovdqa %ymm13, 416(%rsp)\n vmovdqa %ymm14, 448(%rsp)\n vmovdqa %ymm15, 480(%rsp)\n"
-        "vzeroupper\n"   /* every ymm is saved: the helper's legacy-SSE code then runs without transition penalties */
-        "call lean_entry\n"
-        "vmovdqa 0(%rsp), %ymm0\n vmovdqa 32(%rsp), %ymm1\n vmovdqa 64(%rsp), %ymm2\n vmovdqa 96(%rsp), %ymm3\n"
-        "vmovdqa 128(%rsp), %ymm4\n vmovdqa 160(%rsp), %ymm5\n vmovdqa 192(%rsp), %ymm6\n vmovdqa 224(%rsp), %ymm7\n"
-        "vmovdqa 256(%rsp), %ymm8\n vmovdqa 288(%rsp), %ymm9\n vmovdqa 320(%rsp), %ymm10\n vmovdqa 352(%rsp), %ymm11\n"
-        "vmovdqa 384(%rsp), %ymm12\n vmovdqa 416(%rsp), %ymm13\n vmovdqa 448(%rsp), %ymm14\n vmovdqa 480(%rsp), %ymm15\n"
-        "add $520, %rsp\n"
-        "pop %r11\n pop %r10\n pop %r9\n pop %r8\n"
-        "pop %rdi\n pop %rsi\n pop %rdx\n pop %rcx\n pop %rax\n"
-        "popfq\n ret\n"
-        ".size lean_thunk, .-lean_thunk\n");
+        "sub $520, %rsp
+"
+        "vmovdqa %ymm0, 0(%rsp)
+ vmovdqa %ymm1, 32(%rsp)
+ vmovdqa %ymm2, 64(%rsp)
+ vmovdqa %ymm3, 96(%rsp)
+"
+        "vmovdqa %ymm4, 128(%rsp)
+ vmovdqa %ymm5, 160(%rsp)
+ vmovdqa %ymm6, 192(%rsp)
+ vmovdqa %ymm7, 224(%rsp)
+"
+        "vmovdqa %ymm8, 256(%rsp)
+ vmovdqa %ymm9, 288(%rsp)
+ vmovdqa %ymm10, 320(%rsp)
+ vmovdqa %ymm11, 352(%rsp)
+"
+        "vmovdqa %ymm12, 384(%rsp)
+ vmovdqa %ymm13, 416(%rsp)
+ vmovdqa %ymm14, 448(%rsp)
+ vmovdqa %ymm15, 480(%rsp)
+"
+        "vzeroupper
+"   /* every ymm is saved: the helper's legacy-SSE code then runs without transition penalties */
+        "call lean_entry
+"
+        "vmovdqa 0(%rsp), %ymm0
+ vmovdqa 32(%rsp), %ymm1
+ vmovdqa 64(%rsp), %ymm2
+ vmovdqa 96(%rsp), %ymm3
+"
+        "vmovdqa 128(%rsp), %ymm4
+ vmovdqa 160(%rsp), %ymm5
+ vmovdqa 192(%rsp), %ymm6
+ vmovdqa 224(%rsp), %ymm7
+"
+        "vmovdqa 256(%rsp), %ymm8
+ vmovdqa 288(%rsp), %ymm9
+ vmovdqa 320(%rsp), %ymm10
+ vmovdqa 352(%rsp), %ymm11
+"
+        "vmovdqa 384(%rsp), %ymm12
+ vmovdqa 416(%rsp), %ymm13
+ vmovdqa 448(%rsp), %ymm14
+ vmovdqa 480(%rsp), %ymm15
+"
+        "add $520, %rsp
+"
+        "pop %r11
+ pop %r10
+ pop %r9
+ pop %r8
+"
+        "pop %rdi
+ pop %rsi
+ pop %rdx
+ pop %rcx
+ pop %rax
+"
+        "popfq
+ ret
+"
+        ".size lean_thunk, .-lean_thunk
+");
 extern char lean_thunk[] __attribute__((visibility("hidden")));
 
 /* rsp is the only application state that differs inside this sequence; event_restore has it from SAVE_SP. */
@@ -512,7 +579,8 @@ static void insert_lean_call(emit_t *e, uint32_t desc) {
 }
 
 static void refuse_pending(void) {
-    dr_fprintf(STDERR, "v3compat: the pending FP exception did not fault\n");
+    dr_fprintf(STDERR, "v3compat: the pending FP exception did not fault
+");
     dr_exit_process(V3COMPAT_REFUSED);
 }
 
@@ -719,6 +787,7 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
         fx[n++] = y;
     }
     const bool dbl = f->dbl;
+    put_bytes = 0;
     const size_t A = offsetof(tls_t, a), B = offsetof(tls_t, b), C = offsetof(tls_t, c), OUT = offsetof(tls_t, out);
     size_t m1, m2, ad;   /* the frame slots of the product's factors and of the addend, as softfma's decode_op */
     if (f->order == 0) { m1 = C; m2 = B; ad = A; }
@@ -889,6 +958,8 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
     for (int i = 0; i < FMA_NT; i++)
         I(INSTR_CREATE_vmovdqu(dc, reg(fx[i]), tls_opnd(offsetof(tls_t, fsave) + i * sizeof(ymm256), OPSZ_32)));
     I(INSTR_CREATE_mov_ld(dc, reg(DR_REG_RCX), SAVE_G(2)));
+    dr_fprintf(STDERR, "FMASIZE %s %s bytes=%d
+", dbl ? "sd" : "ss", opnd_is_memory_reference(src1) || opnd_is_memory_reference(src0) ? "mem" : "reg", (int)put_bytes);
 #undef I
 #undef X
 #undef XN
