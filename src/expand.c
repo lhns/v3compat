@@ -26,6 +26,9 @@ typedef struct {
     uint64 desc;      /* the frame helper's descriptor (vec_call) */
     ymm256 fsave[5];  /* the inline scalar FMA's temporaries, saved once at the top of a site and reloaded at its join */
     uint64 consts;    /* the inline FMA's constant table (its code holds no address, so it is the same in every run) */
+    uint64 vres;      /* LAB: FAST's element 0 */
+    uint64 vcsr;      /* LAB: FAST's MXCSR after phase 2 */
+    uint64 vtag;      /* LAB: nonzero while the helper call follows a FAST that proved ok */
 } tls_t;
 #define TLS_SLOTS (sizeof(tls_t) / sizeof(void *))
 _Static_assert(TLS_SLOTS <= 64, "raw TLS has 64 slots");
@@ -432,8 +435,11 @@ static void pending_operands(tls_t *t, uint32_t ex) {
     }
 }
 
+static uint64 fma_calls[256][4], fma_hits[256][4];
 static void vec_call(uint64 d) {
     tls_t *t = my_tls();
+    uint64 vtag = t->vtag;
+    t->vtag = 0;
     uint fl = (uint)(d >> 24);
     uint8_t imm = (uint8_t)(d >> 16);
     if ((fl & D_NARROW) && !(fl & D_GPR))
@@ -452,6 +458,24 @@ static void vec_call(uint64 d) {
     int r = vec_exec((vex_op)(d & 0xff), (int)((d >> 8) & 3), &t->a, &t->b, &t->c, imm, &t->out, &gpr, &mx);
     uint32_t raised = mx & 0x3Fu;
     if ((fl & D_MXCSR) && raised) __builtin_ia32_ldmxcsr(csr | raised);
+    if ((fl & D_MXCSR) && ((d >> 8) & 3) < 2) {   /* LAB verify: a scalar FMA */
+        int ty = (int)((d >> 8) & 3), op = (int)(d & 0xff);
+        __atomic_add_fetch(&fma_calls[op][ty], 1, __ATOMIC_RELAXED);
+        if (vtag) {
+            __atomic_add_fetch(&fma_hits[op][ty], 1, __ATOMIC_RELAXED);
+            uint32_t after = __builtin_ia32_stmxcsr();
+            int nb = ty == FT_SD ? 8 : 4, same = 1;
+            for (int i = 0; i < nb; i++)
+                if (t->out.b[i] != ((uint8_t *)&t->vres)[i]) same = 0;
+            if (r != 1 || after != (uint32_t)t->vcsr || !same) {
+                dr_fprintf(STDERR, "FMAVERIFY mismatch op=%d type=%d fast=%x:%x helper=%x:%x mxcsr fast=%x helper=%x r=%d
+", op, ty,
+                           (uint32_t)(t->vres >> 32), (uint32_t)t->vres, *(uint32_t *)(t->out.b + 4), *(uint32_t *)t->out.b,
+                           (uint32_t)t->vcsr, after, r);
+                dr_exit_process(88);
+            }
+        }
+    }
     if (r == AVXEMU_FP_PENDING) {
         uint32_t ex = raised & ~(csr >> 7) & 0x3Fu;
         if (ex == 0) refuse_helper("vector helper, with a pending exception and nothing unmasked,", d, r);
@@ -868,6 +892,11 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
     fma1_test(e, XN(okr), slow);   /* ecx == 0 here: the next instruction is FAST */
     /* FAST: the rounding to float comes after the test, where it cannot raise OE or UE. */
     if (!dbl) I(INSTR_CREATE_vcvtsd2ss(dc, X(res), X(res), X(res)));
+    /* LAB verify: record the result and MXCSR, and let the helper run and compare (vec_call). */
+    I(INSTR_CREATE_vmovq(dc, SL(offsetof(tls_t, vres), OPSZ_8), X(res)));
+    I(INSTR_CREATE_vstmxcsr(dc, SL(offsetof(tls_t, vcsr), OPSZ_4)));
+    I(INSTR_CREATE_mov_st(dc, SL(offsetof(tls_t, vtag), OPSZ_8), OPND_CREATE_INT32(1)));
+    I(INSTR_CREATE_jmp(dc, opnd_create_instr(slow)));
     /* commit: keeps dst[127:64] ([127:32]) and zeroes the ymm upper half, as VEX.128 does */
     if (dbl) I(INSTR_CREATE_vmovsd_NDS(dc, reg(d), reg(d), X(res)));
     else I(INSTR_CREATE_vmovss_NDS(dc, reg(d), reg(d), X(res)));
@@ -1771,6 +1800,13 @@ bool expand_init(bool helpers_only_) {
 }
 
 void expand_exit(void) {
+    for (size_t i = 0; i < sizeof vec_forms / sizeof vec_forms[0]; i++) {
+        const form_t *f = &vec_forms[i];
+        if (f->kind != K_FMA || f->type > FT_SD) continue;
+        uint64 c = fma_calls[f->op][f->type], h = fma_hits[f->op][f->type];
+        if (c) dr_fprintf(STDERR, "FMAV %s hits=%d calls=%d
+", decode_opcode_name(f->opc), (int)h, (int)c);
+    }
     drmgr_unregister_restore_state_ex_event(event_restore);
     drmgr_unregister_thread_init_event(event_thread_init);
     drmgr_unregister_thread_exit_event(event_thread_exit);
