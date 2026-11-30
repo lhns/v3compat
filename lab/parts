@@ -1,13 +1,4 @@
-# lab-perf-modrange: the client's module range table against main's dr_lookup_module, plus the stress set.
-ab1 WL="duck42 duckcomp node0 javaver jitjs" bash lab/prof.sh ab 10
-ab2 WL="duck42 duckcomp node0 javaver jitjs" bash lab/prof.sh ab 10
-abj1 WL="javac java" bash lab/prof.sh ab 4
-duck bash lab/stress.sh duck 240
-siga bash lab/stress.sh sig 434
-sigb bash lab/stress.sh sig 433
-sigc bash lab/stress.sh sig 433
-regc bash lab/stress.sh regc 340
-regd bash lab/stress.sh regd 340
-shorta bash lab/stress.sh short 1500
-shortb bash lab/stress.sh short 1500
-shortc bash lab/stress.sh short 1500
+# lab-perf-modrange2: javac and java, more reps, module range table against main.
+abj1 WL="javac java" bash lab/prof.sh ab 6
+abj2 WL="javac java" bash lab/prof.sh ab 6
+abj3 WL="javac java" bash lab/prof.sh ab 6
