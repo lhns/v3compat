@@ -22,7 +22,7 @@ FetchContent_MakeAvailable(avxemu)
 set(AVXEMU_SRC "${avxemu_SOURCE_DIR}")
 include("${AVXEMU_SRC}/cmake/helpers.cmake")
 
-add_library(v3compat SHARED src/client.c src/execpolicy.c src/expand.c src/allow.c)
+add_library(v3compat SHARED src/client.c src/execpolicy.c src/expand.c src/allow.c src/allow_memo.c)
 target_link_libraries(v3compat avxemu_helpers)
 configure_DynamoRIO_client(v3compat)
 # drmgr is BSD; its shared build is installed beside the client (the static one pulls in fortified libc calls DR cannot resolve).

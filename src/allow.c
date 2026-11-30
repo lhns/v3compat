@@ -79,33 +79,36 @@ static char *put_num(char *o, const char *end, uint v) {
 
 /* A mandatory prefix or REX.W can select another instruction on this CPU where DR reports one
  * opcode, so the bytes decide. Segment and address-size prefixes change the address only. */
-static char *put_bits(void *dc, instr_t *in, char *o, const char *end) {
+uint allow_bits(void *dc, instr_t *in) {
     const byte *p = instr_raw_bits_valid(in) ? instr_get_raw_bits(in) : instr_get_app_pc(in);
     const byte *stop = p + instr_length(dc, in);
-    bool has66 = false, f2 = false, f3 = false, lock = false;
+    uint b = 0;
     for (; p < stop; p++) {
-        if (*p == 0x66) has66 = true;
-        else if (*p == 0xf2) f2 = true;
-        else if (*p == 0xf3) f3 = true;
-        else if (*p == 0xf0) lock = true;
+        if (*p == 0x66) b |= AB_66;
+        else if (*p == 0xf2) b |= AB_F2;
+        else if (*p == 0xf3) b |= AB_F3;
+        else if (*p == 0xf0) b |= AB_LOCK;
         else if (*p != 0x26 && *p != 0x2e && *p != 0x36 && *p != 0x3e && *p != 0x64 && *p != 0x65 && *p != 0x67) break;
     }
-    if (has66) o = put(o, end, " 66");
-    if (f2) o = put(o, end, " f2");
-    if (f3) o = put(o, end, " f3");
-    if (lock) o = put(o, end, " lock");
-    if (p < stop && (*p & 0xf8) == 0x48) o = put(o, end, " rexw");
+    if (p < stop && (*p & 0xf8) == 0x48) b |= AB_REXW;
     /* With REX.B, 90 is xchg r8, rax. DR calls F3 41 90 pause either way, and CPUs disagree. */
-    if (p + 1 < stop && (*p & 0xf1) == 0x41 && p[1] == 0x90) o = put(o, end, " rexb");
+    if (p + 1 < stop && (*p & 0xf1) == 0x41 && p[1] == 0x90) b |= AB_REXB;
     /* In 64-bit mode C4 and C5 cannot be LES and LDS. */
     if (p + 2 < stop && *p == 0xc5) {
-        o = put(o, end, " vex");
-        if (p[1] & 4) o = put(o, end, " l");
+        b |= AB_VEX;
+        if (p[1] & 4) b |= AB_L;
     } else if (p + 3 < stop && *p == 0xc4) {
-        o = put(o, end, " vex");
-        if (p[2] & 0x80) o = put(o, end, " w");
-        if (p[2] & 4) o = put(o, end, " l");
+        b |= AB_VEX;
+        if (p[2] & 0x80) b |= AB_W;
+        if (p[2] & 4) b |= AB_L;
     }
+    return b;
+}
+
+static char *put_bits(uint b, char *o, const char *end) {
+    static const char *const name[] = {" 66", " f2", " f3", " lock", " rexw", " rexb", " vex", " w", " l"};
+    for (uint i = 0; i < sizeof name / sizeof *name; i++)
+        if (b & (1u << i)) o = put(o, end, name[i]);
     return o;
 }
 
@@ -137,7 +140,7 @@ uint64 allow_key(void *dc, instr_t *in, char *text) {
     char *o = text;
     const char *end = text + ALLOW_TEXT_MAX - 1;
     o = put(o, end, decode_opcode_name(instr_get_opcode(in)));
-    o = put_bits(dc, in, o, end);
+    o = put_bits(allow_bits(dc, in), o, end);
     o = put(o, end, " d:");
     for (int i = 0; i < instr_num_dsts(in); i++) {
         if (i) o = put(o, end, ",");

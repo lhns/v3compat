@@ -30,7 +30,7 @@ static dr_emit_flags_t event_app2app(void *drcontext, void *tag, instrlist_t *bb
         /* cpuid is translated whatever its shape. Off the list means refused when executed, not now:
          * a form on a path never taken must not stop the program. */
         char text[ALLOW_TEXT_MAX];
-        if (instr_get_opcode(in) != OP_cpuid && !allow_listed(allow_key(drcontext, in, text), c != C_N)) {
+        if (instr_get_opcode(in) != OP_cpuid && !allow_check(drcontext, in, c != C_N, text)) {
             if (audit_on) {
                 dr_fprintf(STDERR, "v3compat: audit %s at %p\n", text, instr_get_app_pc(in));
                 if (c == C_N) continue;
@@ -105,6 +105,7 @@ DR_EXPORT void dr_client_main(client_id_t id, int argc, const char *argv[]) {
         if (starts(argv[i], "-audit")) audit_on = true;
     }
     if (!expand_init(helpers_only)) dr_abort_with_code(V3COMPAT_REFUSED);
+    if (!allow_init()) dr_abort_with_code(V3COMPAT_REFUSED);
     drmgr_register_bb_app2app_event(event_app2app, NULL);
     drmgr_register_signal_event(event_signal);
     if (!exec_policy_init()) dr_abort_with_code(V3COMPAT_REFUSED);
