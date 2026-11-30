@@ -418,6 +418,8 @@ set_tests_properties(seg-operand seg-operand-native seg-threads seg-threads-nati
 v3test(lzcnt-dlopen stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:lzcnt_dyn> dl $<TARGET_FILE:lzlib>)
 v3test(lzcnt-static-exec stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:lzcnt_dyn> exec $<TARGET_FILE:lzcnt_static>)
 add_test(NAME client-stats COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/stats.sh" ${RUN} $<TARGET_FILE:avx2prog> $<TARGET_FILE:hello_dyn>)
+# V3COMPAT_DR_OPTS=-enable_traces turns traces on (the launcher defaults to -disable_traces).
+add_test(NAME traces-option COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/traces.sh" ${RUN} $<TARGET_FILE:regstress> 2 1 sig)
 # The translation cache fails closed (docs/translation-cache.md): two builds of one library, swapped and patched.
 add_executable(pcache_main pcache_main.c)
 target_link_libraries(pcache_main PRIVATE ${CMAKE_DL_LIBS})
