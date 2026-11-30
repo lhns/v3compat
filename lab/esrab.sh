@@ -5,7 +5,7 @@
 . lab/basepin.sh
 grep -m1 "model name" /proc/cpuinfo; nproc
 R=${1:-4}; N=${2:-25}
-drdir() { echo $HOME/.cache/v3compat/dr-$(sed -n 's/^set(V3COMPAT_DR_COMMIT \([0-9a-f]*\))//p' $1/cmake/FetchDynamoRIO.cmake); }
+drdir() { echo $HOME/.cache/v3compat/dr-$(sed -n 's/^set(V3COMPAT_DR_COMMIT \([0-9a-f]*\))/\1/p' $1/cmake/FetchDynamoRIO.cmake); }
 O="-no_enable_reset -no_ignore_syscalls"
 declare -A PRE
 for v in base fix; do
