@@ -66,7 +66,14 @@ bool allow_check(void *dc, instr_t *in, bool emulated, char *text) {
         m = &t[(h >> 32) & (MEMO_SLOTS - 1)];
         bool same = m->len == n;
         for (int i = 0; same && i < n; i++) same = m->s[i] == s[i];
-        if (same && m->listed) return true;
+        if (same && m->listed) {
+            char t2[ALLOW_TEXT_MAX];   /* lab only: a hit must agree with the full lookup */
+            if (!allow_listed(allow_key(dc, in, t2), emulated)) {
+                dr_fprintf(STDERR, "MEMO-MISMATCH %s\n", t2);
+                dr_abort();
+            }
+            return true;
+        }
     }
     bool listed = allow_listed(allow_key(dc, in, text), emulated);
     if (m != NULL) {
