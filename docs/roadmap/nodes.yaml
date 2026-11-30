@@ -2289,6 +2289,24 @@ nodes:
   overview: false
   plain: "The launcher passes -disable_traces first; V3COMPAT_DR_OPTS=-enable_traces turns traces back on for one program."
 
+- id: "perf-traces-ci"
+  title: "CI with traces on"
+  track: "perf"
+  kind: "feature"
+  state: "done"
+  outcome: "unrated"
+  evidence: ["PR #97"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [perf-traces-off]
+  replaced_by: []
+  lane: "none"
+  start: "2026-11-30"
+  end: "2026-11-30"
+  folded: []
+  overview: false
+  plain: "A CI job runs ctest and the stress set with V3COMPAT_DR_OPTS=-enable_traces, and a test checks that the option makes DynamoRIO build traces."
+
 - id: "lab-traces-steady"
   title: "Traces on or off, steady compute"
   track: "lab"

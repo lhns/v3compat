@@ -29,6 +29,7 @@ flowchart TB
     perf_traces_claim>"⚠ Traces-off cost<br/>claim contradicted"]
     perf_phase2_gate["⏳ Phase 2: fast on Ivy<br/>Bridge"]
     perf_traces_off["✔ Traces off by<br/>default"]
+    perf_traces_ci["✔ CI with traces on"]
     perf_startup_options ~~~ perf_inline_bmi
     perf_memo_classify ~~~ perf_inline_bmi
     perf_persist ~~~ perf_inline_bmi
@@ -53,6 +54,7 @@ flowchart TB
     perf_fma_packed ~~~ perf_traces_off
     perf_traces_claim ~~~ perf_traces_off
     perf_phase2_gate ~~~ perf_traces_off
+    perf_traces_off ~~~ perf_traces_ci
     perf_startup_options -.-> perf_traces_claim
     perf_inline_bmi --> perf_speed_inline
     perf_speed_inline -.-> perf_inline_scalar
@@ -70,7 +72,8 @@ flowchart TB
     perf_lean_call --> perf_helper_count
     perf_fma_scalar --> perf_fma_packed
     perf_lean_call --> perf_phase2_gate
-    linkStyle 24 stroke:#e69500,stroke-width:3px,stroke-dasharray:2 3
+    perf_traces_off --> perf_traces_ci
+    linkStyle 25 stroke:#e69500,stroke-width:3px,stroke-dasharray:2 3
     classDef vsucc fill:#2e9e4f,stroke:#1b6b34,color:#fff
     classDef succ fill:#bfe8c8,stroke:#2e9e4f,color:#111
     classDef mixed fill:#ffd37a,stroke:#c98a00,color:#111
@@ -87,7 +90,7 @@ flowchart TB
     classDef waiting fill:#e3f2fd,stroke:#1f6fc5,stroke-dasharray:5 5,color:#111
     class perf_startup_options,perf_protect_mask mixed
     class perf_memo_classify,perf_persist,perf_speed_inline,perf_fast_decode dead
-    class perf_inline_bmi,perf_baseline,perf_helper_count,perf_traces_off unrated
+    class perf_inline_bmi,perf_baseline,perf_helper_count,perf_traces_off,perf_traces_ci unrated
     class perf_inline_scalar,perf_inline_vec,perf_inline_xmm,perf_lean_call,perf_gencode_prot,perf_procmap,perf_fma_scalar,perf_fma_packed vsucc
     class perf_traces_claim finding
     class perf_phase2_gate waiting
@@ -121,6 +124,7 @@ flowchart TB
 | `perf-fast-decode` | Cheaper decoding for the client | experiment | none | abandoned | dead-end | 2026-11-12 | 2026-11-12 | perf-baseline |  |  |  | docs/plan.md |
 | `perf-phase2-gate` | Phase 2: fast on Ivy Bridge | gate | none | in-progress | unrated | 2026-11-26 |  | lab-targets, lab-ivy-gate, lab-ivy-traces, perf-lean-call |  |  |  | docs/plan.md |
 | `perf-traces-off` | Traces off by default | feature | none | done | unrated | 2026-11-27 | 2026-11-27 | perf-traces-default |  |  |  | PR #96; branch decisions-2026-11-27; launcher/v3compat-run.c; README.md |
+| `perf-traces-ci` | CI with traces on | feature | none | done | unrated | 2026-11-30 | 2026-11-30 | perf-traces-off |  |  |  | PR #97 |
 
 ### Details per node
 
@@ -148,6 +152,7 @@ flowchart TB
 | `perf-fast-decode` | Cheaper decoding for the client | `-fast_client_decode` is internal and does not allow changing app code. |  | DynamoRIO's cheaper decode mode cannot be used by a client that rewrites code, and skipping the client's checks would bypass the audited list. |  |  |  |  |  |
 | `perf-phase2-gate` | Phase 2: fast on Ivy Bridge |  |  | Phase 2's go/no-go on Ivy Bridge: per-op and signal gates are met; compute's fastest quarter is 2.0-2.2 s and its minimum 1.3-1.9 s against a 2 s gate. | Done when: every Phase 2 gate in plan.md's Phases table is met on Ivy Bridge, or the owner calls it. |  | the compute gate's reading |  |  |
 | `perf-traces-off` | Traces off by default |  |  | The launcher passes -disable_traces first; V3COMPAT_DR_OPTS=-enable_traces turns traces back on for one program. |  |  |  |  |  |
+| `perf-traces-ci` | CI with traces on |  |  | A CI job runs ctest and the stress set with V3COMPAT_DR_OPTS=-enable_traces, and a test checks that the option makes DynamoRIO build traces. |  |  |  |  |  |
 
 ### Folded items per node
 

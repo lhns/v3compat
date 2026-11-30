@@ -82,6 +82,36 @@ jobs:
           cmake --build build --target package-tarball
           tar tzf build/v3compat-*-linux-x86_64.tar.gz
 
+  # Traces are off by default (the launcher passes -disable_traces); V3COMPAT_DR_OPTS=-enable_traces turns them on.
+  # This job keeps that path covered: ctest and the stress set with traces on. Tests that set V3COMPAT_DR_OPTS
+  # themselves replace it and run with traces off.
+  traces-on:
+    runs-on: ubuntu-24.04
+    env:
+      V3COMPAT_DR_OPTS: -enable_traces
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/v3compat
+          key: dynamorio-${{ hashFiles('cmake/FetchDynamoRIO.cmake') }}
+      - name: DynamoRIO build dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y zlib1g-dev musl-tools
+      - name: Build
+        run: cmake -S . -B build && cmake --build build -j
+      - name: Test, traces on
+        env:
+          V3COMPAT_CI: "1"
+        run: chmod o+x "$HOME" && ctest --test-dir build --output-on-failure
+      - name: Trace counts, default and -enable_traces
+        run: ctest --test-dir build -R traces-option -V | grep 'trace fragments generated' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Stress set, traces on
+        run: |
+          start=$(date +%s)
+          for k in "sig 10" "regc 10" "short 30"; do bash lab/stress.sh $k; done | tee stress.txt
+          echo "stress took $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          ! grep -E '^RESULT [a-z]+: [1-9][0-9]* of' stress.txt
+
   # The translation cache (docs/translation-cache.md): verify mode over ctest, a stress subset and duckdb's hashes,
   # ASLR on. Its own job, so it runs beside build-test.
   cache-verify:

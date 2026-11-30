@@ -299,13 +299,13 @@ _None._
 <!-- BEGIN GENERATED: timeline -->
 [The timeline](roadmap/timeline.md) shows every dated node as a bar from its start to its end.
 
-Generated on 2026-11-27.
+Generated on 2026-11-30.
 <!-- END GENERATED: timeline -->
 
 ## Done, by month
 
 <!-- BEGIN GENERATED: done-by-month -->
-<details><summary><b>Nov 2026</b>: 88 done, 9 abandoned</summary>
+<details><summary><b>Nov 2026</b>: 89 done, 9 abandoned</summary>
 
 - `client-design`: Translator on DynamoRIO, not patching (✔ done · unrated). Run x86-64-v3 programs on AVX-only CPUs with a same-ISA binary translator on DynamoRIO: QEMU was 16-30x slower than native, Intel SDE 100-300x, and in-memory patching missed libraries.
   - Apache-2.0 licence; DynamoRIO's LGPL extensions shipped as separate libraries (2026-11-03)
@@ -452,6 +452,7 @@ Generated on 2026-11-27.
 - `emu-suite-leftovers`: Retire leftover semantic test pieces (✔ done · n/a). Decided: test/misc_forms.c stays, avxemu's Intel reference file is retired, and the full imm8 semantic-hw becomes a path-filtered CI job.
 - `perf-traces-default`: Traces on or off by default (✔ done · n/a). Decided: traces are off by default, and a program can turn them back on through V3COMPAT_DR_OPTS.
 - `perf-traces-off`: Traces off by default (✔ done · unrated). The launcher passes -disable_traces first; V3COMPAT_DR_OPTS=-enable_traces turns traces back on for one program.
+- `perf-traces-ci`: CI with traces on (✔ done · unrated). A CI job runs ctest and the stress set with V3COMPAT_DR_OPTS=-enable_traces, and a test checks that the option makes DynamoRIO build traces.
 
 </details>
 <!-- END GENERATED: done-by-month -->
@@ -466,7 +467,7 @@ Each track has its own page with its tree, node table and per-node details.
 - [fork - DynamoRIO fork](roadmap/tracks/fork.md): 39 nodes (30 done, 1 in progress, 2 next, 5 parked, 1 abandoned)
 - [launch - launcher and exec](roadmap/tracks/launch.md): 4 nodes (3 done, 1 next)
 - [cache - translation cache](roadmap/tracks/cache.md): 10 nodes (5 done, 1 in progress, 1 next, 3 blocked)
-- [perf - performance](roadmap/tracks/perf.md): 22 nodes (16 done, 2 in progress, 4 abandoned)
+- [perf - performance](roadmap/tracks/perf.md): 23 nodes (17 done, 2 in progress, 4 abandoned)
 - [runtime - runtime wrapper](roadmap/tracks/runtime.md): 3 nodes (2 done, 1 abandoned)
 - [prod - production](roadmap/tracks/prod.md): 9 nodes (5 done, 1 in progress, 1 next, 2 blocked)
 - [lab - labs and measurement](roadmap/tracks/lab.md): 13 nodes (10 done, 3 next)

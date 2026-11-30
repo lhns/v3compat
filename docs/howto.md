@@ -64,6 +64,11 @@ stress 0 of 1,300, reg/flags stress 0 of 1,020 under the client and 0 of 1,020 o
 of `regstress sig jit` depends on code layout, and a 10-second run can exceed the 60 s limit with any fork commit.
 Signal stress is split over three jobs to stay inside a job's time limit.
 
+Traces are off by default (`-disable_traces`). The CI job `traces-on` runs ctest and a stress subset (`sig`, `regc`,
+`short`) with `V3COMPAT_DR_OPTS=-enable_traces` in its environment; a test that sets `V3COMPAT_DR_OPTS` itself replaces
+it and runs with traces off. `test/traces.sh` (ctest `traces-option`) checks the option works: DynamoRIO's
+`-rstats_to_stderr` prints "Trace fragments generated" only when it is nonzero.
+
 Rules of thumb: the client always emulates, even on an AVX2 runner, so runners measure emulation cost (helpers are
 2-4x cheaper there than on Ivy Bridge). Use `V3COMPAT_HELPERS_ONLY=1` to compare inline against helpers,
 `V3COMPAT_STATS=1` (untimed) for executed counts per opcode, `V3COMPAT_AUDIT=1` for forms off the list. For a
