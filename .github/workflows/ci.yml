@@ -103,6 +103,8 @@ jobs:
         env:
           V3COMPAT_CI: "1"
         run: chmod o+x "$HOME" && ctest --test-dir build --output-on-failure
+      - name: Trace counts, default and -enable_traces
+        run: ctest --test-dir build -R traces-option -V | grep 'trace fragments generated' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Stress set, traces on
         run: |
           start=$(date +%s)
