@@ -13,3 +13,9 @@ regd bash lab/stress.sh regd 340
 shorta bash lab/stress.sh short 1500
 shortb bash lab/stress.sh short 1500
 shortc bash lab/stress.sh short 1500
+segv1 bash lab/stress.sh segv 1500
+segv2 bash lab/stress.sh segv 1500
+segv3 bash lab/stress.sh segv 1500
+segv4 bash lab/stress.sh segv 1500
+segv5 bash lab/stress.sh segv 1500
+segv6 bash lab/stress.sh segv 1500
