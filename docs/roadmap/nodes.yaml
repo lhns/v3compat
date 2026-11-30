@@ -2363,3 +2363,113 @@ nodes:
   overview: false
   plain: "Not started: a second cluster canary that runs with the translation cache; it does not count toward Phase 4's two weeks."
   notes: "Done when: the cache canary compares byte for byte with native in the cluster."
+
+- id: "perf-profile-nt"
+  title: "Where time goes with traces off"
+  track: "perf"
+  kind: "experiment"
+  state: "done"
+  outcome: "unrated"
+  evidence: ["docs/plan.md", "branch lab-perf-profile"]
+  verdict_quote: "each JIT block is built about 96 times"
+  headline: "about 96 times"
+  depends_on: [perf-traces-off]
+  replaced_by: []
+  lane: "gh-runners"
+  start: "2026-11-30"
+  end: "2026-11-30"
+  folded: ["DynamoRIO option variants (shared indirect-branch tables, heap commit, sandboxing thresholds) gave no default change (2026-11-30, plan)"]
+  overview: false
+  plain: "A profile of startup and the JVM with traces off: building blocks dominates, the fork's exit-shift walk and the client's per-block lookups are measurable, and javac rebuilds its JIT blocks about 96 times."
+
+- id: "perf-module-ranges"
+  title: "Module lookup without copies"
+  track: "perf"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["branch perf-module-ranges", "branch lab-perf-modrange", "branch lab-perf-modrange2", "docs/plan.md"]
+  verdict_quote: "`select 42` 0.96-0.97, compute 0.97-0.98, `node -e 0` 0.93"
+  headline: "node -e 0 0.93"
+  depends_on: [perf-profile-nt]
+  replaced_by: []
+  lane: "gh-runners"
+  start: "2026-11-30"
+  end: "2026-11-30"
+  folded: []
+  overview: false
+  plain: "The client keeps the loaded modules' address ranges instead of asking DynamoRIO for a copy of a module's data for every block it builds."
+
+- id: "perf-allow-memo"
+  title: "Allowlist result cached per shape"
+  track: "perf"
+  kind: "experiment"
+  state: "abandoned"
+  outcome: "dead-end"
+  evidence: ["branch perf-allow-memo", "branch lab-perf-allowmemo", "docs/plan.md"]
+  verdict_quote: "building the shape costs about what the text did"
+  headline: ""
+  depends_on: [perf-profile-nt]
+  replaced_by: []
+  lane: "none"
+  start: "2026-11-30"
+  end: "2026-11-30"
+  folded: []
+  overview: false
+  plain: "Caching the audited-list answer per instruction shape gained about 1% of startup, too little to keep."
+
+- id: "fork-exit-shift"
+  title: "Exit offsets in one walk"
+  track: "fork"
+  kind: "fix"
+  state: "in-progress"
+  outcome: "unrated"
+  evidence: ["branch lab-perf-shift", "branch lab-perf-shiftcheck", "docs/plan.md"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [perf-profile-nt, fork-torn-exit]
+  replaced_by: []
+  lane: "gh-runners"
+  start: "2026-11-30"
+  end: ""
+  folded: []
+  overview: false
+  plain: "The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once saves 4-10% of startup."
+  notes: "Done when: the fork PR is merged and a v3compat PR moves the pin."
+
+- id: "perf-fma-inline"
+  title: "Inline scalar FMA"
+  track: "perf"
+  kind: "feature"
+  state: "in-progress"
+  outcome: "unrated"
+  evidence: ["docs/plan.md"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [perf-profile-nt, perf-fma-scalar]
+  replaced_by: []
+  lane: "gh-runners"
+  start: "2026-11-30"
+  end: ""
+  folded: []
+  overview: false
+  plain: "Scalar FMA (Java's Math.fma) computed inline with native arithmetic where an exactness check proves the result, falling back to the helper otherwise."
+  notes: "Done when: semantic-full inline and helpers-only, Bench's checksum and a signal stress run pass, with an interleaved A/B."
+
+- id: "perf-jit-consistency"
+  title: "JIT code-consistency policy"
+  track: "perf"
+  kind: "decision"
+  state: "next"
+  outcome: "n/a"
+  evidence: ["docs/plan.md"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [perf-profile-nt]
+  replaced_by: []
+  lane: "owner"
+  start: ""
+  end: ""
+  folded: []
+  overview: false
+  plain: "javac rebuilds each JIT block about 96 times after writes to code pages; DynamoRIO's sandboxing options cut the rebuilds but cost more than they save, so a cheaper policy is a fork design question for the owner."

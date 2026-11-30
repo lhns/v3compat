@@ -275,6 +275,49 @@ artefact. All rc 0; the varied and java digests are equal across sets. The lab p
 - **Signal injection** (nt, alternating 500 `regstress 8 3 sig jit` and 500 `xlsig`): 0 bad of 1,000, at most 0.3% (95%),
   finished 2026-11-26 **[measured]**. Traces off meets Phase 2's signal gate, as the default did.
 
+### Where time goes with traces off (2026-11-30)
+
+GitHub runners, the launcher's options (traces off), lab `lab-perf-profile` (runs 46501056277, 46506526367,
+46509660821) **[measured]**. Medians of 3 interleaved reps, Xeon 6975P-C, two jobs, every digest equal native; wall
+seconds, DynamoRIO alone / empty client / client (native):
+
+| Workload | DR alone | Empty client | Client | Native |
+|---|---|---|---|---|
+| duckdb `select 42` | 0.35 | 0.46 | 0.57 | 0.02 |
+| duckdb compute | 0.50 | 0.62 | 0.85-0.87 | 0.11 |
+| `node -e 0` | 0.26-0.28 | 0.34-0.36 | 0.44-0.45 | |
+| Node `jit.js` | 2.51-2.60 | 2.78-2.83 | 2.95-2.99 | 1.25 |
+| `java -version` | 0.79-0.86 | 0.92-0.99 | 1.12-1.18 | 0.02 |
+| javac | 34.5-35.4 | 44.5-45.9 | 53.9-55.0 | 0.55 |
+| Java `Bench` | 5.66-5.76 | 6.48-6.60 | 10.86-10.91 | 0.83 |
+
+- **Blocks built:** duckdb 77k (all in modules), `java -version` 113k (43k outside modules), Bench 660k (480k), javac
+  5.9M (5.66M outside modules, of 58.6k distinct addresses: each JIT block is built about 96 times). Fcache exits are
+  about the number of blocks built in every workload, so dispatch and indirect-branch options cannot pay.
+- **Profile** (`perf`, inclusive, two runners agreeing): building blocks is 72% of `select 42`, 66% of `node -e 0`,
+  55% of `java -version` and javac. Within it: the fork's exit-shift walk (`nop_pad_ilist`, the torn-exit fix walking
+  each block up to 12 times) 8.5-9.3% of `select 42`, `node -e 0` and `java -version`, 6% of javac; the client 7-13%
+  (`allow_key` 3.6-7.6%, `in_table` about 1%, `dr_lookup_module` 0.8-2%); in javac the write faults on JIT pages
+  (`handle_modified_code`, `vm_area_unlink_fragments`) 15-17%. In Bench the `Math.fma` helper is 17% of samples
+  (`fma_exec`, `fast_round_d`, the lean call); its `arrays` round takes 360 ms under the client against 9 ms on the
+  empty client.
+- **DynamoRIO options**, interleaved against the shipped set, new/base wall (labs `optsa`, `optsb`, `jit`; Xeon 6975P-C,
+  EPYC 9V45): `-shared_bb_ibt_tables` startup within noise, javac 0.92-0.94, Bench 1.06-1.18; `-heap_commit_increment
+  64K` within noise; `-ro2sandbox_threshold 0` javac 0.95-0.96, Bench 0.96-0.97, the rest within noise;
+  `-sandbox_writable` and `-ro2sandbox_threshold 1 -sandbox2ro_threshold 0` cut javac's rebuilds 7x (5.66M to 0.80M)
+  but cost more per execution: javac 1.04, `java -version` 1.82, Bench 2.3, `jit.js` 2.6; `-ro2sandbox_threshold 1`
+  `java -version` 0.82, javac 1.19. `-no_hw_cache_consistency` (unsafe, a ceiling only) halves `java -version` (1.14 to
+  0.62 s) and aborts javac and Bench. None is a default change: closed, apart from the JIT consistency policy as a
+  design question (roadmap).
+- **The module lookup per block** (this change): the client asked `dr_lookup_module` for every block, which copies the
+  module's data on DynamoRIO's global heap. It now keeps the module ranges from load and unload events. Lab
+  `lab-perf-modrange` (run 46507727186, Xeon 6975P-C, two jobs, 10 interleaved reps, digests equal): `select 42`
+  0.96-0.97, compute 0.97-0.98, `node -e 0` 0.93, `java -version` 0.98-1.00, `jit.js` 0.98-0.99;
+  `lab-perf-modrange2` (run 46511761752, 6 reps): javac 0.99-1.00, Bench 0.99-1.00 on EPYC 7763 and Xeon 6975P-C.
+- **Closed:** a static hello runs in 0.01-0.02 s, so no lever in the launcher or the loader. Caching the allowlist
+  result per instruction shape (exact, ADR 0008 unchanged): `select 42` 0.99, the rest within noise (lab
+  `lab-perf-allowmemo`, run 46513141109): building the shape costs about what the text did.
+
 ### Launcher and exec follow ([ADR 0009](adr/0009-static-launcher-no-drrun.md))
 
 Statuses: 40 DynamoRIO cannot handle a signal (a fault it cannot translate, the fork, below), 86 refused instruction,
@@ -926,7 +969,7 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   The status 134 abort is most likely the same decode/emit race (confidence medium-high): its fault at address 0x10 is
   the race's RCX-spill-slot fingerprint, and the fix fails the race test 0 of 12,000 times (run 45416571599)
   **[measured]**. Java's 134 itself was not reproduced; a 134 of that shape on the fix would falsify this.
-- **Performance, ranked:** DynamoRIO's gencode `mprotect` toggling: `-protect_mask 0` cuts javac's `mprotect`s 60%
+- **Performance, ranked:** with traces off, where startup goes and the levers measured since are in [Where time goes with traces off](#where-time-goes-with-traces-off-2026-11-30). Earlier: DynamoRIO's gencode `mprotect` toggling: `-protect_mask 0` cuts javac's `mprotect`s 60%
   but its wall only 1-2% (lab `lab-perf-protect-off`, run 43398713863; opt-in in lhns/v3compat#46). Rechecked on main
   `45be5ab` (lab `lab-perf-protect-remeasure`, run 45598252922, three Xeon 6975P-C jobs, default against
   `-protect_mask 0` interleaved, 20 reps, javac 6; all runs ok, outputs identical) **[measured]**: javac 65.85 to 65.42 s,

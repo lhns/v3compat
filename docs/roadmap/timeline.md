@@ -70,6 +70,7 @@ gantt
     Bare DynamoRIO hangs in control runs :fork_bare_dr_hang, 2026-11-26, 2026-11-30
     Commit to our DynamoRIO fork :fork_commit_call, 2026-11-04, 2026-11-04
     Signal behaviour differing from native :fork_signal_deviations, 2026-11-19, 2026-11-30
+    Exit offsets in one walk :active, fork_exit_shift, 2026-11-30, 2026-11-30
     section launch - launcher and exec
     Static launcher that follows exec :launch_static, 2026-11-04, 2026-11-04
     Refused exec fails with an errno :launch_exec_error_call, 2026-11-04, 2026-11-04
@@ -105,6 +106,10 @@ gantt
     Phase 2 - fast on Ivy Bridge :active, perf_phase2_gate, 2026-11-26, 2026-11-30
     Traces off by default :perf_traces_off, 2026-11-27, 2026-11-27
     CI with traces on :perf_traces_ci, 2026-11-30, 2026-11-30
+    Where time goes with traces off :perf_profile_nt, 2026-11-30, 2026-11-30
+    Module lookup without copies :perf_module_ranges, 2026-11-30, 2026-11-30
+    Allowlist result cached per shape :crit, perf_allow_memo, 2026-11-30, 2026-11-30
+    Inline scalar FMA :active, perf_fma_inline, 2026-11-30, 2026-11-30
     section runtime - runtime wrapper
     Run v3 pods under Intel SDE :crit, runtime_sde, 2026-11-03, 2026-11-22
     Wrapper runs v3compat-run, not SDE :runtime_v3compat_run, 2026-11-21, 2026-11-22
@@ -129,5 +134,5 @@ gantt
     Thread-exit test's own race :lab_thread_exit_test, 2026-11-25, 2026-11-26
 ```
 
-Not shown (no `start`): `emu-intel-record`, `fork-exit-fix`, `fork-exit-lock-review`, `fork-reset-fix`, `fork-vfork-state`, `launch-exe-cases`, `cache-phase3-gate`, `cache-supported-option`, `cache-integrity`, `cache-canary-run`, `prod-two-weeks`, `prod-passthrough`, `prod-changelog-cache`, `lab-javac-digest`, `lab-fma-ivy`, `lab-traces-steady`
+Not shown (no `start`): `emu-intel-record`, `fork-exit-fix`, `fork-exit-lock-review`, `fork-reset-fix`, `fork-vfork-state`, `launch-exe-cases`, `cache-phase3-gate`, `cache-supported-option`, `cache-integrity`, `cache-canary-run`, `perf-jit-consistency`, `prod-two-weeks`, `prod-passthrough`, `prod-changelog-cache`, `lab-javac-digest`, `lab-fma-ivy`, `lab-traces-steady`
 <!-- END GENERATED: timeline -->
