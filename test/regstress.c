@@ -122,24 +122,17 @@ EXP("vpsrlq $1, %ymm5, %ymm14") CHK14(3)
 EXP("vpaddd %ymm6, %ymm7, %ymm14") CHK14(4)
 /* scalar FMA: sites that take the inline fast path (operands 3 and 5, PE set in MXCSR) and ones that take the helper
  * (a zero source), registers and memory (rip-relative, and below rsp); ymm14 holds the destination, with other bits */
-" vmovdqu %fs:fin14d@tpoff, %ymm14
-"
+" vmovdqu %fs:fin14d@tpoff, %ymm14\n"
 EXP("vfmadd231sd %xmm8, %xmm9, %xmm14") CHK14(5)
-" vmovdqu %fs:fin14d@tpoff, %ymm14
-"
+" vmovdqu %fs:fin14d@tpoff, %ymm14\n"
 EXP("vfmadd213sd %xmm10, %xmm8, %xmm14") CHK14(6)
-" vmovdqu %fs:fin14s@tpoff, %ymm14
-"
+" vmovdqu %fs:fin14s@tpoff, %ymm14\n"
 EXP("vfnmadd231ss %xmm11, %xmm12, %xmm14") CHK14(7)
-" vmovdqu %fs:fin14s@tpoff, %ymm14
-"
+" vmovdqu %fs:fin14s@tpoff, %ymm14\n"
 EXP("vfmsub132ss %xmm13, %xmm12, %xmm14") CHK14(8)
-" vmovdqu %fs:fin14d@tpoff, %ymm14
-"
+" vmovdqu %fs:fin14d@tpoff, %ymm14\n"
 EXP("vfmadd231sd fmemg(%rip), %xmm9, %xmm14") CHK14(5)
-" vmovdqu %fs:fin14s@tpoff, %ymm14
- vmovss %xmm11, -64(%rsp)
-"
+" vmovdqu %fs:fin14s@tpoff, %ymm14\n vmovss %xmm11, -64(%rsp)\n"
 EXP("vfmadd231ss -64(%rsp), %xmm12, %xmm14") CHK14(10)
 /* all arithmetic flags live across ret, indirect jump and indirect call */
 " call setf1\n CHECKF 0x8d5\n call setf0\n CHECKF 0x000\n"
@@ -338,19 +331,16 @@ static void onsig(int s, siginfo_t *si, void *u) {
         for (int i = 0; i < 7; i++) {
             uint64_t want; memcpy(&want, jgv + 8 * i, 8);
             if ((uint64_t)g[ji[i]] != want) {
-                n = snprintf(b, sizeof b, "@@FAIL fmajit handler gpr %d exp=%016lx got=%016lx pc_off=%ld
-", i, (unsigned long)want, (unsigned long)g[ji[i]], (long)(pc - jlo));
+                n = snprintf(b, sizeof b, "@@FAIL fmajit handler gpr %d exp=%016lx got=%016lx pc_off=%ld\n", i, (unsigned long)want, (unsigned long)g[ji[i]], (long)(pc - jlo));
                 write(2, b, n); _exit(85);
             }
         }
-        if ((uint64_t)g[REG_RDI] != jctxp) { write(2, "@@FAIL fmajit handler rdi
-", 26); _exit(85); }
+        if ((uint64_t)g[REG_RDI] != jctxp) { write(2, "@@FAIL fmajit handler rdi\n", 26); _exit(85); }
         char *fq = (char *)uc->uc_mcontext.fpregs;
         for (int y = 0; y < 16; y++) {
             if (y == 14) continue;
             if (memcmp(fq + 160 + 16 * y, jy + 32 * y, 16) != 0 || memcmp(fq + 576 + 16 * y, jy + 32 * y + 16, 16) != 0) {
-                n = snprintf(b, sizeof b, "@@FAIL fmajit handler ymm%d changed pc_off=%ld
-", y, (long)(pc - jlo));
+                n = snprintf(b, sizeof b, "@@FAIL fmajit handler ymm%d changed pc_off=%ld\n", y, (long)(pc - jlo));
                 write(2, b, n); _exit(81);
             }
         }
