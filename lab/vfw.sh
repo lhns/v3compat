@@ -18,9 +18,9 @@ dumpall() {  # dumpall PID FILE ARM
   } >> $2 2>&1
 }
 want() { case $1 in *.post) echo 3;; segv.pre|ksegv.pre) echo 139;; abrt.pre) echo 134;; ill.pre) echo 132;; bus.pre) echo 135;; fpe.pre) echo 136;; esac; }
-for r in $(seq $N); do for kind in $KINDS; do for when in pre post; do for arm in $ARMS; do
+for r in $(seq $N); do for kind in $KINDS; do for when in ${WHENS:-pre post}; do for arm in ${ONLY:-$ARMS}; do
   s=$kind.$when; k=$arm.$s
-  ${RUN[$arm]} /tmp/te_sig 64 300 $when $kind vfork >/dev/null 2>/tmp/vf.err &
+  TE_STAMP=1 ${RUN[$arm]} /tmp/te_sig 64 300 $when $kind vfork >/dev/null 2>/tmp/vf.err &
   pid=$!; t=0
   while kill -0 $pid 2>/dev/null && [ $t -lt 1200 ]; do
     sleep 0.1; t=$((t+1))
@@ -43,8 +43,11 @@ for r in $(seq $N); do for kind in $KINDS; do for when in pre post; do for arm i
     rc="$rc+late"; echo "@@LATE $k $((w * 100)) ms"
   fi
   if [ $arm != native ] && [ "$rc" != "$(want $s)" ]; then
-    n=${kept[$k]:-0}; if [ $n -lt 4 ]; then kept[$k]=$((n + 1)); cp /tmp/vf.err lab-out/err/$k.$((n + 1)).err; fi
+    n=${kept[$k]:-0}; if [ $n -lt 8 ]; then kept[$k]=$((n + 1)); cp /tmp/vf.err lab-out/err/$k.$((n + 1)).err; fi
   fi
+  e=$(sed -n 's/^@@T exit //p' /tmp/vf.err); f=$(sed -n 's/^@@T fault //p' /tmp/vf.err)
+  [ -n "$e" ] && [ -n "$f" ] && echo "@@STAMP $k rc=$rc fault-minus-exit=$(( (f - e) / 1000 ))us"
+  [ -z "$e$f" ] || [ -n "$e" ] && [ -n "$f" ] || echo "@@STAMP $k rc=$rc exit=${e:-none} fault=${f:-none}"
   echo "@@VF $arm $s $rc"
 done; done; done; done > lab-out/runs.txt
 python3 - lab-out/runs.txt <<'EOF'

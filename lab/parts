@@ -1,15 +1,6 @@
-# Round 2: fix = fork lab-vfork-all (d81807e9: the window fix on fix-exit-default-action, the blocked vfork child, the
-# kill gate); exit = fix-exit-default-action (2947799e); blocked and gate = each fix alone on rebase-master.
-abvfw1 EXTRA="exit=2947799eab9415a060646b3edff2affd6f53c7af" bash lab/vfw.sh 6
-abvfw2 EXTRA="exit=2947799eab9415a060646b3edff2affd6f53c7af" bash lab/vfw.sh 6
-abvfw3 EXTRA="exit=2947799eab9415a060646b3edff2affd6f53c7af" bash lab/vfw.sh 6
-abvfw4 EXTRA="exit=2947799eab9415a060646b3edff2affd6f53c7af" bash lab/vfw.sh 6
-abvsi1 EXTRA="blocked=c03187b4f5384a75fb7faba1d0fdac3ca23d4202" bash lab/vsi.sh 6 300
-abvsi2 EXTRA="blocked=c03187b4f5384a75fb7faba1d0fdac3ca23d4202" bash lab/vsi.sh 6 300
-abvk1 EXTRA="gate=806a4c311c1447a0e4ae831f99020cc130b38ceb" bash lab/vk.sh 8
-abvk2 EXTRA="gate=806a4c311c1447a0e4ae831f99020cc130b38ceb" bash lab/vk.sh 8
-abjt1 EXTRA="exit=2947799eab9415a060646b3edff2affd6f53c7af" bash lab/jterm.sh 8
-abjt2 EXTRA="exit=2947799eab9415a060646b3edff2affd6f53c7af" bash lab/jterm.sh 8
-abjt3 EXTRA="exit=2947799eab9415a060646b3edff2affd6f53c7af" bash lab/jterm.sh 8
-abreg1 bash lab/regab.sh 1
-abreg2 bash lab/regab.sh 1
+# Round 3: rc=0 when an app thread faults with a vfork child alive (fix = d81807e9, diag = it with markers), and the
+# Java posix_spawn hang under SIGTERM storms with dumps.
+abvd1 ONLY="native fix diag" WHENS=pre EXTRA="diag=a38700d6d011fab53bf61745e14e3973ba864e8c" bash lab/vfw.sh 8 "segv ill abrt"
+abvd2 ONLY="native fix diag" WHENS=pre EXTRA="diag=a38700d6d011fab53bf61745e14e3973ba864e8c" bash lab/vfw.sh 8 "segv ill abrt"
+abjs1 bash lab/jterm.sh 16
+abjs2 bash lab/jterm.sh 16

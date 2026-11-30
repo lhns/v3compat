@@ -6,7 +6,7 @@
 # 143 or it left an hs_err file; hs_err files and stderr of the first bad runs are kept.
 grep -m1 "model name" /proc/cpuinfo
 N=${1:-8}
-source lab/arms.sh
+source lab/arms.sh; ROOT=$PWD
 mkdir -p /tmp/jt lab-out/err && javac -d /tmp/jt lab/Spawn.java || exit 1
 J="java -XX:UseAVX=2"
 declare -A W=([bench]="$J -cp /tmp/bench/classes Bench 60 1" [spawn]="$J -cp /tmp/jt Spawn 4 30"
@@ -19,7 +19,7 @@ for i in $(seq $N); do for w in bench spawn spawnvf; do for arm in $ARMS; do
   pid=$!
   sleep $(awk "BEGIN{srand($RANDOM); printf \"%.2f\", 0.5 + rand() * 2.5}")
   for s in $(seq 200); do kill -TERM -- -$pid 2>/dev/null || break; sleep 0.001; done
-  ( sleep 100; [ -d /proc/$pid ] && { for t in $(pgrep -s $pid); do sudo DRDBG=${DBG[$arm]} python3 lab/procdump.py $t; done > $d/hang.txt 2>&1; }
+  ( sleep 100; [ -d /proc/$pid ] && { for t in $(pgrep -s $pid); do sudo DRDBG=${DBG[$arm]} python3 $ROOT/lab/procdump.py $t; done > $d/hang.txt 2>&1; }
     sleep 20; kill -9 -- -$pid 2>/dev/null ) & wd=$!
   wait $pid; rc=$?
   kill $wd 2>/dev/null; wait $wd 2>/dev/null
