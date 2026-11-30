@@ -48,11 +48,9 @@ attr)
   # Untimed attribution: rebuilds of non-module blocks, and java -version without cache consistency.
   for w in $WL; do for o in "" "-no_hw_cache_consistency"; do
     eval "timeout 1200 ${DR}bin64/drrun $DRO $o -c /tmp/countclient-b/libcount.so -- ${W[$w]}" >/dev/null 2>/tmp/e
-    echo "RESULT count $w o=$o rc=$? $(grep COUNT /tmp/e | tr '
-' ' ')"
+    echo "RESULT count $w o=$o rc=$? $(grep COUNT /tmp/e | tr '\n' ' ')"
     eval "timeout 1200 env V3COMPAT_DR_OPTS='-rstats_to_stderr $o' $RUN -- ${W[$w]}" >/tmp/o 2>/tmp/e; rc=$?
-    echo "RESULT rstats $w o=$o rc=$rc out=$(grep -vE '^(round|total|micro) ' /tmp/o | sed -E 's/[0-9]+\.[0-9]+ (s|ms)//g' | sha256sum | cut -c1-10) $(grep -E 'Basic block|Fcache exits|signals delivered|System calls, pre|mmaps' /tmp/e | sed -E 's/ +:? +/=/g' | tr '
-' ' ')"
+    echo "RESULT rstats $w o=$o rc=$rc out=$(grep -vE '^(round|total|micro) ' /tmp/o | sed -E 's/[0-9]+\.[0-9]+ (s|ms)//g' | sha256sum | cut -c1-10) $(grep -E 'Basic block|Fcache exits|signals delivered|System calls, pre|mmaps' /tmp/e | sed -E 's/ +:? +/=/g' | tr '\n' ' ')"
   done; done
   sudo apt-get install -y -qq linux-tools-common linux-tools-$(uname -r) >/dev/null 2>&1 || sudo apt-get install -y -qq linux-tools-generic >/dev/null 2>&1
   sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
@@ -74,8 +72,7 @@ optc)
   IFS=';' read -ra SETS <<< "${OPTS:-base=}"
   for w in $WL; do for st in "${SETS[@]}"; do
     eval "timeout 1200 ${DR}bin64/drrun $DRO ${st#*=} -c /tmp/countclient-b/libcount.so -- ${W[$w]}" >/dev/null 2>/tmp/e
-    echo "RESULT count $w ${st%%=*} rc=$? $(grep COUNT /tmp/e | tr '
-' ' ')"
+    echo "RESULT count $w ${st%%=*} rc=$? $(grep COUNT /tmp/e | tr '\n' ' ')"
   done; done
   for r in $(seq $REPS); do for w in $WL; do for st in "${SETS[@]}"; do
     one "opt $w ${st%%=*} rep=$r" "env V3COMPAT_DR_OPTS='${st#*=}' $RUN -- ${W[$w]}"

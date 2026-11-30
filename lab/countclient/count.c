@@ -29,8 +29,7 @@ static dr_emit_flags_t trace(void *dc, void *tag, instrlist_t *il, bool translat
 }
 static void ex(void) {
     dr_fprintf(STDERR, "COUNT bb_module=%d bb_other=%d instr_module=%d instr_other=%d traces=%d retranslations=%d"
-               " other_distinct=%d other_rebuilt=%d
-",
+               " other_distinct=%d other_rebuilt=%d\n",
                bb_mod, bb_anon, app_instrs_mod, app_instrs_anon, tr, xl, distinct_anon, rebuilt_anon);
     dr_mutex_destroy(lock);
 }
