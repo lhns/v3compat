@@ -653,9 +653,8 @@ static uint64 fma_const[C_N][2] __attribute__((aligned(32)));
 
 static void fma_const_init(void) {
     const uint64 S = 1ull << 63;
-    double k = 134217729.0;   /* 2^27 + 1, Veltkamp's splitter */
-    uint64 kb;
-    __builtin_memcpy(&kb, &k, 8);
+    const union { double d; uint64 u; } k = {134217729.0};   /* 2^27 + 1, Veltkamp's splitter */
+    const uint64 kb = k.u;
 #define Q2(i, v) (fma_const[i][0] = fma_const[i][1] = (uint64)(v))
 #define D2(i, v) Q2(i, ((uint64)(uint32_t)(v) << 32) | (uint32_t)(v))
     Q2(C_ZERO, 0); Q2(C_SIGN, S); Q2(C_ABS, ~S); Q2(C_K, kb);
