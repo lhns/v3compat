@@ -1,9 +1,2 @@
-# lab-perf-profile: where time goes with traces off, and cheap DR option variants.
-ladder1 bash lab/prof.sh ladder 3
-ladder2 bash lab/prof.sh ladder 3
-perf1 bash lab/prof.sh perf
-perf2 bash lab/prof.sh perf
-optsa1 WL="duck42 duckcomp node0 javaver jitjs" OPTS='base=;sbibt=-shared_bb_ibt_tables;r2s0=-ro2sandbox_threshold 0;nohwcc=-no_hw_cache_consistency;heap=-heap_commit_increment 64K' bash lab/prof.sh opts 6
-optsa2 WL="duck42 duckcomp node0 javaver jitjs" OPTS='base=;sbibt=-shared_bb_ibt_tables;r2s0=-ro2sandbox_threshold 0;nohwcc=-no_hw_cache_consistency;heap=-heap_commit_increment 64K' bash lab/prof.sh opts 6
-optsb1 WL="javac java" OPTS='base=;sbibt=-shared_bb_ibt_tables;r2s0=-ro2sandbox_threshold 0;nohwcc=-no_hw_cache_consistency;heap=-heap_commit_increment 64K' bash lab/prof.sh opts 3
-optsb2 WL="javac java" OPTS='base=;sbibt=-shared_bb_ibt_tables;r2s0=-ro2sandbox_threshold 0;nohwcc=-no_hw_cache_consistency;heap=-heap_commit_increment 64K' bash lab/prof.sh opts 3
+# lab-perf-profile: attribution of JIT rebuilds and lock time.
+attr1 WL="javaver jitjs java javac" bash lab/prof.sh attr

@@ -42,6 +42,31 @@ opts)
   for r in $(seq $REPS); do for w in $WL; do for s in "${SETS[@]}"; do
     one "opt $w ${s%%=*} rep=$r" "env V3COMPAT_DR_OPTS='${s#*=}' $RUN -- ${W[$w]}"
   done; done; done ;;
+attr)
+  # Untimed attribution: rebuilds of non-module blocks, and java -version without cache consistency.
+  for w in $WL; do for o in "" "-no_hw_cache_consistency"; do
+    eval "timeout 1200 ${DR}bin64/drrun $DRO $o -c /tmp/countclient-b/libcount.so -- ${W[$w]}" >/dev/null 2>/tmp/e
+    echo "RESULT count $w o=$o rc=$? $(grep COUNT /tmp/e | tr '
+' ' ')"
+    eval "timeout 1200 env V3COMPAT_DR_OPTS='-rstats_to_stderr $o' $RUN -- ${W[$w]}" >/tmp/o 2>/tmp/e; rc=$?
+    echo "RESULT rstats $w o=$o rc=$rc out=$(grep -vE '^(round|total|micro) ' /tmp/o | sed -E 's/[0-9]+\.[0-9]+ (s|ms)//g' | sha256sum | cut -c1-10) $(grep -E 'Basic block|Fcache exits|signals delivered|System calls, pre|mmaps' /tmp/e | sed -E 's/ +:? +/=/g' | tr '
+' ' ')"
+  done; done
+  sudo apt-get install -y -qq linux-tools-common linux-tools-$(uname -r) >/dev/null 2>&1 || sudo apt-get install -y -qq linux-tools-generic >/dev/null 2>&1
+  sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+  PERF=$(ls /usr/lib/linux-tools/*/perf 2>/dev/null | tail -1); PERF=${PERF:-perf}
+  $PERF buildid-cache -a ${DR}lib64/release/libdynamorio.so.debug 2>/dev/null
+  mkdir -p lab-out/perf
+  for w in javaver javac; do
+    case $w in javac) G=100;; *) G=2000;; esac
+    eval "$PERF record -q -F $G -e cpu-clock --call-graph dwarf,16384 -o /tmp/g.data -- $RUN -- ${W[$w]}" >/dev/null 2>/dev/null
+    $PERF report -i /tmp/g.data --stdio --no-children -S d_r_mutex_lock,common_heap_alloc,d_r_read_lock -G 2>/dev/null | head -300 > lab-out/perf/$w-locks.txt
+    $PERF report -i /tmp/g.data --stdio --children --sort sym -g none 2>/dev/null | grep -E '^ +[0-9]' | head -200 > lab-out/perf/$w-children.txt
+    grep -E ' (handle_modified_code|check_for_modified_code|flush_fragments_in_region_start|flush_fragments_in_region_finish|vm_area_unlink_fragments|main_signal_handler_C|build_basic_block_fragment|d_r_mutex_lock|record_translation_info|nop_pad_ilist|event_app2app)$' lab-out/perf/$w-children.txt | sed "s/^/RESULT incl $w /"
+    eval "$PERF record -q -F $G -e cpu-clock --call-graph dwarf,16384 -o /tmp/g.data -- env V3COMPAT_DR_OPTS=-no_hw_cache_consistency $RUN -- ${W[$w]}" >/dev/null 2>/dev/null
+    $PERF report -i /tmp/g.data --stdio --children --sort sym -g none 2>/dev/null | grep -E '^ +[0-9]' | head -200 > lab-out/perf/$w-nohwcc-children.txt
+    rm -f /tmp/g.data
+  done ;;
 ab)
   # base (/tmp/base, origin/main) against this branch, interleaved per rep.
   declare -A R=([base]=/tmp/base/build/inst/bin/v3compat-run [new]=$RUN)
