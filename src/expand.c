@@ -958,8 +958,7 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
     for (int i = 0; i < FMA_NT; i++)
         I(INSTR_CREATE_vmovdqu(dc, reg(fx[i]), tls_opnd(offsetof(tls_t, fsave) + i * sizeof(ymm256), OPSZ_32)));
     I(INSTR_CREATE_mov_ld(dc, reg(DR_REG_RCX), SAVE_G(2)));
-    dr_fprintf(STDERR, "FMASIZE %s %s bytes=%d
-", dbl ? "sd" : "ss", opnd_is_memory_reference(src1) || opnd_is_memory_reference(src0) ? "mem" : "reg", (int)put_bytes);
+    dr_fprintf(STDERR, "FMASIZE %s %s bytes=%d\n", dbl ? "sd" : "ss", opnd_is_memory_reference(src1) || opnd_is_memory_reference(src0) ? "mem" : "reg", (int)put_bytes);
 #undef I
 #undef X
 #undef XN
