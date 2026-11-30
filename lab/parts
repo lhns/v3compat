@@ -1,2 +1,4 @@
-# lab-perf-profile: attribution of JIT rebuilds and lock time.
-attr1 WL="javaver jitjs java javac" bash lab/prof.sh attr
+# lab-perf-profile: JIT consistency policies (sandboxing against page protection).
+jit1 WL="javaver java javac jitjs" OPTS='base=;sw=-sandbox_writable;r2s1=-ro2sandbox_threshold 1;r2s1n=-ro2sandbox_threshold 1 -sandbox2ro_threshold 0;r2s0=-ro2sandbox_threshold 0' bash lab/prof.sh optc 3
+jit2 WL="javaver java javac jitjs" OPTS='base=;sw=-sandbox_writable;r2s1=-ro2sandbox_threshold 1;r2s1n=-ro2sandbox_threshold 1 -sandbox2ro_threshold 0;r2s0=-ro2sandbox_threshold 0' bash lab/prof.sh optc 3
+jit3 WL="javaver java javac jitjs" OPTS='base=;sw=-sandbox_writable;r2s1=-ro2sandbox_threshold 1;r2s1n=-ro2sandbox_threshold 1 -sandbox2ro_threshold 0;r2s0=-ro2sandbox_threshold 0' bash lab/prof.sh optc 3
