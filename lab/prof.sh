@@ -69,6 +69,17 @@ attr)
     $PERF report -i /tmp/g.data --stdio --children --sort sym -g none 2>/dev/null | grep -E '^ +[0-9]' | head -200 > lab-out/perf/$w-nohwcc-children.txt
     rm -f /tmp/g.data
   done ;;
+optc)
+  # opts, plus one untimed count of rebuilt non-module blocks per option set first.
+  IFS=';' read -ra SETS <<< "${OPTS:-base=}"
+  for w in $WL; do for st in "${SETS[@]}"; do
+    eval "timeout 1200 ${DR}bin64/drrun $DRO ${st#*=} -c /tmp/countclient-b/libcount.so -- ${W[$w]}" >/dev/null 2>/tmp/e
+    echo "RESULT count $w ${st%%=*} rc=$? $(grep COUNT /tmp/e | tr '
+' ' ')"
+  done; done
+  for r in $(seq $REPS); do for w in $WL; do for st in "${SETS[@]}"; do
+    one "opt $w ${st%%=*} rep=$r" "env V3COMPAT_DR_OPTS='${st#*=}' $RUN -- ${W[$w]}"
+  done; done; done ;;
 ab)
   # base (/tmp/base, origin/main) against this branch, interleaved per rep.
   declare -A R=([base]=/tmp/base/build/inst/bin/v3compat-run [new]=$RUN)
