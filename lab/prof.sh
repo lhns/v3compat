@@ -2,6 +2,7 @@
 # prof.sh MODE REPS: where time goes with the shipped options (traces off).
 #   ladder: DR alone / empty client / client, interleaved, plus release stats per workload (untimed run).
 #   opts:   option variants under the client, interleaved.
+#   ab:     /tmp/base (origin/main) against this build, interleaved.
 #   perf:   flat and inclusive profiles under the client (untimed).
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -40,6 +41,12 @@ opts)
   IFS=';' read -ra SETS <<< "${OPTS:-base=}"
   for r in $(seq $REPS); do for w in $WL; do for s in "${SETS[@]}"; do
     one "opt $w ${s%%=*} rep=$r" "env V3COMPAT_DR_OPTS='${s#*=}' $RUN -- ${W[$w]}"
+  done; done; done ;;
+ab)
+  # base (/tmp/base, origin/main) against this branch, interleaved per rep.
+  declare -A R=([base]=/tmp/base/build/inst/bin/v3compat-run [new]=$RUN)
+  for r in $(seq $REPS); do for w in $WL; do for c in base new; do
+    one "ab $w $c rep=$r" "${R[$c]} -- ${W[$w]}"
   done; done; done ;;
 perf)
   sudo apt-get install -y -qq linux-tools-common linux-tools-$(uname -r) >/dev/null 2>&1 || sudo apt-get install -y -qq linux-tools-generic >/dev/null 2>&1
