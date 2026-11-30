@@ -24,8 +24,12 @@ typedef struct {
     uint64 stack;     /* top of this thread's helper stack */
     uint64 thunk;     /* lean_thunk, called through here so the code cache needs no reach to it */
     uint64 desc;      /* the frame helper's descriptor (vec_call) */
+    ymm256 fsave[5];  /* the inline scalar FMA's temporaries, saved once at the top of a site and reloaded at its join */
+    uint64 consts;    /* the inline FMA's constant table (its code holds no address, so it is the same in every run) */
 } tls_t;
 #define TLS_SLOTS (sizeof(tls_t) / sizeof(void *))
+_Static_assert(TLS_SLOTS <= 64, "raw TLS has 64 slots");
+_Static_assert(offsetof(tls_t, fsave) % 32 == 0, "ymm saves stay 32-byte aligned");
 
 static reg_id_t tls_seg;
 static uint tls_offs;
@@ -614,6 +618,283 @@ static bool expand_vec(emit_t *e, instr_t *in, const form_t *f) {
     else
         put(e, INSTR_CREATE_vmovdqu(e->dc, reg(d), FRAME_X(out)));
     return true;
+}
+
+/*
+ * Scalar FMA inline (ADR 0007, amendment 2026-11-30): vf{,n}m{add,sub}{132,213,231}{sd,ss} with an xmm destination.
+ * The frame helper costs 40-180 ns; avxemu's hardware kernel (src/softfma.c, hw_pair_d and hw_pair_s, whose comment
+ * has the proofs) computes the same result with scalar SSE operations where they are provably the correctly rounded
+ * FMA. Layout of one site (event_restore scans the fragment linearly, so every slot is saved once at the top and
+ * reloaded once at JOIN, the last block):
+ *   save fsave[], rcx -> gsave[2]; one real load of a memory source (the only faulting instruction); stage a, b, c in
+ *   the frame as expand_vec does; rcx = the constant table (TLS pointer, so the code is the same in every run);
+ *   phase 1: no FP arithmetic. MXCSR must be all-masked, round to nearest, PE already set (then neither this path nor
+ *            silicon changes it), and the operands' low elements in the proven ranges (bit patterns);
+ *   phase 2: scalar FP only (the upper elements are application data and would raise flags), then the same ok test as
+ *            the kernel; FAST commits d, SLOW is expand_vec's helper call, from the frame.
+ * Only PE can be raised, and it is set. A negated product is -fma(a, b, -c), the same rounding: the addend's sign is
+ * negc^negp and the result is negated before the (sign-blind) tests. Everything before the commit is rewindable.
+ */
+#define FMA_NT 5
+
+typedef struct { int opc; uint8_t order, negp, negc, dbl; } fma1_t;
+#define FS1(n, o, np, nc) {OP_##n##sd, o, np, nc, 1}, {OP_##n##ss, o, np, nc, 0}
+static const fma1_t fma1_forms[] = {
+    FS1(vfmadd132, 0, 0, 0), FS1(vfmadd213, 1, 0, 0), FS1(vfmadd231, 2, 0, 0),
+    FS1(vfmsub132, 0, 0, 1), FS1(vfmsub213, 1, 0, 1), FS1(vfmsub231, 2, 0, 1),
+    FS1(vfnmadd132, 0, 1, 0), FS1(vfnmadd213, 1, 1, 0), FS1(vfnmadd231, 2, 1, 0),
+    FS1(vfnmsub132, 0, 1, 1), FS1(vfnmsub213, 1, 1, 1), FS1(vfnmsub231, 2, 1, 1),
+};
+
+/* 16-byte constants, addressed from rcx. Dword constants are repeated in each dword. */
+enum { C_ZERO, C_SIGN, C_ABS, C_K, C_MXMASK, C_MXWANT, C_K1M, C_QM, C_K1C, C_QC, C_EXP, C_MANT, C_C53, C_ONE52,
+       C_ABS32, C_K1S, C_QS, C_LOM1, C_HI, C_M29, C_MID, C_N };
+static uint64 fma_const[C_N][2] __attribute__((aligned(32)));
+
+static void fma_const_init(void) {
+    const uint64 S = 1ull << 63;
+    double k = 134217729.0;   /* 2^27 + 1, Veltkamp's splitter */
+    uint64 kb;
+    __builtin_memcpy(&kb, &k, 8);
+#define Q2(i, v) (fma_const[i][0] = fma_const[i][1] = (uint64)(v))
+#define D2(i, v) Q2(i, ((uint64)(uint32_t)(v) << 32) | (uint32_t)(v))
+    Q2(C_ZERO, 0); Q2(C_SIGN, S); Q2(C_ABS, ~S); Q2(C_K, kb);
+    fma_const[C_MXMASK][0] = 0x7FA0; fma_const[C_MXMASK][1] = 0;    /* exceptions masked, RN, PE flag; FTZ and DAZ free */
+    fma_const[C_MXWANT][0] = 0x1FA0; fma_const[C_MXWANT][1] = 0;
+    /* |x| in [lo, lo + N) as one signed compare: (|x| + (2^63 - lo)) > ((N - 1) ^ 2^63) is "outside". */
+    Q2(C_K1M, S - (623ull << 52)); Q2(C_QM, ((801ull << 52) - 1) ^ S);     /* products' factors: [2^-400, 2^401) */
+    Q2(C_K1C, S - (223ull << 52)); Q2(C_QC, ((1601ull << 52) - 1) ^ S);    /* addend: [2^-800, 2^801) */
+    Q2(C_EXP, 0x7ffull << 52); Q2(C_MANT, (1ull << 52) - 1); Q2(C_C53, 53ull << 52); Q2(C_ONE52, 1ull << 52);
+    D2(C_ABS32, 0x7fffffffu); D2(C_K1S, 0x7f800000u); D2(C_QS, 0xfeffffffu);   /* floats: normal, finite */
+    Q2(C_LOM1, (898ull << 52) - 1);                                         /* |d| >= 2^-125 */
+    Q2(C_HI, (1150ull << 52) | (0x7fffffull << 29));                        /* |d| <= 0x1.fffffep127 */
+    Q2(C_M29, 0x1fffffffull); Q2(C_MID, 0x10000000ull);
+#undef Q2
+#undef D2
+}
+
+static const fma1_t *fma1_find(int opc) {
+    for (size_t i = 0; i < sizeof fma1_forms / sizeof fma1_forms[0]; i++)
+        if (fma1_forms[i].opc == opc) return &fma1_forms[i];
+    return NULL;
+}
+
+/* An xmm destination, two xmm-or-memory sources of the element's width (the third is the destination). */
+static bool fma1_shape(instr_t *in, const fma1_t *f, opnd_t r[2]) {
+    opnd_t dst = instr_get_dst(in, 0);
+    if (instr_num_dsts(in) != 1 || !opnd_is_reg(dst) || !reg_is_xmm(opnd_get_reg(dst))) return false;
+    int n = 0;
+    for (int i = 0; i < instr_num_srcs(in); i++) {
+        opnd_t o = instr_get_src(in, i);
+        if (!vec_operand(o) || n == 3) return false;
+        if (n < 2) {
+            if (opnd_is_memory_reference(o) ? opnd_size_in_bytes(opnd_get_size(o)) != (f->dbl ? 8u : 4u)
+                                            : !reg_is_xmm(opnd_get_reg(o)))
+                return false;
+            r[n] = o;
+        }
+        n++;
+    }
+    return n >= 2;
+}
+
+static opnd_t kc(int i, opnd_size_t sz) { return opnd_create_base_disp(DR_REG_RCX, DR_REG_NULL, 0, i * 16, sz); }
+
+/* ecx = 0 iff lane 0 of `mask` is all ones; falls through then, else jumps to `slow`. Clobbers rcx. */
+static void fma1_test(emit_t *e, reg_id_t mask, instr_t *slow) {
+    instr_t *cont = INSTR_CREATE_label(e->dc);
+    put(e, INSTR_CREATE_vmovd(e->dc, reg(DR_REG_ECX), reg(mask)));
+    put(e, INSTR_CREATE_lea(e->dc, reg(DR_REG_ECX), opnd_create_base_disp(DR_REG_RCX, DR_REG_NULL, 0, 1, OPSZ_lea)));
+    put(e, INSTR_CREATE_jecxz(e->dc, opnd_create_instr(cont)));   /* short: over the jmp */
+    put(e, INSTR_CREATE_jmp(e->dc, opnd_create_instr(slow)));
+    put(e, cont);
+}
+
+static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *vf, opnd_t src0, opnd_t src1) {
+    void *dc = e->dc;
+    reg_id_t d = opnd_get_reg(instr_get_dst(in, 0)), fx[FMA_NT];
+    int n = 0;
+    for (reg_id_t y = DR_REG_YMM15; n < FMA_NT; y--) {   /* below the helper path's three, off the instruction's */
+        if (instr_uses_reg(in, y) || instr_uses_reg(in, xmm_of(y))) continue;
+        if (y == e->scratch[0] || y == e->scratch[1] || y == e->scratch[2]) continue;
+        fx[n++] = y;
+    }
+    const bool dbl = f->dbl;
+    const size_t A = offsetof(tls_t, a), B = offsetof(tls_t, b), C = offsetof(tls_t, c), OUT = offsetof(tls_t, out);
+    size_t m1, m2, ad;   /* the frame slots of the product's factors and of the addend, as softfma's decode_op */
+    if (f->order == 0) { m1 = C; m2 = B; ad = A; }
+    else if (f->order == 1) { m1 = A; m2 = C; ad = B; }
+    else { m1 = A; m2 = B; ad = C; }
+    instr_t *slow = INSTR_CREATE_label(dc), *join = INSTR_CREATE_label(dc);
+
+#define I(x) put(e, (x))
+#define X(i) reg(xmm_of(fx[i]))
+#define XN(i) xmm_of(fx[i])
+#define SL(off, sz) tls_opnd((off), (sz))
+#define K(i, sz) kc((i), (sz))
+    for (int i = 0; i < FMA_NT; i++)
+        I(INSTR_CREATE_vmovdqu(dc, tls_opnd(offsetof(tls_t, fsave) + i * sizeof(ymm256), OPSZ_32), reg(fx[i])));
+    I(INSTR_CREATE_mov_st(dc, SAVE_G(2), reg(DR_REG_RCX)));
+    /* The frame, as expand_vec stages it; a memory source is the one real load. */
+    opnd_t src[2] = {src0, src1};
+    for (int i = 0; i < 2; i++) {
+        opnd_t slot = SL(i ? B : A, OPSZ_32);
+        if (opnd_is_memory_reference(src[i])) {
+            load_mem(e, src[i], fx[0]);
+            I(INSTR_CREATE_vmovdqu(dc, slot, reg(fx[0])));
+        } else {
+            I(INSTR_CREATE_vmovdqu(dc, slot, reg(ymm_of(opnd_get_reg(src[i])))));
+        }
+    }
+    I(INSTR_CREATE_vmovdqu(dc, FRAME(c), reg(ymm_of(d))));
+    I(INSTR_CREATE_mov_ld(dc, reg(DR_REG_RCX), tls_opnd(offsetof(tls_t, consts), OPSZ_8)));
+
+    /* Phase 1. */
+    I(INSTR_CREATE_vstmxcsr(dc, SL(OUT + 16, OPSZ_4)));
+    I(INSTR_CREATE_vmovd(dc, X(0), SL(OUT + 16, OPSZ_4)));
+    I(INSTR_CREATE_vpand(dc, X(0), X(0), K(C_MXMASK, OPSZ_16)));
+    I(INSTR_CREATE_vpcmpeqd(dc, X(0), X(0), K(C_MXWANT, OPSZ_16)));
+    I(INSTR_CREATE_vmovdqa(dc, X(4), K(dbl ? C_ABS : C_ABS32, OPSZ_16)));
+    const size_t ops[3] = {m1, m2, ad};
+    for (int i = 0; i < 3; i++) {
+        int k1 = dbl ? (i < 2 ? C_K1M : C_K1C) : C_K1S, q = dbl ? (i < 2 ? C_QM : C_QC) : C_QS;
+        int t = i == 0 ? 1 : 2;
+        I(INSTR_CREATE_vpand(dc, X(t), X(4), SL(ops[i], OPSZ_16)));
+        I(dbl ? INSTR_CREATE_vpaddq(dc, X(t), X(t), K(k1, OPSZ_16)) : INSTR_CREATE_vpaddd(dc, X(t), X(t), K(k1, OPSZ_16)));
+        I(dbl ? INSTR_CREATE_vpcmpgtq(dc, X(t), X(t), K(q, OPSZ_16)) : INSTR_CREATE_vpcmpgtd(dc, X(t), X(t), K(q, OPSZ_16)));
+        if (i) I(INSTR_CREATE_vpor(dc, X(1), X(1), X(2)));
+    }
+    I(INSTR_CREATE_vpandn(dc, X(0), X(1), X(0)));   /* ~outside & mxcsr ok */
+    fma1_test(e, XN(0), slow);
+    I(INSTR_CREATE_mov_ld(dc, reg(DR_REG_RCX), tls_opnd(offsetof(tls_t, consts), OPSZ_8)));
+
+    /* Phase 2: the kernel's arithmetic on element 0, then its ok test. The result is in X(res). */
+    const bool sneg = f->negc ^ f->negp;
+    int res, okr;
+    if (dbl) {
+        /* a*b = uh + ul exactly (Veltkamp split, Dekker): X0 a, X1 ah, X2 al, X3 bh, X4 bl; uh spills to out[0] */
+        I(INSTR_CREATE_vmovq(dc, X(0), SL(m1, OPSZ_8)));
+        I(INSTR_CREATE_vmulsd(dc, X(1), X(0), K(C_K, OPSZ_8)));
+        I(INSTR_CREATE_vsubsd(dc, X(2), X(1), X(0)));
+        I(INSTR_CREATE_vsubsd(dc, X(1), X(1), X(2)));
+        I(INSTR_CREATE_vsubsd(dc, X(2), X(0), X(1)));
+        I(INSTR_CREATE_vmulsd(dc, X(0), X(0), SL(m2, OPSZ_8)));
+        I(INSTR_CREATE_vmovq(dc, SL(OUT, OPSZ_8), X(0)));
+        I(INSTR_CREATE_vmovq(dc, X(3), SL(m2, OPSZ_8)));
+        I(INSTR_CREATE_vmulsd(dc, X(3), X(3), K(C_K, OPSZ_8)));
+        I(INSTR_CREATE_vsubsd(dc, X(4), X(3), SL(m2, OPSZ_8)));
+        I(INSTR_CREATE_vsubsd(dc, X(3), X(3), X(4)));
+        I(INSTR_CREATE_vmovq(dc, X(4), SL(m2, OPSZ_8)));
+        I(INSTR_CREATE_vsubsd(dc, X(4), X(4), X(3)));
+        /* ul = ((ah*bh - uh) + ah*bl + al*bh) + al*bl, in that order, into X0 */
+        I(INSTR_CREATE_vmulsd(dc, X(0), X(1), X(3)));
+        I(INSTR_CREATE_vsubsd(dc, X(0), X(0), SL(OUT, OPSZ_8)));
+        I(INSTR_CREATE_vmulsd(dc, X(1), X(1), X(4)));
+        I(INSTR_CREATE_vaddsd(dc, X(0), X(0), X(1)));
+        I(INSTR_CREATE_vmulsd(dc, X(1), X(2), X(3)));
+        I(INSTR_CREATE_vaddsd(dc, X(0), X(0), X(1)));
+        I(INSTR_CREATE_vmulsd(dc, X(1), X(2), X(4)));
+        I(INSTR_CREATE_vaddsd(dc, X(0), X(0), X(1)));
+        /* TwoSum(c, uh) = (th X2, tl X4) */
+        I(INSTR_CREATE_vmovq(dc, X(1), SL(ad, OPSZ_8)));
+        if (sneg) I(INSTR_CREATE_vxorpd(dc, X(1), X(1), K(C_SIGN, OPSZ_16)));
+        I(INSTR_CREATE_vaddsd(dc, X(2), X(1), SL(OUT, OPSZ_8)));
+        I(INSTR_CREATE_vsubsd(dc, X(3), X(2), X(1)));
+        I(INSTR_CREATE_vsubsd(dc, X(4), X(2), X(3)));
+        I(INSTR_CREATE_vsubsd(dc, X(4), X(1), X(4)));
+        I(INSTR_CREATE_vmovq(dc, X(1), SL(OUT, OPSZ_8)));
+        I(INSTR_CREATE_vsubsd(dc, X(1), X(1), X(3)));
+        I(INSTR_CREATE_vaddsd(dc, X(4), X(4), X(1)));
+        /* TwoSum(tl, ul) = (v X1, w X4) */
+        I(INSTR_CREATE_vaddsd(dc, X(1), X(4), X(0)));
+        I(INSTR_CREATE_vsubsd(dc, X(3), X(1), X(4)));
+        I(INSTR_CREATE_vsubsd(dc, X(0), X(0), X(3)));
+        I(INSTR_CREATE_vsubsd(dc, X(3), X(1), X(3)));
+        I(INSTR_CREATE_vsubsd(dc, X(4), X(4), X(3)));
+        I(INSTR_CREATE_vaddsd(dc, X(4), X(4), X(0)));
+        /* TwoSum(th, v) = (r X0, z X2) */
+        I(INSTR_CREATE_vaddsd(dc, X(0), X(2), X(1)));
+        I(INSTR_CREATE_vsubsd(dc, X(3), X(0), X(2)));
+        I(INSTR_CREATE_vsubsd(dc, X(1), X(1), X(3)));
+        I(INSTR_CREATE_vsubsd(dc, X(3), X(0), X(3)));
+        I(INSTR_CREATE_vsubsd(dc, X(2), X(2), X(3)));
+        I(INSTR_CREATE_vaddsd(dc, X(2), X(2), X(1)));
+        if (f->negp) I(INSTR_CREATE_vxorpd(dc, X(0), X(0), K(C_SIGN, OPSZ_16)));
+        /* ok = r != 0 && (w == 0 || |z| + |w| < H), H = 2^(E(r) - 53), half a binade lower for a power of two r */
+        I(INSTR_CREATE_vpand(dc, X(1), X(4), K(C_ABS, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(2), X(2), K(C_ABS, OPSZ_16)));
+        I(INSTR_CREATE_vaddsd(dc, X(2), X(2), X(1)));
+        I(INSTR_CREATE_vpcmpeqq(dc, X(1), X(1), K(C_ZERO, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(3), X(0), K(C_EXP, OPSZ_16)));
+        I(INSTR_CREATE_vpsubq(dc, X(3), X(3), K(C_C53, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(4), X(0), K(C_MANT, OPSZ_16)));
+        I(INSTR_CREATE_vpcmpeqq(dc, X(4), X(4), K(C_ZERO, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(4), X(4), K(C_ONE52, OPSZ_16)));
+        I(INSTR_CREATE_vpsubq(dc, X(3), X(3), X(4)));
+        I(INSTR_CREATE_vpcmpgtq(dc, X(2), X(3), X(2)));
+        I(INSTR_CREATE_vpor(dc, X(1), X(1), X(2)));
+        I(INSTR_CREATE_vpand(dc, X(4), X(0), K(C_ABS, OPSZ_16)));
+        I(INSTR_CREATE_vpcmpeqq(dc, X(4), X(4), K(C_ZERO, OPSZ_16)));
+        I(INSTR_CREATE_vpandn(dc, X(1), X(4), X(1)));
+        res = 0; okr = 1;
+    } else {
+        /* the product of two floats is exact in a double; TwoSum(p, c) = (d X2, err X0) */
+        I(INSTR_CREATE_vcvtss2sd(dc, X(0), X(0), SL(m1, OPSZ_4)));
+        I(INSTR_CREATE_vcvtss2sd(dc, X(1), X(1), SL(m2, OPSZ_4)));
+        I(INSTR_CREATE_vmulsd(dc, X(0), X(0), X(1)));
+        I(INSTR_CREATE_vcvtss2sd(dc, X(1), X(1), SL(ad, OPSZ_4)));
+        if (sneg) I(INSTR_CREATE_vxorpd(dc, X(1), X(1), K(C_SIGN, OPSZ_16)));
+        I(INSTR_CREATE_vaddsd(dc, X(2), X(0), X(1)));
+        I(INSTR_CREATE_vsubsd(dc, X(3), X(2), X(0)));
+        I(INSTR_CREATE_vsubsd(dc, X(4), X(2), X(3)));
+        I(INSTR_CREATE_vsubsd(dc, X(0), X(0), X(4)));
+        I(INSTR_CREATE_vsubsd(dc, X(1), X(1), X(3)));
+        I(INSTR_CREATE_vaddsd(dc, X(0), X(0), X(1)));
+        if (f->negp) I(INSTR_CREATE_vxorpd(dc, X(2), X(2), K(C_SIGN, OPSZ_16)));
+        /* ok = |d| in [2^-125, FLT_MAX] and not (d a float midpoint with err != 0) */
+        I(INSTR_CREATE_vpand(dc, X(1), X(2), K(C_ABS, OPSZ_16)));
+        I(INSTR_CREATE_vmovdqa(dc, X(3), K(C_LOM1, OPSZ_16)));
+        I(INSTR_CREATE_vpcmpgtq(dc, X(3), X(3), X(1)));
+        I(INSTR_CREATE_vpcmpgtq(dc, X(4), X(1), K(C_HI, OPSZ_16)));
+        I(INSTR_CREATE_vpor(dc, X(3), X(3), X(4)));
+        I(INSTR_CREATE_vpand(dc, X(4), X(2), K(C_M29, OPSZ_16)));
+        I(INSTR_CREATE_vpcmpeqq(dc, X(4), X(4), K(C_MID, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(0), X(0), K(C_ABS, OPSZ_16)));
+        I(INSTR_CREATE_vpcmpeqq(dc, X(0), X(0), K(C_ZERO, OPSZ_16)));
+        I(INSTR_CREATE_vpandn(dc, X(4), X(0), X(4)));
+        I(INSTR_CREATE_vpor(dc, X(3), X(3), X(4)));
+        I(INSTR_CREATE_vpcmpeqq(dc, X(3), X(3), K(C_ZERO, OPSZ_16)));
+        res = 2; okr = 3;
+    }
+    fma1_test(e, XN(okr), slow);   /* ecx == 0 here: the next instruction is FAST */
+    /* FAST: the rounding to float comes after the test, where it cannot raise OE or UE. */
+    if (!dbl) I(INSTR_CREATE_vcvtsd2ss(dc, X(res), X(res), X(res)));
+    /* commit: keeps dst[127:64] ([127:32]) and zeroes the ymm upper half, as VEX.128 does */
+    if (dbl) I(INSTR_CREATE_vmovsd_NDS(dc, reg(xmm_of(d)), reg(xmm_of(d)), X(res)));
+    else I(INSTR_CREATE_vmovss_NDS(dc, reg(xmm_of(d)), reg(xmm_of(d)), X(res)));
+    to_next_pc(e);
+    I(INSTR_CREATE_jmp(dc, opnd_create_instr(join)));
+
+    /* SLOW: expand_vec's call, from the frame. rcx is the application's again, and stored back so that a scan
+     * which reaches JOIN from FAST (which never ran this reload) still finds the slot live. */
+    instrlist_set_translation_target(e->bb, e->pc);
+    I(slow);
+    I(INSTR_CREATE_mov_ld(dc, reg(DR_REG_RCX), SAVE_G(2)));
+    I(INSTR_CREATE_mov_st(dc, SAVE_G(2), reg(DR_REG_RCX)));
+    uint32_t desc = (uint32_t)vf->op | ((uint32_t)vf->type << 8) | ((uint32_t)(D_MXCSR | D_NARROW) << 24);
+    insert_lean_call(e, desc);
+    insert_pending_check(e);
+    I(INSTR_CREATE_vmovdqu(dc, reg(xmm_of(d)), FRAME_X(out)));
+    to_next_pc(e);
+    I(join);
+    for (int i = 0; i < FMA_NT; i++)
+        I(INSTR_CREATE_vmovdqu(dc, reg(fx[i]), tls_opnd(offsetof(tls_t, fsave) + i * sizeof(ymm256), OPSZ_32)));
+    I(INSTR_CREATE_mov_ld(dc, reg(DR_REG_RCX), SAVE_G(2)));
+#undef I
+#undef X
+#undef XN
+#undef SL
+#undef K
 }
 
 /* Source codes in a descriptor: a pointer-sized DR GPR id, or one of these. */
@@ -1374,7 +1655,10 @@ void expand_instr(void *dc, instrlist_t *bb, instr_t *in, bool lacked) {
         else expand_bmi(&e, in, f);
     } else if ((f = FIND(vec_forms, opc)) != NULL) {
         pick_scratch(&e, in);
-        if (inline_form(opc) && !helpers_only && vec_shape_ok(in)) expand_inline(&e, in);
+        const fma1_t *fm = fma1_find(opc);
+        opnd_t fsrc[2];
+        if (fm != NULL && !helpers_only && fma1_shape(in, fm, fsrc)) expand_fma1(&e, in, fm, f, fsrc[0], fsrc[1]);
+        else if (inline_form(opc) && !helpers_only && vec_shape_ok(in)) expand_inline(&e, in);
         else if ((wide_form(opc) || bcast_form(opc) || abs_form(opc)) && !helpers_only && oneop_ok(in))
             expand_oneop(&e, in);
         else if (cross_form(opc) && !helpers_only && cross_ok(in))
@@ -1403,6 +1687,7 @@ static bool event_restore(void *dc, bool restore_memory, dr_restore_state_info_t
     byte *end = info->raw_mcontext->pc;
     reg_id_t y_live[3] = {DR_REG_NULL, DR_REG_NULL, DR_REG_NULL};
     reg_id_t g_live[6] = {DR_REG_NULL, DR_REG_NULL, DR_REG_NULL, DR_REG_NULL, DR_REG_NULL, DR_REG_NULL};
+    reg_id_t f_live[5] = {DR_REG_NULL, DR_REG_NULL, DR_REG_NULL, DR_REG_NULL, DR_REG_NULL};
     bool fl_live = false;
     instr_t in;
     instr_init(dc, &in);
@@ -1423,6 +1708,8 @@ static bool event_restore(void *dc, bool restore_memory, dr_restore_state_info_t
             y_live[off / (int)sizeof(ymm256)] = st ? r : DR_REG_NULL;
         else if (off >= (int)offsetof(tls_t, gsave) && off < (int)offsetof(tls_t, fl))
             g_live[(off - (int)offsetof(tls_t, gsave)) / 8] = st ? r : DR_REG_NULL;
+        else if (off >= (int)offsetof(tls_t, fsave) && off < (int)offsetof(tls_t, consts) && reg_is_ymm(r))
+            f_live[(off - (int)offsetof(tls_t, fsave)) / (int)sizeof(ymm256)] = st ? r : DR_REG_NULL;
     }
     instr_free(dc, &in);
     tls_t *t = (tls_t *)drmgr_get_tls_field(dc, tls_idx);
@@ -1430,6 +1717,11 @@ static bool event_restore(void *dc, bool restore_memory, dr_restore_state_info_t
         if (y_live[i] == DR_REG_NULL) continue;
         byte *dst = (byte *)&info->mcontext->simd[y_live[i] - DR_REG_YMM0];
         for (size_t k = 0; k < sizeof(ymm256); k++) dst[k] = t->save[i].b[k];
+    }
+    for (int i = 0; i < 5; i++) {
+        if (f_live[i] == DR_REG_NULL) continue;
+        byte *dst = (byte *)&info->mcontext->simd[f_live[i] - DR_REG_YMM0];
+        for (size_t k = 0; k < sizeof(ymm256); k++) dst[k] = t->fsave[i].b[k];
     }
     for (int i = 0; i < 6; i++)
         if (g_live[i] != DR_REG_NULL) reg_set_value(g_live[i], info->mcontext, t->gsave[i]);
@@ -1451,6 +1743,7 @@ static void event_thread_init(void *dc) {
     if (s == NULL || !dr_memory_protect(s, HSTACK_GUARD, DR_MEMPROT_NONE)) dr_abort_with_code(V3COMPAT_REFUSED);
     t->stack = (uint64)(s + HSTACK_GUARD + HSTACK_SIZE);
     t->thunk = (uint64)lean_thunk;
+    t->consts = (uint64)fma_const;
     drmgr_set_tls_field(dc, tls_idx, t);
 }
 
@@ -1466,6 +1759,7 @@ static void event_thread_exit(void *dc) {
 
 bool expand_init(bool helpers_only_) {
     helpers_only = helpers_only_;
+    fma_const_init();
     if (!dr_raw_tls_calloc(&tls_seg, &tls_offs, TLS_SLOTS, 32)) return false;
     tls_idx = drmgr_register_tls_field();
     if (tls_idx < 0) return false;
