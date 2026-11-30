@@ -869,8 +869,8 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
     /* FAST: the rounding to float comes after the test, where it cannot raise OE or UE. */
     if (!dbl) I(INSTR_CREATE_vcvtsd2ss(dc, X(res), X(res), X(res)));
     /* commit: keeps dst[127:64] ([127:32]) and zeroes the ymm upper half, as VEX.128 does */
-    if (dbl) I(INSTR_CREATE_vmovsd_NDS(dc, reg(xmm_of(d)), reg(xmm_of(d)), X(res)));
-    else I(INSTR_CREATE_vmovss_NDS(dc, reg(xmm_of(d)), reg(xmm_of(d)), X(res)));
+    if (dbl) I(INSTR_CREATE_vmovsd_NDS(dc, reg(d), reg(d), X(res)));
+    else I(INSTR_CREATE_vmovss_NDS(dc, reg(d), reg(d), X(res)));
     to_next_pc(e);
     I(INSTR_CREATE_jmp(dc, opnd_create_instr(join)));
 
@@ -883,7 +883,7 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
     uint32_t desc = (uint32_t)vf->op | ((uint32_t)vf->type << 8) | ((uint32_t)(D_MXCSR | D_NARROW) << 24);
     insert_lean_call(e, desc);
     insert_pending_check(e);
-    I(INSTR_CREATE_vmovdqu(dc, reg(xmm_of(d)), FRAME_X(out)));
+    I(INSTR_CREATE_vmovdqu(dc, reg(d), FRAME_X(out)));
     to_next_pc(e);
     I(join);
     for (int i = 0; i < FMA_NT; i++)
