@@ -767,6 +767,7 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
         }
     }
     I(INSTR_CREATE_vmovdqu(dc, FRAME(c), reg(ymm_of(d))));
+    I(INSTR_CREATE_mov_st(dc, SL(B + 28, OPSZ_4), OPND_CREATE_INT32(0)));   /* LAB: no FAST yet */
     I(INSTR_CREATE_mov_ld(dc, reg(DR_REG_RCX), tls_opnd(offsetof(tls_t, consts), OPSZ_8)));
 
     /* Phase 1. */
