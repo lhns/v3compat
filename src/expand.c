@@ -26,9 +26,6 @@ typedef struct {
     uint64 desc;      /* the frame helper's descriptor (vec_call) */
     ymm256 fsave[5];  /* the inline scalar FMA's temporaries, saved once at the top of a site and reloaded at its join */
     uint64 consts;    /* the inline FMA's constant table (its code holds no address, so it is the same in every run) */
-    uint64 vres;      /* LAB: FAST's element 0 */
-    uint64 vcsr;      /* LAB: FAST's MXCSR after phase 2 */
-    uint64 vtag;      /* LAB: nonzero while the helper call follows a FAST that proved ok */
 } tls_t;
 #define TLS_SLOTS (sizeof(tls_t) / sizeof(void *))
 _Static_assert(TLS_SLOTS <= 64, "raw TLS has 64 slots");
@@ -438,8 +435,9 @@ static void pending_operands(tls_t *t, uint32_t ex) {
 static uint64 fma_calls[256][4], fma_hits[256][4];
 static void vec_call(uint64 d) {
     tls_t *t = my_tls();
-    uint64 vtag = t->vtag;
-    t->vtag = 0;
+    uint64 vres = *(uint64 *)(t->b.b + 16);
+    uint32_t vcsr = *(uint32_t *)(t->b.b + 24), vtag = *(uint32_t *)(t->b.b + 28);
+    t->b.b[28] = t->b.b[29] = t->b.b[30] = t->b.b[31] = 0;
     uint fl = (uint)(d >> 24);
     uint8_t imm = (uint8_t)(d >> 16);
     if ((fl & D_NARROW) && !(fl & D_GPR))
@@ -466,11 +464,11 @@ static void vec_call(uint64 d) {
             uint32_t after = __builtin_ia32_stmxcsr();
             int nb = ty == FT_SD ? 8 : 4, same = 1;
             for (int i = 0; i < nb; i++)
-                if (t->out.b[i] != ((uint8_t *)&t->vres)[i]) same = 0;
-            if (r != 1 || after != (uint32_t)t->vcsr || !same) {
+                if (t->out.b[i] != ((uint8_t *)&vres)[i]) same = 0;
+            if (r != 1 || after != vcsr || !same) {
                 dr_fprintf(STDERR, "FMAVERIFY mismatch op=%d type=%d fast=%x:%x helper=%x:%x mxcsr fast=%x helper=%x r=%d\n", op, ty,
-                           (uint32_t)(t->vres >> 32), (uint32_t)t->vres, *(uint32_t *)(t->out.b + 4), *(uint32_t *)t->out.b,
-                           (uint32_t)t->vcsr, after, r);
+                           (uint32_t)(vres >> 32), (uint32_t)vres, *(uint32_t *)(t->out.b + 4), *(uint32_t *)t->out.b,
+                           vcsr, after, r);
                 dr_exit_process(88);
             }
         }
@@ -892,9 +890,10 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
     /* FAST: the rounding to float comes after the test, where it cannot raise OE or UE. */
     if (!dbl) I(INSTR_CREATE_vcvtsd2ss(dc, X(res), X(res), X(res)));
     /* LAB verify: record the result and MXCSR, and let the helper run and compare (vec_call). */
-    I(INSTR_CREATE_vmovq(dc, SL(offsetof(tls_t, vres), OPSZ_8), X(res)));
-    I(INSTR_CREATE_vstmxcsr(dc, SL(offsetof(tls_t, vcsr), OPSZ_4)));
-    I(INSTR_CREATE_mov_st(dc, SL(offsetof(tls_t, vtag), OPSZ_8), OPND_CREATE_INT32(1)));
+    /* in b's upper half (the helper ignores it and zeroes it): result at +16, MXCSR at +24, tag at +28 */
+    I(INSTR_CREATE_vmovq(dc, SL(B + 16, OPSZ_8), X(res)));
+    I(INSTR_CREATE_vstmxcsr(dc, SL(B + 24, OPSZ_4)));
+    I(INSTR_CREATE_mov_st(dc, SL(B + 28, OPSZ_4), OPND_CREATE_INT32(1)));
     I(INSTR_CREATE_jmp(dc, opnd_create_instr(slow)));
     /* commit: keeps dst[127:64] ([127:32]) and zeroes the ymm upper half, as VEX.128 does */
     if (dbl) I(INSTR_CREATE_vmovsd_NDS(dc, reg(d), reg(d), X(res)));

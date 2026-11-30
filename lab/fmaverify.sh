@@ -10,6 +10,7 @@ run() { # name cmd...
   local n=$1; shift
   "$@" >/tmp/o.$n 2>/tmp/e.$n; local rc=$?
   echo "RESULT verify $n rc=$rc $(tail -1 /tmp/o.$n | cut -c1-100)"
+  [ $rc != 0 ] && head -c 400 /tmp/e.$n | head -4 | sed "s/^/RESULT STDERR $n /"
   grep -h '^FMAV ' /tmp/e.$n | sed "s/^/RESULT $n /"
   grep -h '^FMAV ' /tmp/e.$n >> /tmp/fmav.all
   grep -h FMAVERIFY /tmp/e.$n | head -3 | sed "s/^/RESULT MISMATCH $n /"
