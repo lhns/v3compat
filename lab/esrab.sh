@@ -1,7 +1,7 @@
 #!/bin/bash
 # esrab.sh ROUNDS N: the exit hang of DynamoRIO alone and the empty client, base pin (lab/basepin.sh) against this
-# branch's, with the client, interleaved per round: thread_exit 64 300 (timeout 60 s) and 1,000 threads (timeout 150 s). A run alive past its dump time is dumped (thread states, then gdb
-# backtraces of every thread) for the first 2 per arm and scenario. RESULT per arm: bad, hangs, slowest.
+# branch's, with the client, interleaved per round: thread_exit 64 300 (timeout 60 s) and 1,000 threads (timeout 150 s).
+# A run alive past its dump time is dumped (thread states, then gdb backtraces of every thread) for the first 2 per arm and scenario. RESULT per arm: bad, hangs, slowest.
 . lab/basepin.sh
 grep -m1 "model name" /proc/cpuinfo; nproc
 R=${1:-4}; N=${2:-25}
