@@ -647,9 +647,9 @@ static const fma1_t fma1_forms[] = {
 };
 
 /* 16-byte constants, addressed from rcx. Dword constants are repeated in each dword. */
-enum { C_ZERO, C_SIGN, C_ABS, C_K, C_MXMASK, C_MXWANT, C_K1M, C_QM, C_K1C, C_QC, C_EXP, C_MANT, C_C53, C_ONE52,
-       C_ABS32, C_K1S, C_QS, C_LOM1, C_HI, C_M29, C_MID, C_N };
-static uint64 fma_const[C_N][2] __attribute__((aligned(32)));
+enum { FC_ZERO, FC_SIGN, FC_ABS, FC_K, FC_MXMASK, FC_MXWANT, FC_K1M, FC_QM, FC_K1C, FC_QC, FC_EXP, FC_MANT, FC_C53, FC_ONE52,
+       FC_ABS32, FC_K1S, FC_QS, FC_LOM1, FC_HI, FC_M29, FC_MID, FC_N };
+static uint64 fma_const[FC_N][2] __attribute__((aligned(32)));
 
 static void fma_const_init(void) {
     const uint64 S = 1ull << 63;
@@ -657,17 +657,17 @@ static void fma_const_init(void) {
     const uint64 kb = k.u;
 #define Q2(i, v) (fma_const[i][0] = fma_const[i][1] = (uint64)(v))
 #define D2(i, v) Q2(i, ((uint64)(uint32_t)(v) << 32) | (uint32_t)(v))
-    Q2(C_ZERO, 0); Q2(C_SIGN, S); Q2(C_ABS, ~S); Q2(C_K, kb);
-    fma_const[C_MXMASK][0] = 0x7FA0; fma_const[C_MXMASK][1] = 0;    /* exceptions masked, RN, PE flag; FTZ and DAZ free */
-    fma_const[C_MXWANT][0] = 0x1FA0; fma_const[C_MXWANT][1] = 0;
+    Q2(FC_ZERO, 0); Q2(FC_SIGN, S); Q2(FC_ABS, ~S); Q2(FC_K, kb);
+    fma_const[FC_MXMASK][0] = 0x7FA0; fma_const[FC_MXMASK][1] = 0;    /* exceptions masked, RN, PE flag; FTZ and DAZ free */
+    fma_const[FC_MXWANT][0] = 0x1FA0; fma_const[FC_MXWANT][1] = 0;
     /* |x| in [lo, lo + N) as one signed compare: (|x| + (2^63 - lo)) > ((N - 1) ^ 2^63) is "outside". */
-    Q2(C_K1M, S - (623ull << 52)); Q2(C_QM, ((801ull << 52) - 1) ^ S);     /* products' factors: [2^-400, 2^401) */
-    Q2(C_K1C, S - (223ull << 52)); Q2(C_QC, ((1601ull << 52) - 1) ^ S);    /* addend: [2^-800, 2^801) */
-    Q2(C_EXP, 0x7ffull << 52); Q2(C_MANT, (1ull << 52) - 1); Q2(C_C53, 53ull << 52); Q2(C_ONE52, 1ull << 52);
-    D2(C_ABS32, 0x7fffffffu); D2(C_K1S, 0x7f800000u); D2(C_QS, 0xfeffffffu);   /* floats: normal, finite */
-    Q2(C_LOM1, (898ull << 52) - 1);                                         /* |d| >= 2^-125 */
-    Q2(C_HI, (1150ull << 52) | (0x7fffffull << 29));                        /* |d| <= 0x1.fffffep127 */
-    Q2(C_M29, 0x1fffffffull); Q2(C_MID, 0x10000000ull);
+    Q2(FC_K1M, S - (623ull << 52)); Q2(FC_QM, ((801ull << 52) - 1) ^ S);     /* products' factors: [2^-400, 2^401) */
+    Q2(FC_K1C, S - (223ull << 52)); Q2(FC_QC, ((1601ull << 52) - 1) ^ S);    /* addend: [2^-800, 2^801) */
+    Q2(FC_EXP, 0x7ffull << 52); Q2(FC_MANT, (1ull << 52) - 1); Q2(FC_C53, 53ull << 52); Q2(FC_ONE52, 1ull << 52);
+    D2(FC_ABS32, 0x7fffffffu); D2(FC_K1S, 0x7f800000u); D2(FC_QS, 0xfeffffffu);   /* floats: normal, finite */
+    Q2(FC_LOM1, (898ull << 52) - 1);                                         /* |d| >= 2^-125 */
+    Q2(FC_HI, (1150ull << 52) | (0x7fffffull << 29));                        /* |d| <= 0x1.fffffep127 */
+    Q2(FC_M29, 0x1fffffffull); Q2(FC_MID, 0x10000000ull);
 #undef Q2
 #undef D2
 }
@@ -751,12 +751,12 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
     /* Phase 1. */
     I(INSTR_CREATE_vstmxcsr(dc, SL(OUT + 16, OPSZ_4)));
     I(INSTR_CREATE_vmovd(dc, X(0), SL(OUT + 16, OPSZ_4)));
-    I(INSTR_CREATE_vpand(dc, X(0), X(0), K(C_MXMASK, OPSZ_16)));
-    I(INSTR_CREATE_vpcmpeqd(dc, X(0), X(0), K(C_MXWANT, OPSZ_16)));
-    I(INSTR_CREATE_vmovdqa(dc, X(4), K(dbl ? C_ABS : C_ABS32, OPSZ_16)));
+    I(INSTR_CREATE_vpand(dc, X(0), X(0), K(FC_MXMASK, OPSZ_16)));
+    I(INSTR_CREATE_vpcmpeqd(dc, X(0), X(0), K(FC_MXWANT, OPSZ_16)));
+    I(INSTR_CREATE_vmovdqa(dc, X(4), K(dbl ? FC_ABS : FC_ABS32, OPSZ_16)));
     const size_t ops[3] = {m1, m2, ad};
     for (int i = 0; i < 3; i++) {
-        int k1 = dbl ? (i < 2 ? C_K1M : C_K1C) : C_K1S, q = dbl ? (i < 2 ? C_QM : C_QC) : C_QS;
+        int k1 = dbl ? (i < 2 ? FC_K1M : FC_K1C) : FC_K1S, q = dbl ? (i < 2 ? FC_QM : FC_QC) : FC_QS;
         int t = i == 0 ? 1 : 2;
         I(INSTR_CREATE_vpand(dc, X(t), X(4), SL(ops[i], OPSZ_16)));
         I(dbl ? INSTR_CREATE_vpaddq(dc, X(t), X(t), K(k1, OPSZ_16)) : INSTR_CREATE_vpaddd(dc, X(t), X(t), K(k1, OPSZ_16)));
@@ -773,14 +773,14 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
     if (dbl) {
         /* a*b = uh + ul exactly (Veltkamp split, Dekker): X0 a, X1 ah, X2 al, X3 bh, X4 bl; uh spills to out[0] */
         I(INSTR_CREATE_vmovq(dc, X(0), SL(m1, OPSZ_8)));
-        I(INSTR_CREATE_vmulsd(dc, X(1), X(0), K(C_K, OPSZ_8)));
+        I(INSTR_CREATE_vmulsd(dc, X(1), X(0), K(FC_K, OPSZ_8)));
         I(INSTR_CREATE_vsubsd(dc, X(2), X(1), X(0)));
         I(INSTR_CREATE_vsubsd(dc, X(1), X(1), X(2)));
         I(INSTR_CREATE_vsubsd(dc, X(2), X(0), X(1)));
         I(INSTR_CREATE_vmulsd(dc, X(0), X(0), SL(m2, OPSZ_8)));
         I(INSTR_CREATE_vmovq(dc, SL(OUT, OPSZ_8), X(0)));
         I(INSTR_CREATE_vmovq(dc, X(3), SL(m2, OPSZ_8)));
-        I(INSTR_CREATE_vmulsd(dc, X(3), X(3), K(C_K, OPSZ_8)));
+        I(INSTR_CREATE_vmulsd(dc, X(3), X(3), K(FC_K, OPSZ_8)));
         I(INSTR_CREATE_vsubsd(dc, X(4), X(3), SL(m2, OPSZ_8)));
         I(INSTR_CREATE_vsubsd(dc, X(3), X(3), X(4)));
         I(INSTR_CREATE_vmovq(dc, X(4), SL(m2, OPSZ_8)));
@@ -796,7 +796,7 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
         I(INSTR_CREATE_vaddsd(dc, X(0), X(0), X(1)));
         /* TwoSum(c, uh) = (th X2, tl X4) */
         I(INSTR_CREATE_vmovq(dc, X(1), SL(ad, OPSZ_8)));
-        if (sneg) I(INSTR_CREATE_vxorpd(dc, X(1), X(1), K(C_SIGN, OPSZ_16)));
+        if (sneg) I(INSTR_CREATE_vxorpd(dc, X(1), X(1), K(FC_SIGN, OPSZ_16)));
         I(INSTR_CREATE_vaddsd(dc, X(2), X(1), SL(OUT, OPSZ_8)));
         I(INSTR_CREATE_vsubsd(dc, X(3), X(2), X(1)));
         I(INSTR_CREATE_vsubsd(dc, X(4), X(2), X(3)));
@@ -818,22 +818,22 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
         I(INSTR_CREATE_vsubsd(dc, X(3), X(0), X(3)));
         I(INSTR_CREATE_vsubsd(dc, X(2), X(2), X(3)));
         I(INSTR_CREATE_vaddsd(dc, X(2), X(2), X(1)));
-        if (f->negp) I(INSTR_CREATE_vxorpd(dc, X(0), X(0), K(C_SIGN, OPSZ_16)));
+        if (f->negp) I(INSTR_CREATE_vxorpd(dc, X(0), X(0), K(FC_SIGN, OPSZ_16)));
         /* ok = r != 0 && (w == 0 || |z| + |w| < H), H = 2^(E(r) - 53), half a binade lower for a power of two r */
-        I(INSTR_CREATE_vpand(dc, X(1), X(4), K(C_ABS, OPSZ_16)));
-        I(INSTR_CREATE_vpand(dc, X(2), X(2), K(C_ABS, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(1), X(4), K(FC_ABS, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(2), X(2), K(FC_ABS, OPSZ_16)));
         I(INSTR_CREATE_vaddsd(dc, X(2), X(2), X(1)));
-        I(INSTR_CREATE_vpcmpeqq(dc, X(1), X(1), K(C_ZERO, OPSZ_16)));
-        I(INSTR_CREATE_vpand(dc, X(3), X(0), K(C_EXP, OPSZ_16)));
-        I(INSTR_CREATE_vpsubq(dc, X(3), X(3), K(C_C53, OPSZ_16)));
-        I(INSTR_CREATE_vpand(dc, X(4), X(0), K(C_MANT, OPSZ_16)));
-        I(INSTR_CREATE_vpcmpeqq(dc, X(4), X(4), K(C_ZERO, OPSZ_16)));
-        I(INSTR_CREATE_vpand(dc, X(4), X(4), K(C_ONE52, OPSZ_16)));
+        I(INSTR_CREATE_vpcmpeqq(dc, X(1), X(1), K(FC_ZERO, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(3), X(0), K(FC_EXP, OPSZ_16)));
+        I(INSTR_CREATE_vpsubq(dc, X(3), X(3), K(FC_C53, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(4), X(0), K(FC_MANT, OPSZ_16)));
+        I(INSTR_CREATE_vpcmpeqq(dc, X(4), X(4), K(FC_ZERO, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(4), X(4), K(FC_ONE52, OPSZ_16)));
         I(INSTR_CREATE_vpsubq(dc, X(3), X(3), X(4)));
         I(INSTR_CREATE_vpcmpgtq(dc, X(2), X(3), X(2)));
         I(INSTR_CREATE_vpor(dc, X(1), X(1), X(2)));
-        I(INSTR_CREATE_vpand(dc, X(4), X(0), K(C_ABS, OPSZ_16)));
-        I(INSTR_CREATE_vpcmpeqq(dc, X(4), X(4), K(C_ZERO, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(4), X(0), K(FC_ABS, OPSZ_16)));
+        I(INSTR_CREATE_vpcmpeqq(dc, X(4), X(4), K(FC_ZERO, OPSZ_16)));
         I(INSTR_CREATE_vpandn(dc, X(1), X(4), X(1)));
         res = 0; okr = 1;
     } else {
@@ -842,27 +842,27 @@ static void expand_fma1(emit_t *e, instr_t *in, const fma1_t *f, const form_t *v
         I(INSTR_CREATE_vcvtss2sd(dc, X(1), X(1), SL(m2, OPSZ_4)));
         I(INSTR_CREATE_vmulsd(dc, X(0), X(0), X(1)));
         I(INSTR_CREATE_vcvtss2sd(dc, X(1), X(1), SL(ad, OPSZ_4)));
-        if (sneg) I(INSTR_CREATE_vxorpd(dc, X(1), X(1), K(C_SIGN, OPSZ_16)));
+        if (sneg) I(INSTR_CREATE_vxorpd(dc, X(1), X(1), K(FC_SIGN, OPSZ_16)));
         I(INSTR_CREATE_vaddsd(dc, X(2), X(0), X(1)));
         I(INSTR_CREATE_vsubsd(dc, X(3), X(2), X(0)));
         I(INSTR_CREATE_vsubsd(dc, X(4), X(2), X(3)));
         I(INSTR_CREATE_vsubsd(dc, X(0), X(0), X(4)));
         I(INSTR_CREATE_vsubsd(dc, X(1), X(1), X(3)));
         I(INSTR_CREATE_vaddsd(dc, X(0), X(0), X(1)));
-        if (f->negp) I(INSTR_CREATE_vxorpd(dc, X(2), X(2), K(C_SIGN, OPSZ_16)));
+        if (f->negp) I(INSTR_CREATE_vxorpd(dc, X(2), X(2), K(FC_SIGN, OPSZ_16)));
         /* ok = |d| in [2^-125, FLT_MAX] and not (d a float midpoint with err != 0) */
-        I(INSTR_CREATE_vpand(dc, X(1), X(2), K(C_ABS, OPSZ_16)));
-        I(INSTR_CREATE_vmovdqa(dc, X(3), K(C_LOM1, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(1), X(2), K(FC_ABS, OPSZ_16)));
+        I(INSTR_CREATE_vmovdqa(dc, X(3), K(FC_LOM1, OPSZ_16)));
         I(INSTR_CREATE_vpcmpgtq(dc, X(3), X(3), X(1)));
-        I(INSTR_CREATE_vpcmpgtq(dc, X(4), X(1), K(C_HI, OPSZ_16)));
+        I(INSTR_CREATE_vpcmpgtq(dc, X(4), X(1), K(FC_HI, OPSZ_16)));
         I(INSTR_CREATE_vpor(dc, X(3), X(3), X(4)));
-        I(INSTR_CREATE_vpand(dc, X(4), X(2), K(C_M29, OPSZ_16)));
-        I(INSTR_CREATE_vpcmpeqq(dc, X(4), X(4), K(C_MID, OPSZ_16)));
-        I(INSTR_CREATE_vpand(dc, X(0), X(0), K(C_ABS, OPSZ_16)));
-        I(INSTR_CREATE_vpcmpeqq(dc, X(0), X(0), K(C_ZERO, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(4), X(2), K(FC_M29, OPSZ_16)));
+        I(INSTR_CREATE_vpcmpeqq(dc, X(4), X(4), K(FC_MID, OPSZ_16)));
+        I(INSTR_CREATE_vpand(dc, X(0), X(0), K(FC_ABS, OPSZ_16)));
+        I(INSTR_CREATE_vpcmpeqq(dc, X(0), X(0), K(FC_ZERO, OPSZ_16)));
         I(INSTR_CREATE_vpandn(dc, X(4), X(0), X(4)));
         I(INSTR_CREATE_vpor(dc, X(3), X(3), X(4)));
-        I(INSTR_CREATE_vpcmpeqq(dc, X(3), X(3), K(C_ZERO, OPSZ_16)));
+        I(INSTR_CREATE_vpcmpeqq(dc, X(3), X(3), K(FC_ZERO, OPSZ_16)));
         res = 2; okr = 3;
     }
     fma1_test(e, XN(okr), slow);   /* ecx == 0 here: the next instruction is FAST */
