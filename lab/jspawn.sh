@@ -7,7 +7,7 @@ grep -m1 "model name" /proc/cpuinfo
 N=${1:-30}
 source lab/arms.sh; ROOT=$PWD
 mkdir -p /tmp/jt lab-out/hang lab-out/err && javac -d /tmp/jt lab/Spawn.java || exit 1
-J="java -XX:UseAVX=2 -cp /tmp/jt Spawn 4 30"
+J="java -XX:UseAVX=2 -XX:+UnlockDiagnosticVMOptions -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=10000 -cp /tmp/jt Spawn 4 30"
 declare -A bad runs hangs codes dumps
 for i in $(seq $N); do for arm in $ARMS; do
   k=$arm; runs[$k]=$(( ${runs[$k]:-0} + 1 ))

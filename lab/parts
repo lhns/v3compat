@@ -1,11 +1,13 @@
-# Round 6: fix = fork lab-vfork-all 45946db4 (blocked vfork child incl. SYS_vfork, the kernel ignoring what the app
-# ignores, window fix, kill gate); blocked = fix-vfork-child-blocked 062a5da8 alone; exit = e3336cf613e3f373cae9b15e1671a4ed7c1173d2.
-abvs1 EXTRA="blocked=062a5da896c0267e8a8b007386764377e965ee6e" bash lab/vsi.sh 6 40
-abvs2 EXTRA="blocked=062a5da896c0267e8a8b007386764377e965ee6e" bash lab/vsi.sh 6 40
-abvfw1 EXTRA="exit=e3336cf613e3f373cae9b15e1671a4ed7c1173d2" bash lab/vfw.sh 6
-abvfw2 EXTRA="exit=e3336cf613e3f373cae9b15e1671a4ed7c1173d2" bash lab/vfw.sh 6
-abjt1 bash lab/jterm.sh 16
-abjt2 bash lab/jterm.sh 16
-abreg1 bash lab/regab.sh 1
-abreg2 bash lab/regab.sh 1
-ct1 bash -c 'for i in 1 2 3; do V3COMPAT_CI=1 ctest --test-dir build -R "vfork|sigchld|thread-exit|clone3|exec|sig" --output-on-failure -j2 > lab-out/ct$i.txt 2>&1; grep -E "tests passed|\*\*\*" lab-out/ct$i.txt | sed "s/^/RESULT pass $i: /"; done'
+# Round 7, every arm on rebase-master-20261110: rebase = 67401937ebfbdd0e2a9d24d2b3f06fbfd7334307; window = fix-vfork-window 7a9288afcd642cce373c9059915c24afbd26082c;
+# blocked = fix-vfork-child-blocked ba5ca095464cc3ba87120fd982e1f40db45d6ec5; gate = fix-vfork-kill-gate 2e19df1503a09e952858201efaf38bb61bfe6d85; fix (the pin) = lab-vfork-all 5acfb1d2ee4d60b036aa176182c03953842f89c7.
+abvfw1 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c" bash lab/vfw.sh 5
+abvfw2 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c" bash lab/vfw.sh 5
+abvge1 SRC=test/group_end.c ONLY="native rebase window" WHENS=pre EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c" bash lab/vfw.sh 8 "segv ill abrt"
+abvs1 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 blocked=ba5ca095464cc3ba87120fd982e1f40db45d6ec5" bash lab/vsi.sh 5 40
+abvs2 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 blocked=ba5ca095464cc3ba87120fd982e1f40db45d6ec5" bash lab/vsi.sh 5 40
+absi1 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 blocked=ba5ca095464cc3ba87120fd982e1f40db45d6ec5" bash lab/sigign.sh 10
+abvk1 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 gate=2e19df1503a09e952858201efaf38bb61bfe6d85" bash lab/vk.sh 6
+abjs1 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307" bash lab/jspawn.sh 30
+abjs2 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307" bash lab/jspawn.sh 30
+abreg1 REBASE=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 bash lab/regab.sh 1
+abreg2 REBASE=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 bash lab/regab.sh 1

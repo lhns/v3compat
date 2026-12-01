@@ -3,7 +3,7 @@
  * (abort()), bus (read past the end of a truncated memfd mapping), ill (ud2), fpe (integer divide by zero), ksegv
  * (raise(SIGSEGV)). With vfork a thread keeps a vfork child alive meanwhile (each spins 20 ms, then exits). Natively
  * pre ends with that signal's status (139, 134, 135, 132, 136, 139) and post with 3. TE_STAMP=1 prints when main exits
- * and when the fault comes. test/vfork_group_end.sh runs it. */
+ * and when the fault comes. With pre main waits 10 s, not ms. test/vfork_group_end.sh runs it. */
 #define _GNU_SOURCE
 #include <pthread.h>
 #include <sched.h>
@@ -50,6 +50,7 @@ static void stamp(const char *what);
 
 static void *faulter(void *arg) {
     (void)arg;
+    stamp("start");
     if (pre) {
         struct timespec h = {ms / 2000, (ms % 2000) * 500000L};
         nanosleep(&h, 0);
@@ -113,7 +114,9 @@ int main(int argc, char **argv) {
     pre = argc > 3 && !strcmp(argv[3], "pre");
     if (argc > 4) kind = argv[4];
     int with_vfork = argc > 5 && !strcmp(argv[5], "vfork");
-    struct timespec d = {ms / 1000, (ms % 1000) * 1000000L};
+    /* pre: main outlives the fault by far, so only the fault can end the process. */
+    long wait_ms = pre ? 10000 : ms;
+    struct timespec d = {wait_ms / 1000, (wait_ms % 1000) * 1000000L};
     int fd = memfd_create("te_sig", 0);
     if (fd < 0 || ftruncate(fd, 4096)) return 2;
     busmap = mmap(0, 4096, PROT_READ, MAP_SHARED, fd, 0);

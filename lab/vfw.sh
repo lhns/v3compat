@@ -9,7 +9,7 @@ grep -m1 "model name" /proc/cpuinfo
 N=${1:-10}; KINDS=${2:-segv abrt ill ksegv}
 source lab/arms.sh
 sudo apt-get install -y -qq binutils >/dev/null 2>&1
-gcc -O2 -pthread lab/te_sig.c -o /tmp/te_sig || exit 1
+gcc -O2 -pthread ${SRC:-lab/te_sig.c} -o /tmp/te_sig || exit 1
 mkdir -p lab-out/hang lab-out/err lab-out/stuck; declare -A dumps kept
 dumpall() {  # dumpall PID FILE ARM
   { echo "== process $1 at $(date +%s.%N)"; ps -L -o pid,lwp,stat,wchan:32,cmd -p $1
