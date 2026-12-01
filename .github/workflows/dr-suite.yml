@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 env:
-  BASE: 67401937ebfbdd0e2a9d24d2b3f06fbfd7334307
-  FIX: 58a382d466d6ecec112b2f37e39b41b1ee6df976
+  BASE: d9aa6c7ee57c7917375c756a52ed3c302a99c87c
+  FIX: 283d66e1bd0ab8bd35664e22156ff21f7b23ffcc
 jobs:
   suite:
     runs-on: ubuntu-22.04
