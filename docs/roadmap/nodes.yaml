@@ -2495,20 +2495,20 @@ nodes:
   title: "Inline scalar FMA"
   track: "perf"
   kind: "feature"
-  state: "in-progress"
-  outcome: "unrated"
-  evidence: ["docs/plan.md"]
-  verdict_quote: ""
-  headline: ""
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["docs/plan.md", "docs/adr/0007-hot-ops-inline-in-phase-1.md", "branch lab-fma-ab", "branch lab-fma-verify", "branch lab-fma-sig-broken", "branch lab-fma-stress"]
+  verdict_quote: "Bench total 9.1-9.4 to 6.6-7.1 s (6975P-C)"
+  headline: "Bench 9.1-9.4 to 6.6-7.1 s"
   depends_on: [perf-profile-nt, perf-fma-scalar]
   replaced_by: []
-  lane: "gh-runners"
+  lane: "none"
   start: "2026-11-30"
-  end: ""
+  end: "2026-12-01"
   folded: []
   overview: false
-  plain: "Scalar FMA (Java's Math.fma) computed inline with native arithmetic where an exactness check proves the result, falling back to the helper otherwise."
-  notes: "Done when: semantic-full inline and helpers-only, Bench's checksum and a signal stress run pass, with an interleaved A/B."
+  plain: "Scalar FMA (Java's Math.fma) is computed inline with native arithmetic where an exactness check proves the result, and falls back to the helper otherwise; Java's Bench loses a quarter of its time."
+  notes: "At most 16 inline sites per block. Zero mismatches against the helper in the verify build; the SIGFPE state test fails a broken layout."
 
 - id: "perf-jit-consistency"
   title: "JIT code-consistency policy"
