@@ -2,6 +2,7 @@
 //   fma_inline gen FILE [SEED]    natively: runs every case and records the results (needs FMA; exit 77 without)
 //   fma_inline check FILE [SEED]  under the client, inline and with V3COMPAT_HELPERS_ONLY=1: every record must match
 //   fma_inline segv        a memory source on an unmapped page: SIGSEGV at the instruction, every register intact
+//   fma_inline fpe         an unmasked exception from a signalling NaN: SIGFPE at the instruction, every register intact
 // A record is the whole ymm result (the destination's upper half must be zeroed, the kept upper bits of the low half
 // preserved), the whole MXCSR, and for an unmasked exception the SIGFPE's si_code and MXCSR. Operands sit at each
 // guard boundary of the inline path (just inside and outside every range), with zero, denormal, infinite, NaN and
@@ -247,6 +248,7 @@ extern char segv_at[];
             "vmovdqu 128(%rdi), %ymm4\nvmovdqu 160(%rdi), %ymm5\nvmovdqu 192(%rdi), %ymm6\nvmovdqu 224(%rdi), %ymm7\n" \
             "vmovdqu 256(%rdi), %ymm8\nvmovdqu 288(%rdi), %ymm9\nvmovdqu 320(%rdi), %ymm10\nvmovdqu 352(%rdi), %ymm11\n" \
             "vmovdqu 384(%rdi), %ymm12\nvmovdqu 416(%rdi), %ymm13\nvmovdqu 448(%rdi), %ymm14\nvmovdqu 480(%rdi), %ymm15\n" \
+            "ldmxcsr 632(%rdi)\n"                                                                          \
             "mov 512(%rdi), %rax\nmov 520(%rdi), %rbx\nmov 528(%rdi), %rcx\nmov 536(%rdi), %rdx\nmov 544(%rdi), %rsi\n"   \
             "mov 552(%rdi), %rbp\nmov 560(%rdi), %r8\nmov 568(%rdi), %r9\nmov 576(%rdi), %r10\nmov 584(%rdi), %r11\n"     \
             "mov 592(%rdi), %r12\nmov 600(%rdi), %r13\nmov 608(%rdi), %r14\nmov 616(%rdi), %r15\nmov 624(%rdi), %rdi\n"   \
@@ -258,13 +260,25 @@ extern char segv_at[];
     SEGV_STUB(s_##n##sfx##_d, #n #sfx " (%rdx), %xmm0, %xmm1")
 #define SEGV_DEF(n) SEGV_FORM(n, sd); SEGV_FORM(n, ss);
 FORMS(SEGV_DEF)
+// An unmasked invalid-operation exception from a signalling NaN source: the expansion runs its helper, which finds the
+// exception pending, and the application gets SIGFPE at the instruction, with every register as before it.
+#define FPE_FORM(n, sfx)                                                                                   \
+    SEGV_STUB(f_##n##sfx##_r, #n #sfx " %xmm2, %xmm1, %xmm0");                                             \
+    SEGV_STUB(f_##n##sfx##_m, #n #sfx " (%rdx), %xmm1, %xmm0")
+#define FPE_DEF(n) FPE_FORM(n, sd); FPE_FORM(n, ss);
+FORMS(FPE_DEF)
 typedef struct { const char *name; void (*fn)(const uint8_t *); char *at; int base; } sform_t;   // base: rdx 0, rcx 1
 #define SROW(n, sfx) {#n #sfx " m", s_##n##sfx##_m, s_##n##sfx##_m_at, 0}, {#n #sfx " p", s_##n##sfx##_p, s_##n##sfx##_p_at, 1}, \
                      {#n #sfx " d", s_##n##sfx##_d, s_##n##sfx##_d_at, 0},
 #define SROWS(n) SROW(n, sd) SROW(n, ss)
 static const sform_t sforms[] = {FORMS(SROWS)};
-static volatile int seg_ok, seg_hit;
-static const sform_t *seg_cur;
+typedef struct { const char *name; void (*fn)(const uint8_t *); char *at; int dbl; } fform_t;
+#define FROWS(n, sfx, d) {#n #sfx " r", f_##n##sfx##_r, f_##n##sfx##_r_at, d}, {#n #sfx " m", f_##n##sfx##_m, f_##n##sfx##_m_at, d},
+#define FROWA(n) FROWS(n, sd, 1) FROWS(n, ss, 0)
+static const fform_t fforms[] = {FORMS(FROWA)};
+static volatile int seg_ok, seg_hit, want_sig = SIGSEGV;
+static const char *seg_name;
+static char *seg_at;
 static uint8_t *seg_mem;
 static void on_segv(int s, siginfo_t *si, void *u) {
     (void)s;
@@ -275,17 +289,17 @@ static void on_segv(int s, siginfo_t *si, void *u) {
     static const char *gn[] = {"rax", "rbx", "rcx", "rdx", "rsi", "rbp", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "rdi"};
     seg_hit++;
     seg_ok = 1;
-    if (si->si_signo != SIGSEGV || (uint8_t *)si->si_addr != seg_mem) { printf("FAIL %s: si_addr %p, want %p\n", seg_cur->name, si->si_addr, (void *)seg_mem); seg_ok = 0; }
-    if ((char *)g[REG_RIP] != seg_cur->at) { printf("FAIL %s: rip %llx, want %p\n", seg_cur->name, (unsigned long long)g[REG_RIP], (void *)seg_cur->at); seg_ok = 0; }
+    if (si->si_signo != want_sig || (want_sig == SIGSEGV && (uint8_t *)si->si_addr != seg_mem)) { printf("FAIL %s: si_addr %p, want %p\n", seg_name, si->si_addr, (void *)seg_mem); seg_ok = 0; }
+    if ((char *)g[REG_RIP] != seg_at) { printf("FAIL %s: rip %llx, want %p\n", seg_name, (unsigned long long)g[REG_RIP], (void *)seg_at); seg_ok = 0; }
     for (int i = 0; i < 15; i++) {
         uint64_t want;
         memcpy(&want, spat + 512 + 8 * i, 8);
-        if ((uint64_t)g[gi[i]] != want) { printf("FAIL %s: %s = %llx, want %llx\n", seg_cur->name, gn[i], (unsigned long long)g[gi[i]], (unsigned long long)want); seg_ok = 0; }
+        if ((uint64_t)g[gi[i]] != want) { printf("FAIL %s: %s = %llx, want %llx\n", seg_name, gn[i], (unsigned long long)g[gi[i]], (unsigned long long)want); seg_ok = 0; }
     }
     char *fx = (char *)uc->uc_mcontext.fpregs;
     for (int y = 0; y < 16; y++) {
         if (memcmp(fx + 160 + 16 * y, spat + 32 * y, 16) != 0 || memcmp(fx + 576 + 16 * y, spat + 32 * y + 16, 16) != 0) {
-            printf("FAIL %s: ymm%d changed\n", seg_cur->name, y);
+            printf("FAIL %s: ymm%d changed\n", seg_name, y);
             seg_ok = 0;
         }
     }
@@ -304,7 +318,10 @@ static int segv(void) {
         // the register operands hold ordinary values; the pointer goes in rdx (slot 3) or rcx (slot 2)
         uint64_t v = (uint64_t)seg_mem;
         memcpy(spat + 512 + 8 * (sforms[i].base ? 2 : 3), &v, 8);
-        seg_cur = &sforms[i];
+        uint32_t m0 = 0x1f80;
+        memcpy(spat + 632, &m0, 4);
+        seg_name = sforms[i].name;
+        seg_at = sforms[i].at;
         seg_ok = 0;
         if (sigsetjmp(jb, 1) == 0) {
             sforms[i].fn(spat);
@@ -315,6 +332,40 @@ static int segv(void) {
     }
     if (fails) { printf("FAIL segv: %d forms\n", fails); return 1; }
     printf("PASS segv %zu forms\n", sizeof sforms / sizeof sforms[0]);
+    return 0;
+}
+
+static int fpe(void) {
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_sigaction = on_segv;
+    sa.sa_flags = SA_SIGINFO | SA_NODEFER;
+    sigaction(SIGFPE, &sa, NULL);
+    want_sig = SIGFPE;
+    int fails = 0;
+    for (size_t i = 0; i < sizeof fforms / sizeof fforms[0]; i++) {
+        for (size_t k = 0; k < sizeof spat; k++) spat[k] = (uint8_t)(rnd() >> 7);
+        uint64_t snan = fforms[i].dbl ? 0x7ff0000000000001ull : 0x7f800001ull;
+        memcpy(spat + 64, &snan, 8);     // ymm2, element 0: the rm source
+        memcpy(page, &snan, 8);          // and the memory source, in readable memory
+        uint64_t v = (uint64_t)page;
+        memcpy(spat + 512 + 8 * 3, &v, 8);
+        uint32_t m0 = 0x1f00;            // invalid-operation exception unmasked
+        memcpy(spat + 632, &m0, 4);
+        seg_name = fforms[i].name;
+        seg_at = fforms[i].at;
+        seg_ok = 0;
+        if (sigsetjmp(jb, 1) == 0) {
+            fforms[i].fn(spat);
+            __asm__ volatile("ldmxcsr %0" : : "m"(dflt_mxcsr));
+            printf("FAIL %s: no SIGFPE\n", fforms[i].name);
+            return 1;
+        }
+        __asm__ volatile("ldmxcsr %0" : : "m"(dflt_mxcsr));
+        if (!seg_ok) fails++;
+    }
+    if (fails) { printf("FAIL fpe: %d forms\n", fails); return 1; }
+    printf("PASS fpe %zu forms\n", sizeof fforms / sizeof fforms[0]);
     return 0;
 }
 
@@ -329,6 +380,7 @@ int main(int argc, char **argv) {
     sa.sa_flags = SA_SIGINFO | SA_NODEFER;
     sigaction(SIGFPE, &sa, NULL);
     if (strcmp(argv[1], "segv") == 0) return segv();
+    if (strcmp(argv[1], "fpe") == 0) return fpe();
     if (argc < 3) return 2;
     if (argc > 3) seed = strtoull(argv[3], NULL, 0);
     checking = strcmp(argv[1], "check") == 0;
