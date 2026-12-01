@@ -2671,7 +2671,7 @@ nodes:
   end: ""
   folded: []
   overview: false
-  plain: "A thread faulting while threads start ends the process with status 0 in 1 to 5 of 100 runs, with or without our client and on every fork version tested; with a vfork child alive and no client, 2 to 6 of 30."
+  plain: "A thread faulting while threads start ends the process with status 0 in 1 to 5 of 100 runs, with or without our client, on every fork version tested; possibly from the exit fix in the current pin, being bisected."
 - id: "fork-vfork-core-thread"
   title: "Wrong core thread in vfork cells"
   track: "fork"

@@ -206,7 +206,7 @@ flowchart TB
 | Review the fork's exit lock change | ○ next | The plan names the fork's lock change around exit as the change most worth review: it affects every thread running during exit. |
 | Make the cache reset safe | ⏸ parked | On the roadmap but not worked on: fixing DynamoRIO's cache reset so it can be turned on again (flags lost in relocation, crashes under forced resets). |
 | Concurrent vforks break | ⚠ open | Threads starting programs at the same moment, as Java does, could end the process with status 89 for a child that held nothing, or make a child fail or hang: a child whose exec was still running had its DynamoRIO memory freed by another thread's vfork. Fix in review. |
-| Status 0 after a fault | ⚠ open | A thread faulting while threads start ends the process with status 0 in 1 to 5 of 100 runs, with or without our client and on every fork version tested; with a vfork child alive and no client, 2 to 6 of 30. |
+| Status 0 after a fault | ⚠ open | A thread faulting while threads start ends the process with status 0 in 1 to 5 of 100 runs, with or without our client, on every fork version tested; possibly from the exit fix in the current pin, being bisected. |
 | Wrong core thread in vfork cells | ⚠ open | With a vfork child alive the exit status is native's, but the core is dumped from DynamoRIO's own syscall rather than the thread that faulted, because the thread ending the group re-raises the signal from there. |
 | JVM crash under jspawn | ⚠ open | Java spawning programs under a SIGTERM storm crashes about once in 200 runs, on the old fork pin as well as the new; the concurrent-vfork bug may be behind it. |
 | fmajit failures on bare DynamoRIO | ⚠ open | The FMA code-churn stress test fails in about 1 run in 10 on DynamoRIO alone and with the empty client, on every fork version tested, never under our client: DynamoRIO kills the process after a fault in its code cache or generated code. |
@@ -302,7 +302,7 @@ _None._
 <!-- BEGIN GENERATED: timeline -->
 [The timeline](roadmap/timeline.md) shows every dated node as a bar from its start to its end.
 
-Generated on 2026-12-01.
+Generated on 2026-12-02.
 <!-- END GENERATED: timeline -->
 
 ## Done, by month
