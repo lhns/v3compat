@@ -92,9 +92,9 @@ Owner calls are the purple shape. A decided owner call is drawn in the overview 
 ## Ratings
 
 <!-- BEGIN GENERATED: ratings -->
-0 of 70 rated nodes are confirmed by the owner.
+0 of 71 rated nodes are confirmed by the owner.
 
-Not yet confirmed: `emu-preload`, `emu-gathers`, `emu-intel-nan`, `emu-mxcsr`, `client-forms`, `client-allowlist`, `client-seg-operands`, `client-block-end`, `client-seq-rwx`, `client-store-xl8`, `client-safe-translate-flushed`, `fork-signal-hang`, `fork-thread-private`, `fork-cache-reset`, `fork-ignore-syscalls`, `fork-vfork-signal`, `fork-signal-unlink`, `fork-map32bit`, `fork-torn-exit`, `fork-vfork-exit`, `fork-thread-create-fail`, `fork-kill-signal`, `fork-rebase`, `fork-vfork-exit-race`, `fork-trace-teardown`, `fork-ibl-race`, `fork-trace-emit`, `fork-sig-thread-start`, `fork-sigxcpu`, `fork-selfmod-xl8`, `fork-exit-sigmask`, `fork-safe-spot`, `fork-flushed-sandboxed`, `fork-vfork-kill`, `fork-close-range`, `fork-refuse-untranslatable`, `fork-selfwrite-flush`, `fork-heap-race`, `fork-selfmod-race`, `launch-static`, `launch-refused-exec`, `cache-phase2`, `cache-debug-fix`, `perf-startup-options`, `perf-memo-classify`, `perf-persist`, `perf-speed-inline`, `perf-inline-scalar`, `perf-inline-vec`, `perf-inline-xmm`, `perf-lean-call`, `perf-gencode-prot`, `perf-procmap`, `perf-protect-mask`, `perf-fma-scalar`, `perf-fma-packed`, `runtime-sde`, `runtime-v3compat-run`, `prod-release`, `lab-phase0`, `lab-ivy-ab`, `lab-ivy-gate`, `lab-ivy-traces`, `lab-ivy-traces-signal`, `lab-thread-exit-test`, `client-kernel-module`, `perf-fast-decode`, `client-phase1-gate`, `perf-module-ranges`, `perf-allow-memo`.
+Not yet confirmed: `emu-preload`, `emu-gathers`, `emu-intel-nan`, `emu-mxcsr`, `client-forms`, `client-allowlist`, `client-seg-operands`, `client-block-end`, `client-seq-rwx`, `client-store-xl8`, `client-safe-translate-flushed`, `fork-signal-hang`, `fork-thread-private`, `fork-cache-reset`, `fork-ignore-syscalls`, `fork-vfork-signal`, `fork-signal-unlink`, `fork-map32bit`, `fork-torn-exit`, `fork-vfork-exit`, `fork-thread-create-fail`, `fork-kill-signal`, `fork-rebase`, `fork-vfork-exit-race`, `fork-trace-teardown`, `fork-ibl-race`, `fork-trace-emit`, `fork-sig-thread-start`, `fork-sigxcpu`, `fork-selfmod-xl8`, `fork-exit-sigmask`, `fork-safe-spot`, `fork-flushed-sandboxed`, `fork-vfork-kill`, `fork-close-range`, `fork-refuse-untranslatable`, `fork-selfwrite-flush`, `fork-heap-race`, `fork-selfmod-race`, `launch-static`, `launch-refused-exec`, `cache-phase2`, `cache-debug-fix`, `perf-startup-options`, `perf-memo-classify`, `perf-persist`, `perf-speed-inline`, `perf-inline-scalar`, `perf-inline-vec`, `perf-inline-xmm`, `perf-lean-call`, `perf-gencode-prot`, `perf-procmap`, `perf-protect-mask`, `perf-fma-scalar`, `perf-fma-packed`, `runtime-sde`, `runtime-v3compat-run`, `prod-release`, `lab-phase0`, `lab-ivy-ab`, `lab-ivy-gate`, `lab-ivy-traces`, `lab-ivy-traces-signal`, `lab-thread-exit-test`, `client-kernel-module`, `perf-fast-decode`, `client-phase1-gate`, `perf-module-ranges`, `perf-allow-memo`, `perf-fma-inline`.
 <!-- END GENERATED: ratings -->
 
 ## Overview
@@ -216,7 +216,6 @@ flowchart TB
 | Separate canary for the cache | ○ next | Not started: a second cluster canary that runs with the translation cache; it does not count toward Phase 4's two weeks. |
 | Traces-off cost claim contradicted | ⚠ open | On Ivy Bridge, turning traces off used 27-33% less CPU on javac and java, against about 3% more on runners; README marks its claim contradicted. |
 | Phase 2: fast on Ivy Bridge | ⏳ waiting | Phase 2's go/no-go on Ivy Bridge: per-op and signal gates are met; compute's fastest quarter is 2.0-2.2 s and its minimum 1.3-1.9 s against a 2 s gate. |
-| Inline scalar FMA | ▶ in progress | Scalar FMA (Java's Math.fma) computed inline with native arithmetic where an exactness check proves the result, falling back to the helper otherwise. |
 | JIT code-consistency policy | ○ next | javac rebuilds each JIT block about 96 times after writes to code pages; DynamoRIO's sandboxing options cut the rebuilds but cost more than they save, so a cheaper policy is a fork design question for the owner. |
 | Order: JVM crashes first | ✔ done · n/a | The owner put JVM workloads in scope and ordered the work: the javac and Java crashes, then the ranked performance list, then the OCI wrapper. |
 | Accept three production limits | ✔ done · n/a | The owner accepted three limits for production: a killed vfork child holding a lock ends the process (status 89), one random self-modifying sequence refuses, and one debug-only assert. |
@@ -263,9 +262,7 @@ flowchart TB
 ## Running
 
 <!-- BEGIN GENERATED: running -->
-**gh-runners**
-
-- `perf-fma-inline`: Inline scalar FMA
+_None._
 <!-- END GENERATED: running -->
 
 ## Built, waiting
@@ -308,13 +305,14 @@ Generated on 2026-12-01.
 ## Done, by month
 
 <!-- BEGIN GENERATED: done-by-month -->
-<details><summary><b>Dec 2026</b>: 4 done</summary>
+<details><summary><b>Dec 2026</b>: 5 done</summary>
 
 - `fork-exit-default-action`: Default action after the exit; first ender decides (✔ done · unrated). A fatal signal's default action is installed only once the other threads are gone, and the first thread to end the process decides how it ends, so no thread crashes in DynamoRIO's init and a later fault no longer changes the exit status.
 - `fork-exit-shift`: Exit offsets in one walk (✔ done · unrated). The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once makes block building 3-13% faster. In the pin since the exit and vfork fixes.
 - `fork-exit-sigsegv`: SIGSEGV at exit while threads start (✔ fixed). When a process was dying from a program fault, a thread starting at that moment crashed in DynamoRIO's init, because the fatal signal's default action was installed before the exit; fixed in the fork.
   - Normal exits are clean: the crash needs a process already dying from a fault (2026-11-26)
 - `fork-vfork-window`: Exits while a vfork child runs (✔ fixed). While a vfork child shared the memory, two threads ending the thread group could wait on each other, or leave the child stuck on a DynamoRIO lock; the group is now ended only once its other threads are gone. A sleep returning early around a child's SIGCHLD is a separate bug.
+- `perf-fma-inline`: Inline scalar FMA (✔ done · very-successful). Scalar FMA (Java's Math.fma) is computed inline with native arithmetic where an exactness check proves the result, and falls back to the helper otherwise; Java's Bench loses a quarter of its time.
 
 </details>
 
@@ -484,7 +482,7 @@ Each track has its own page with its tree, node table and per-node details.
 - [fork - DynamoRIO fork](roadmap/tracks/fork.md): 43 nodes (35 done, 2 in progress, 1 next, 4 parked, 1 abandoned)
 - [launch - launcher and exec](roadmap/tracks/launch.md): 4 nodes (3 done, 1 next)
 - [cache - translation cache](roadmap/tracks/cache.md): 10 nodes (5 done, 1 in progress, 1 next, 3 blocked)
-- [perf - performance](roadmap/tracks/perf.md): 28 nodes (19 done, 3 in progress, 1 next, 5 abandoned)
+- [perf - performance](roadmap/tracks/perf.md): 28 nodes (20 done, 2 in progress, 1 next, 5 abandoned)
 - [runtime - runtime wrapper](roadmap/tracks/runtime.md): 3 nodes (2 done, 1 abandoned)
 - [prod - production](roadmap/tracks/prod.md): 9 nodes (5 done, 1 in progress, 1 next, 2 blocked)
 - [lab - labs and measurement](roadmap/tracks/lab.md): 13 nodes (10 done, 3 next)

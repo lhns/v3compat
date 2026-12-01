@@ -18,6 +18,7 @@ add_executable(flags_kept flags_kept.c)
 add_executable(lean_call lean_call.c)
 add_executable(bmi_inline bmi_inline.c)
 add_executable(vec_inline vec_inline.c)
+add_executable(fma_inline fma_inline.c)
 add_executable(cross_inline cross_inline.c)
 add_executable(block_end block_end.c)
 add_executable(seq_rwx seq_rwx.c)
@@ -219,6 +220,8 @@ v3test(regstress-control exit 77 -- ${RUN} -- $<TARGET_FILE:regstress> 8 10 bads
 v3test(regstress-xlsig stdout-has ok exit 0 -- ${RUN} -- $<TARGET_FILE:regstress> 8 10 xlsig jit)
 # SIGXCPU the kernel raises (kio.h): DynamoRIO took it for undelayable and crashed when it arrived in its own code.
 v3test(regstress-kio stdout-has ok exit 0 -- ${RUN} -- $<TARGET_FILE:regstress> 8 10 kio jit)
+# The scalar FMA sites in mmap'd code, signals from the kernel and from threads, every ymm and the GPRs checked.
+v3test(regstress-fmajit stdout-has ok exit 0 -- ${RUN} -- $<TARGET_FILE:regstress> 8 10 fmajit sig kio)
 # Those signals sent from outside to a process with no handler: it still dies of each.
 add_executable(killed killed.c)
 v3test(killed stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:killed>)
@@ -369,6 +372,13 @@ set_tests_properties(bmi-inline bmi-helpers bmi-native PROPERTIES TIMEOUT 120)
 v3test(vec-inline stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:vec_inline>)
 v3test(vec-helpers stdout-has PASS exit 0 -- env V3COMPAT_HELPERS_ONLY=1 ${RUN} -- $<TARGET_FILE:vec_inline>)
 v3test(vec-native stdout-has PASS exit 0 -- $<TARGET_FILE:vec_inline>)
+# The scalar FMA forms' inline fast path against silicon: operands at every guard boundary, MXCSR varied, results,
+# upper halves and MXCSR compared with a native run; a faulting memory source with every register checked.
+add_test(NAME fma-inline COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/fma_inline.sh" ${RUN} $<TARGET_FILE:fma_inline> inline)
+add_test(NAME fma-inline-helpers COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/fma_inline.sh" ${RUN} $<TARGET_FILE:fma_inline> helpers)
+add_test(NAME fma-inline-fault COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/fma_inline.sh" ${RUN} $<TARGET_FILE:fma_inline> segv)
+add_test(NAME fma-inline-fpe COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/fma_inline.sh" ${RUN} $<TARGET_FILE:fma_inline> fpe)
+set_tests_properties(fma-inline fma-inline-helpers fma-inline-fault fma-inline-fpe PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
 v3test(cross-inline stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:cross_inline>)
 v3test(cross-helpers stdout-has PASS exit 0 -- env V3COMPAT_HELPERS_ONLY=1 ${RUN} -- $<TARGET_FILE:cross_inline>)
 v3test(cross-native stdout-has PASS exit 0 -- $<TARGET_FILE:cross_inline>)

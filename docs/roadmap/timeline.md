@@ -113,7 +113,7 @@ gantt
     Where time goes with traces off :perf_profile_nt, 2026-11-30, 2026-11-30
     Module lookup without copies :perf_module_ranges, 2026-11-30, 2026-11-30
     Allowlist result cached per shape :crit, perf_allow_memo, 2026-11-30, 2026-11-30
-    Inline scalar FMA :active, perf_fma_inline, 2026-11-30, 2026-12-01
+    Inline scalar FMA :perf_fma_inline, 2026-11-30, 2026-12-01
     section runtime - runtime wrapper
     Run v3 pods under Intel SDE :crit, runtime_sde, 2026-11-03, 2026-11-22
     Wrapper runs v3compat-run, not SDE :runtime_v3compat_run, 2026-11-21, 2026-11-22

@@ -325,6 +325,34 @@ seconds, DynamoRIO alone / empty client / client (native):
   result per instruction shape (exact, ADR 0008 unchanged): `select 42` 0.99, the rest within noise (lab
   `lab-perf-allowmemo`, run 46513141109): building the shape costs about what the text did.
 
+### Inline scalar FMA (2026-12-01)
+
+Lab runs on GitHub runners **[measured]**; design and proofs in [ADR 0007](adr/0007-hot-ops-inline-in-phase-1.md) (amendment
+2026-11-30) and avxemu's `src/softfma.c`. The 12 scalar forms (`sd`, `ss`, xmm destination) take an inline path: MXCSR must
+be all masked, round to nearest with PE already set, the operands in the ranges `hw_pair_d` and `hw_pair_s` prove; else the
+helper runs from the same site. At most 16 inline sites per block (about 1 KB each; DynamoRIO's limit is 64 KB a block).
+
+- **Speed** (lab `lab-fma-ab`, 5 interleaved reps per job, Xeon 6975P-C twice and EPYC 9V74; base is origin/main with #96 and
+  #97): Bench total 9.1-9.4 to 6.6-7.1 s (6975P-C), 9.2-9.9 to 7.5-8.0 s (9V74); Bench wall 10.9-11.2 to 8.5-8.9 s and
+  11.2-12.0 to 9.6-10.0 s; its `arrays` round 363 to 80 ms. Checksum equal native in every run. `vfmadd231sd` 38.7 to 30.9 ns
+  and `ss` 34.5 to 27.6 ns on 6975P-C (35.6 to 29.6 and 31.4 to 27.7 on 9V74), the control row `vpsllvq` unchanged: the
+  micro loop has 64 FMAs in one block, so 16 are inline. duckdb compute, javac class files (hash equal native) unchanged.
+  `java -version`: 1.17 to 1.11 s and 1.66 to 1.59 s, new faster in 12 and 13 of 20 paired reps, so no change (lab
+  `lab-fma-javaver`, run 46571595960).
+- **Verify build** (lab `lab-fma-verify`, never merged: FAST stores result and MXCSR and falls into the helper, which exits 88
+  on a difference): 0 mismatches over `fma-inline`'s 166,080 cases with 21 seeds, bench/fma, Java Bench and regstress. Hits
+  of calls: `vfmadd231sd` 70.6M of 76.2M, `vfmadd231ss` 5.3M of 16.3M, every other form 40k-2.2M, none zero.
+- **Tests:** ctest `fma-inline` (every form, six operand shapes, MXCSR varied, SNaN, denormal and huge upper lanes, whole ymm
+  and MXCSR against a native run), `-helpers`, `-fault` (SIGSEGV at the instruction, every register intact) and `-fpe` (an
+  unmasked exception raised inside a site, SIGFPE at the instruction with every ymm and GPR intact; it fails 48 of 48 forms on
+  a deliberately broken two-reload layout and passes on the design); `regstress-fmajit` runs the sites in mmap'd code with
+  signals. Asynchronous stress passed the broken layout too (0 of 20), so `-fpe` is the test that catches it.
+  Java Bench under repeated SIGQUIT (about 29 per run, 6 runs): checksum equal native.
+- **Stress set** on the branch (lab `lab-fma-stress`): duckdb diff clean over 240 runs, `sig` 0 of 433 (twice), regc and regd
+  0 of 340 in each kind, short 0 of 1,500 (twice).
+- **Not this change:** `regstress ... fmajit sig` (no `kio`) hangs under the client on main's launcher and client too (20 of
+  20), so it is out of ctest.
+
 ### Launcher and exec follow ([ADR 0009](adr/0009-static-launcher-no-drrun.md))
 
 Statuses: 40 DynamoRIO cannot handle a signal (a fault it cannot translate, the fork, below), 86 refused instruction,

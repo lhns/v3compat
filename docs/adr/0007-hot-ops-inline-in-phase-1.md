@@ -57,3 +57,15 @@ as in a clean callee, DynamoRIO defers signals. Mcontext helpers, `cpuid` and re
 Every expansion starts with an application `nop` translated to the emulated instruction's address: DynamoRIO resumes
 a sandboxed block after a store that changed it at the next application instruction left in it, which must be the
 emulated one.
+
+## Amendment, 2026-11-30
+The scalar FMA forms (`vf{,n}m{add,sub}{132,213,231}{sd,ss}`, xmm destination) have an inline fast path: Java's `Math.fma` and
+scalar kernels spent 40-180 ns per call in the frame helper. avxemu's hardware kernel (`hw_pair_d`, `hw_pair_s`, with its
+proofs) is run on element 0 with scalar SSE operations, after a check on bit patterns that MXCSR is all masked, round to nearest
+with PE already set (so the sequence cannot change it, as silicon would not) and that the operands are in the proven ranges.
+A form the kernel cannot prove goes to the frame helper, from the same site: staging is shared, and a site reloads its saved
+state once, at the join after both paths, which `event_restore`'s linear scan needs. `V3COMPAT_HELPERS_ONLY=1` keeps the
+helper. Packed forms and `vfmaddsub`/`vfmsubadd` stay on the helper.
+The inline site is about 1 KB of code, and DynamoRIO's limit for one block is 64 KB (a fragment's size is 16 bits): 170 scalar
+FMAs in one block (`test/block_end.c`) overflow it. A block therefore gets at most `FMA_SITES_PER_BB` (16) inline sites; the
+rest of its scalar FMAs use the helper as before.
