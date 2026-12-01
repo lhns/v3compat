@@ -2656,7 +2656,7 @@ nodes:
   overview: false
   plain: "Threads starting programs at the same moment, as Java does, could end the process with status 89 for a child that held nothing, or make a child fail or hang: a child whose exec was still running had its DynamoRIO memory freed by another thread's vfork. Fix in review."
 - id: "fork-vfork-bare-status0"
-  title: "Status 0 without the client"
+  title: "Status 0 after a fault"
   track: "fork"
   kind: "defect"
   state: "next"
@@ -2671,7 +2671,7 @@ nodes:
   end: ""
   folded: []
   overview: false
-  plain: "On DynamoRIO alone and with the empty client, a thread faulting while a vfork child is alive ends the process with status 0 in 2 to 6 of 30 runs, where natively the fault's signal ends it; under our client once in 80 runs without a vfork child, being attributed."
+  plain: "A thread faulting while threads start ends the process with status 0 in 1 to 5 of 100 runs, with or without our client and on every fork version tested; with a vfork child alive and no client, 2 to 6 of 30."
 - id: "fork-vfork-core-thread"
   title: "Wrong core thread in vfork cells"
   track: "fork"
@@ -2722,7 +2722,7 @@ nodes:
   end: ""
   folded: []
   overview: false
-  plain: "Java spawning programs under a SIGTERM storm crashed once in 60 runs on the new fork pin and never on the old one; a lab over the fork's merge commits is attributing it before the pin merges."
+  plain: "Java spawning programs under a SIGTERM storm crashes about once in 200 runs, on the old fork pin as well as the new; the concurrent-vfork bug may be behind it."
 - id: "fork-fmajit-bare"
   title: "fmajit failures on bare DynamoRIO"
   track: "fork"
@@ -2739,4 +2739,4 @@ nodes:
   end: ""
   folded: []
   overview: false
-  plain: "The FMA code-churn stress test crashed twice and ran past its limit once in 340 runs on DynamoRIO alone with the new pin, never under our client; being attributed."
+  plain: "The FMA code-churn stress test fails in about 1 run in 10 on DynamoRIO alone and with the empty client, on every fork version tested, never under our client: DynamoRIO kills the process after a fault in its code cache or generated code."

@@ -206,10 +206,10 @@ flowchart TB
 | Review the fork's exit lock change | ○ next | The plan names the fork's lock change around exit as the change most worth review: it affects every thread running during exit. |
 | Make the cache reset safe | ⏸ parked | On the roadmap but not worked on: fixing DynamoRIO's cache reset so it can be turned on again (flags lost in relocation, crashes under forced resets). |
 | Concurrent vforks break | ⚠ open | Threads starting programs at the same moment, as Java does, could end the process with status 89 for a child that held nothing, or make a child fail or hang: a child whose exec was still running had its DynamoRIO memory freed by another thread's vfork. Fix in review. |
-| Status 0 without the client | ⚠ open | On DynamoRIO alone and with the empty client, a thread faulting while a vfork child is alive ends the process with status 0 in 2 to 6 of 30 runs, where natively the fault's signal ends it; under our client once in 80 runs without a vfork child, being attributed. |
+| Status 0 after a fault | ⚠ open | A thread faulting while threads start ends the process with status 0 in 1 to 5 of 100 runs, with or without our client and on every fork version tested; with a vfork child alive and no client, 2 to 6 of 30. |
 | Wrong core thread in vfork cells | ⚠ open | With a vfork child alive the exit status is native's, but the core is dumped from DynamoRIO's own syscall rather than the thread that faulted, because the thread ending the group re-raises the signal from there. |
-| JVM crash under jspawn | ⚠ open | Java spawning programs under a SIGTERM storm crashed once in 60 runs on the new fork pin and never on the old one; a lab over the fork's merge commits is attributing it before the pin merges. |
-| fmajit failures on bare DynamoRIO | ⚠ open | The FMA code-churn stress test crashed twice and ran past its limit once in 340 runs on DynamoRIO alone with the new pin, never under our client; being attributed. |
+| JVM crash under jspawn | ⚠ open | Java spawning programs under a SIGTERM storm crashes about once in 200 runs, on the old fork pin as well as the new; the concurrent-vfork bug may be behind it. |
+| fmajit failures on bare DynamoRIO | ⚠ open | The FMA code-churn stress test fails in about 1 run in 10 on DynamoRIO alone and with the empty client, on every fork version tested, never under our client: DynamoRIO kills the process after a fault in its code cache or generated code. |
 | Two untested exec cases | ○ next | Not measured yet: exec with argv[0] set to /proc/self/exe, and /proc/self/exe relative to a directory fd. |
 | Where the cache lives | ✔ done · n/a | The owner agreed: one root-owned cache directory per node and image digest, written by a training Job, mounted read-only. |
 | Phase 3: fast warm start | ⛔ blocked | Phase 3's go/no-go: warm duckdb start under 2 s on Ivy Bridge and 40% below cold, under 180 MB, bad entries rejected; met so far only with traces off. |
@@ -258,7 +258,7 @@ flowchart TB
 
 - `lab-javac-digest`: Check javac output on Ivy Bridge
 - `fork-exit-lock-review`: Review the fork's exit lock change
-- `fork-vfork-bare-status0`: Status 0 without the client
+- `fork-vfork-bare-status0`: Status 0 after a fault
 - `fork-vfork-core-thread`: Wrong core thread in vfork cells
 <!-- END GENERATED: ready-now -->
 

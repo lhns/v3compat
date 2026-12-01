@@ -685,7 +685,7 @@ interleaved in each job (lab `lab-pin-final`, run 46678678059; EPYC 7763, 9V45, 
   false 89, Open items), a hang (the safepoint hang, Open items) and one JVM crash (SIGSEGV in C1 code with a wrong
   register; seen before once in 60 runs with the vfork fixes combined, never on the old pin) **[measured]**.
 - Stress set, new pin only: duckdb 0 of 240, signal 0 of 1,300, short 0 of 4,500, reg/flags under the client 0 of
-  1,360 with `fmajit sig`; on DynamoRIO alone 3 of 1,360 (two SIGSEGV and a hang, in the `fmajit sig` loop).
+  1,360 with `fmajit sig`; on DynamoRIO alone 3 of 1,360 (two SIGSEGV and a hang, in the `fmajit sig` loop: older than this pin, Open items; `regd` no longer runs it).
 - DynamoRIO's suite the same failures apart from known flakes (run 46678869622).
 
 **Signals sent by `kill`, fixed in the fork** (branch `fix-kill-signal-hold`). DynamoRIO holds an asynchronous signal to
@@ -1148,15 +1148,18 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   clone cannot close it; robust locks and a native child until `exec` were not taken. A SIGKILL from a thread of the
   process is handled (#34, above), a SIGKILL to the whole process group ends it with 137 (0 of 75 otherwise), and since
   #38 a single SIGTERM or SIGINT from outside does not give 89 (0 of 240; 6 of 525 on the pin before) **[measured]**.
-- **Pending attribution before this pin merges** (lab `lab-pin-final`, run 46678678059) **[measured]**:
-  - a JVM crash under `jspawn`, 1 of 60 runs on the new pin (SIGSEGV in C1 code, a register holding an unmapped
-    address, not DynamoRIO's memory), never seen on the old pin; a crash in an earlier combined run (pc on a thread's
-    stack in `Unsafe.park`) looked different and is not pooled with it (`fork-jvm-crash-jspawn`);
-  - `regstress 8 3 fmajit sig` on DynamoRIO alone, 3 of 340 bad on the new pin (two SIGSEGV with cores not kept, one
-    run past 60 s next to a 57 s one, so likely slow rather than stuck) (`fork-fmajit-bare`);
-  - `ksegv.pre` without a vfork child under the client, status 0 in 1 of 80 runs on the new pin, 0 of 80 on the old
-    (`fork-vfork-bare-status0`, which is then not bare-DynamoRIO only).
-  An attribution lab interleaves the fork's merge commits (`d9aa6c7e`, `2c382c17`, `543d9156`, `2b8d32f4`, `fcf363f8`).
+- **Three defects older than this pin**, attributed over the fork's merge commits (`d9aa6c7e`, `2c382c17`, `543d9156`,
+  `2b8d32f4`, `fcf363f8`, interleaved; runs 46714430966, 46716857720) **[measured]**:
+  - A JVM crash under `jspawn` (Java spawning under a SIGTERM storm): 1 of 200 runs on the old pin, 4 of 1,000 on the
+    other arms; one hs_err: SIGSEGV in C1 code, a register holding an unmapped address, not DynamoRIO's memory
+    (`fork-jvm-crash-jspawn`). A crash in an earlier combined run (pc on a thread's stack in `Unsafe.park`) looked
+    different and is not pooled with it. The concurrent-vfork bug below may be behind it.
+  - `regstress 8 3 fmajit sig` on DynamoRIO alone and with the empty client: about 10% of runs on every arm (DynamoRIO
+    alone 35-47 of 360, the empty client 10-32 of 360; status 255, SIGSEGV and runs past 60 s), 0 under the client. The
+    cores: a SIGSEGV DynamoRIO sent itself (`si_code` 0), the pc on a `jmp` in anonymous memory, the code cache or
+    gencode (`fork-fmajit-bare`). The stress set runs `fmajit` under the client only (`regc`).
+  - `ksegv.pre` without a vfork child: status 0 under the client in 1-5 of 100 runs on every arm, the old pin included
+    (`fork-vfork-bare-status0`, which is then not DynamoRIO-alone only).
 - **Threads that vfork concurrently: a false status 89, failed children and hangs** (`fork-vfork-false-89`, fork fix in
   review: branch `fix-vfork-watch-stale`). `test/spawn_mt.c` (4 or 8 threads starting `/bin/true` with `posix_spawn`
   for 3 s) fails 26 of 40 runs on the old pin and 39 of 40 on this one, mostly status 89, natively 0 **[measured]** (run

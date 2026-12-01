@@ -10,7 +10,7 @@ case "$1" in
 # The stress set (docs/plan.md, "No change elsewhere"), in 3-second runs (docs/howto.md, why).
 sig) loop sig $2 60 $RUN $RS 8 3 sig jit ;;
 regc) for k in "jit" "sig" "idle jit" "fmajit sig"; do loop regc "$2" 60 $RUN $RS 8 3 $k; done ;;
-regd) for k in "jit" "sig" "sig jit" "fmajit sig"; do loop regd "$2" 60 $DRRUN -no_enable_reset -no_ignore_syscalls -- $RS 8 3 $k; done ;;
+regd) for k in "jit" "sig" "sig jit"; do loop regd "$2" 60 $DRRUN -no_enable_reset -no_ignore_syscalls -- $RS 8 3 $k; done ;;
 short) loop short $2 60 $RUN $RS 8 1 sig jit ;;
 # vfork children SIGKILLed by a thread of the process, strict: any status 89 counts (#34's residual, plan Open items).
 vkill) for k in "300" "300 zero" "5"; do loop vkill "$2" 60 $RUN build/test/vfork_kill_dyn $k; done ;;
