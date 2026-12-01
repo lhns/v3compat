@@ -11,16 +11,17 @@ Scope: Phase 4: release, stability gate, production limits, the cluster canary.
 flowchart TB
     prod_release["✔ Release 0.1.0"]
     prod_canary["⏳ Cluster canary<br/>(k0s-flux #35;1835)"]
+    prod_changelog_cache["✔ Correct the<br/>changelog's cache line"]
     prod_passthrough["⛔ Native passthrough<br/>on AVX2 nodes"]
     prod_two_weeks["⛔ Phase 4: two weeks<br/>like native"]
-    prod_changelog_cache["○ Correct the<br/>changelog's cache line"]
     prod_release ~~~ prod_canary
+    prod_release ~~~ prod_changelog_cache
     prod_canary ~~~ prod_passthrough
+    prod_changelog_cache ~~~ prod_passthrough
     prod_passthrough ~~~ prod_two_weeks
-    prod_passthrough ~~~ prod_changelog_cache
+    prod_release --> prod_changelog_cache
     prod_canary --> prod_passthrough
     prod_passthrough --> prod_two_weeks
-    prod_release --> prod_changelog_cache
     classDef vsucc fill:#2e9e4f,stroke:#1b6b34,color:#fff
     classDef succ fill:#bfe8c8,stroke:#2e9e4f,color:#111
     classDef mixed fill:#ffd37a,stroke:#c98a00,color:#111
@@ -37,8 +38,8 @@ flowchart TB
     classDef waiting fill:#e3f2fd,stroke:#1f6fc5,stroke-dasharray:5 5,color:#111
     class prod_release succ
     class prod_canary waiting
+    class prod_changelog_cache unrated
     class prod_passthrough,prod_two_weeks blocked
-    class prod_changelog_cache next
 ```
 <!-- END GENERATED: track-prod -->
 
@@ -55,7 +56,7 @@ flowchart TB
 | `prod-canary` | Cluster canary (k0s-flux #1835) | feature | owner | in-progress | unrated | 2026-11-26 |  | cache-canary-call, runtime-installer |  |  |  | k0s-flux PR #1835; docs/handover.md |
 | `prod-two-weeks` | Phase 4: two weeks like native | gate | agent | blocked | unrated |  |  | prod-canary, prod-passthrough |  |  |  |  |
 | `prod-passthrough` | Native passthrough on AVX2 nodes | feature | owner | blocked | unrated |  |  | prod-canary |  |  |  | docs/adr/0004-opt-in-per-container.md; k0s-flux PR #1835 |
-| `prod-changelog-cache` | Correct the changelog's cache line | fix | agent | next | unrated |  |  | prod-release |  |  |  | docs/handover.md; CHANGELOG.md |
+| `prod-changelog-cache` | Correct the changelog's cache line | fix | agent | done | unrated | 2026-11-30 | 2026-11-30 | prod-release |  |  |  | CHANGELOG.md; lhns/v3compat#96 |
 
 ### Details per node
 

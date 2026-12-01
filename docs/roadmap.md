@@ -92,9 +92,9 @@ Owner calls are the purple shape. A decided owner call is drawn in the overview 
 ## Ratings
 
 <!-- BEGIN GENERATED: ratings -->
-0 of 71 rated nodes are confirmed by the owner.
+0 of 72 rated nodes are confirmed by the owner.
 
-Not yet confirmed: `emu-preload`, `emu-gathers`, `emu-intel-nan`, `emu-mxcsr`, `client-forms`, `client-allowlist`, `client-seg-operands`, `client-block-end`, `client-seq-rwx`, `client-store-xl8`, `client-safe-translate-flushed`, `fork-signal-hang`, `fork-thread-private`, `fork-cache-reset`, `fork-ignore-syscalls`, `fork-vfork-signal`, `fork-signal-unlink`, `fork-map32bit`, `fork-torn-exit`, `fork-vfork-exit`, `fork-thread-create-fail`, `fork-kill-signal`, `fork-rebase`, `fork-vfork-exit-race`, `fork-trace-teardown`, `fork-ibl-race`, `fork-trace-emit`, `fork-sig-thread-start`, `fork-sigxcpu`, `fork-selfmod-xl8`, `fork-exit-sigmask`, `fork-safe-spot`, `fork-flushed-sandboxed`, `fork-vfork-kill`, `fork-close-range`, `fork-refuse-untranslatable`, `fork-selfwrite-flush`, `fork-heap-race`, `fork-selfmod-race`, `launch-static`, `launch-refused-exec`, `cache-phase2`, `cache-debug-fix`, `perf-startup-options`, `perf-memo-classify`, `perf-persist`, `perf-speed-inline`, `perf-inline-scalar`, `perf-inline-vec`, `perf-inline-xmm`, `perf-lean-call`, `perf-gencode-prot`, `perf-procmap`, `perf-protect-mask`, `perf-fma-scalar`, `perf-fma-packed`, `runtime-sde`, `runtime-v3compat-run`, `prod-release`, `lab-phase0`, `lab-ivy-ab`, `lab-ivy-gate`, `lab-ivy-traces`, `lab-ivy-traces-signal`, `lab-thread-exit-test`, `client-kernel-module`, `perf-fast-decode`, `client-phase1-gate`, `perf-module-ranges`, `perf-allow-memo`, `perf-fma-inline`.
+Not yet confirmed: `emu-preload`, `emu-gathers`, `emu-intel-nan`, `emu-mxcsr`, `client-forms`, `client-allowlist`, `client-seg-operands`, `client-block-end`, `client-seq-rwx`, `client-store-xl8`, `client-safe-translate-flushed`, `fork-signal-hang`, `fork-thread-private`, `fork-cache-reset`, `fork-ignore-syscalls`, `fork-vfork-signal`, `fork-signal-unlink`, `fork-map32bit`, `fork-torn-exit`, `fork-vfork-exit`, `fork-thread-create-fail`, `fork-kill-signal`, `fork-rebase`, `fork-vfork-exit-race`, `fork-trace-teardown`, `fork-ibl-race`, `fork-trace-emit`, `fork-sig-thread-start`, `fork-sigxcpu`, `fork-selfmod-xl8`, `fork-exit-sigmask`, `fork-safe-spot`, `fork-flushed-sandboxed`, `fork-vfork-kill`, `fork-close-range`, `fork-refuse-untranslatable`, `fork-selfwrite-flush`, `fork-heap-race`, `fork-selfmod-race`, `launch-static`, `launch-refused-exec`, `cache-phase2`, `cache-debug-fix`, `perf-startup-options`, `perf-memo-classify`, `perf-persist`, `perf-speed-inline`, `perf-inline-scalar`, `perf-inline-vec`, `perf-inline-xmm`, `perf-lean-call`, `perf-gencode-prot`, `perf-procmap`, `perf-protect-mask`, `perf-fma-scalar`, `perf-fma-packed`, `runtime-sde`, `runtime-v3compat-run`, `prod-release`, `lab-phase0`, `lab-ivy-ab`, `lab-ivy-gate`, `lab-ivy-traces`, `lab-ivy-traces-signal`, `lab-thread-exit-test`, `client-kernel-module`, `perf-fast-decode`, `client-phase1-gate`, `fork-vfork-state`, `perf-module-ranges`, `perf-allow-memo`, `perf-fma-inline`.
 <!-- END GENERATED: ratings -->
 
 ## Overview
@@ -202,11 +202,14 @@ flowchart TB
 | JIT patch raced block building | ✔ done · very-successful | A JIT patching a method while DynamoRIO copied it gave a block made of two different versions of the code (the status 255 crash); blocks are now built from one read. |
 | Exit synch loop limit | ⚠ open | If a thread stays in its init for seconds, the exit synch gives up after its loop limit and that thread's init fault could still dump the core; the status stays right. Being fixed. |
 | One unreproduced regstress SIGSEGV | ⏸ parked | One signal-stress run crashed in CI on the rebased fork and was not seen again in 2,000 reruns. |
-| Bare DynamoRIO hangs in control runs | ⚠ open | DynamoRIO without our client, and with an empty client, hangs in about 12-15% of control runs; v3compat's client never did. |
-| Signal behaviour differing from native | ⏸ parked | A lab with realistic signals found differences from native: a vfork child dies of a signal it ignores before exec, Java crashed 3 times in 24 under SIGTERM storms, and any SIGKILLed child ends the process with status 89. Its Python spawn stall was the close_range fix. |
+| Bare DynamoRIO hangs in control runs | ⚠ open | DynamoRIO without our client, and with an empty client, hung at exit in about 1 of 8 runs while threads started: a thread killed in a safe read held the init lock. Fixed in the fork (#36: 63 of 480 hangs to 0); the pin that ships it is pending. |
+| Signal behaviour differing from native | ⚠ open | A lab with realistic signals found differences from native: a vfork child dies of a signal it ignores before exec, Java crashed under SIGTERM storms, and a killed vfork child ends the process with status 89. The vfork window (#33) and in-process kills (#34) are fixed in the fork; ignored signals in vfork children, early wakes from SIGCHLD (#35) and the Java cases are being fixed. |
 | Review the fork's exit lock change | ○ next | The plan names the fork's lock change around exit as the change most worth review: it affects every thread running during exit. |
 | Make the cache reset safe | ⏸ parked | On the roadmap but not worked on: fixing DynamoRIO's cache reset so it can be turned on again (flags lost in relocation, crashes under forced resets). |
-| Vfork child state built before clone | ⏸ parked | A killed vfork child holding a DynamoRIO lock ends the process with status 89; letting the parent run on needs the child's thread state built before the clone, or robust locks. |
+| Delay kills of vfork children | ▶ in progress | When the program SIGKILLs its own vfork child, the kill now waits until the child holds no DynamoRIO lock: wrong statuses fell from 42 of 84 runs to 1 of 84. Merged in the fork; the pin that ships it is pending. |
+| Ignored signals cut sleeps short | ▶ in progress | Under DynamoRIO a signal the program ignores, such as a child's SIGCHLD, made a sleep or wait return early with EINTR, which never happens natively. The fix restarts a fixed list of such calls with the time left; the rest still return EINTR as before. |
+| Vfork children that ignore signals | ▶ in progress | A vfork child that ignores a signal died of it before its exec under DynamoRIO; blocking signals around the clone fixes that (702 of 800 children dead to 0), but the current version hangs under a storm of ignored signals and is held. |
+| Flushes wait for threads together | ▶ in progress | With eight threads changing JIT code under signals, a flush waited for each busy thread one after another and runs took minutes instead of seconds; asking them all first and then waiting makes 8 and 12 threads finish in about 4 s. Fork PR pending. |
 | Two untested exec cases | ○ next | Not measured yet: exec with argv[0] set to /proc/self/exe, and /proc/self/exe relative to a directory fd. |
 | Where the cache lives | ✔ done · n/a | The owner agreed: one root-owned cache directory per node and image digest, written by a training Job, mounted read-only. |
 | Phase 3: fast warm start | ⛔ blocked | Phase 3's go/no-go: warm duckdb start under 2 s on Ivy Bridge and 40% below cold, under 180 MB, bad entries rejected; met so far only with traces off. |
@@ -217,6 +220,7 @@ flowchart TB
 | Traces-off cost claim contradicted | ⚠ open | On Ivy Bridge, turning traces off used 27-33% less CPU on javac and java, against about 3% more on runners; README marks its claim contradicted. |
 | Phase 2: fast on Ivy Bridge | ⏳ waiting | Phase 2's go/no-go on Ivy Bridge: per-op and signal gates are met; compute's fastest quarter is 2.0-2.2 s and its minimum 1.3-1.9 s against a 2 s gate. |
 | JIT code-consistency policy | ○ next | javac rebuilds each JIT block about 96 times after writes to code pages; DynamoRIO's sandboxing options cut the rebuilds but cost more than they save, so a cheaper policy is a fork design question for the owner. |
+| Traces off slower under code churn | ▶ in progress | A stress test that maps and unmaps code under signals runs 1.3 to 3 times slower with traces off on AMD runners; the leading guess is that it churns code faster, so more flushes per second, not dearer flushes. |
 | Order: JVM crashes first | ✔ done · n/a | The owner put JVM workloads in scope and ordered the work: the javac and Java crashes, then the ranked performance list, then the OCI wrapper. |
 | Accept three production limits | ✔ done · n/a | The owner accepted three limits for production: a killed vfork child holding a lock ends the process (status 89), one random self-modifying sequence refuses, and one debug-only assert. |
 | No release until crashes fixed | ✔ done · n/a | The owner made the heap crash and the -sandbox_writable crash blockers: no release until both were fixed. |
@@ -224,7 +228,6 @@ flowchart TB
 | Cluster canary (k0s-flux #1835) | ⏳ waiting | A long-lived translated duckdb on kube-worker-04 and a daily byte-for-byte comparison with native; built in k0s-flux #1835 (installer pinned), held unmerged until it drops the cache, as the owner decided on 2026-11-27. |
 | Phase 4: two weeks like native | ⛔ blocked | Phase 4's go/no-go: two weeks of the canary with no divergence from native. |
 | Native passthrough on AVX2 nodes | ⛔ blocked | Nodes with AVX2 run wrapped containers natively, keyed on a pinned node label; the installer for it is in #1835 but no node carries the label yet. |
-| Correct the changelog's cache line | ○ next | CHANGELOG says the shipped launcher does not use the cache, but it reads V3COMPAT_CACHE; the line needs fixing whatever the canary decision. |
 | Phase 0: is DynamoRIO enough | ✔ done · mixed | DynamoRIO alone was measured on duckdb, zstd, Node and Java: fast enough on long runs, slow to start, so the startup criterion was relaxed with the owner's approval. |
 | First Ivy Bridge A/B run | ✔ done · mixed | The first measurements on the real Ivy Bridge node, in a pod on kube-worker-04; the node is shared and busy, so the numbers are upper bounds. |
 | Approve Phase 2 and 3 targets | ✔ done · n/a | The owner approved the gates: inline forms under 6 ns, helpers under 100 ns, compute under 2 s, 0 bad in 1,000 signal runs, warm startup under 2 s and 40% below cold. |
@@ -254,7 +257,6 @@ flowchart TB
 
 **agent**
 
-- `prod-changelog-cache`: Correct the changelog's cache line
 - `lab-javac-digest`: Check javac output on Ivy Bridge
 - `fork-exit-lock-review`: Review the fork's exit lock change
 <!-- END GENERATED: ready-now -->
@@ -262,7 +264,16 @@ flowchart TB
 ## Running
 
 <!-- BEGIN GENERATED: running -->
-_None._
+**gh-runners**
+
+- `perf-traces-churn-amd`: Traces off slower under code churn
+
+**agent**
+
+- `fork-vfork-kill-gate`: Delay kills of vfork children
+- `fork-sigchld-eintr`: Ignored signals cut sleeps short
+- `fork-vfork-child-blocked`: Vfork children that ignore signals
+- `fork-flush-synch-batch`: Flushes wait for threads together
 <!-- END GENERATED: running -->
 
 ## Built, waiting
@@ -305,18 +316,20 @@ Generated on 2026-12-01.
 ## Done, by month
 
 <!-- BEGIN GENERATED: done-by-month -->
-<details><summary><b>Dec 2026</b>: 5 done</summary>
+<details><summary><b>Dec 2026</b>: 6 done, 1 abandoned</summary>
 
 - `fork-exit-default-action`: Default action after the exit; first ender decides (✔ done · unrated). A fatal signal's default action is installed only once the other threads are gone, and the first thread to end the process decides how it ends, so no thread crashes in DynamoRIO's init and a later fault no longer changes the exit status.
 - `fork-exit-shift`: Exit offsets in one walk (✔ done · unrated). The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once makes block building 3-13% faster. In the pin since the exit and vfork fixes.
 - `fork-exit-sigsegv`: SIGSEGV at exit while threads start (✔ fixed). When a process was dying from a program fault, a thread starting at that moment crashed in DynamoRIO's init, because the fatal signal's default action was installed before the exit; fixed in the fork.
   - Normal exits are clean: the crash needs a process already dying from a fault (2026-11-26)
+- `fork-vfork-89-limit`: Accept status 89 for outside kills (✔ done · n/a). The owner accepted exit status 89 as a documented limit when another process kills a vfork child while it holds a DynamoRIO lock; robust locks and running the child natively were rejected. Kills from inside the process are handled by the fork.
+- `fork-vfork-state`: Vfork child state built before clone (↷ superseded). Building the vfork child's state before the clone cannot close status 89: children killed from outside also die after their init holding DynamoRIO locks (heap, bb_building_lock and others). The owner accepted 89 for outside kills instead.
 - `fork-vfork-window`: Exits while a vfork child runs (✔ fixed). While a vfork child shared the memory, two threads ending the thread group could wait on each other, or leave the child stuck on a DynamoRIO lock; the group is now ended only once its other threads are gone. A sleep returning early around a child's SIGCHLD is a separate bug.
 - `perf-fma-inline`: Inline scalar FMA (✔ done · very-successful). Scalar FMA (Java's Math.fma) is computed inline with native arithmetic where an exactness check proves the result, and falls back to the helper otherwise; Java's Bench loses a quarter of its time.
 
 </details>
 
-<details><summary><b>Nov 2026</b>: 92 done, 10 abandoned</summary>
+<details><summary><b>Nov 2026</b>: 93 done, 10 abandoned</summary>
 
 - `client-design`: Translator on DynamoRIO, not patching (✔ done · unrated). Run x86-64-v3 programs on AVX-only CPUs with a same-ISA binary translator on DynamoRIO: QEMU was 16-30x slower than native, Intel SDE 100-300x, and in-memory patching missed libraries.
   - Apache-2.0 licence; DynamoRIO's LGPL extensions shipped as separate libraries (2026-11-03)
@@ -468,6 +481,7 @@ Generated on 2026-12-01.
 - `perf-module-ranges`: Module lookup without copies (✔ done · successful). The client keeps the loaded modules' address ranges instead of asking DynamoRIO for a copy of a module's data for every block it builds.
 - `perf-profile-nt`: Where time goes with traces off (✔ done · unrated). A profile of startup and the JVM with traces off: building blocks dominates, the fork's exit-shift walk and the client's per-block lookups are measurable, and javac rebuilds its JIT blocks about 96 times.
 - `perf-traces-ci`: CI with traces on (✔ done · unrated). A CI job runs ctest and the stress set with V3COMPAT_DR_OPTS=-enable_traces, and a test checks that the option makes DynamoRIO build traces.
+- `prod-changelog-cache`: Correct the changelog's cache line (✔ done · unrated). CHANGELOG says the shipped launcher does not use the cache, but it reads V3COMPAT_CACHE; the line needs fixing whatever the canary decision.
 
 </details>
 <!-- END GENERATED: done-by-month -->
@@ -479,11 +493,11 @@ Each track has its own page with its tree, node table and per-node details.
 
 - [emu - instruction emulation](roadmap/tracks/emu.md): 10 nodes (7 done, 1 next, 1 parked, 1 abandoned)
 - [client - translator client](roadmap/tracks/client.md): 12 nodes (10 done, 2 abandoned)
-- [fork - DynamoRIO fork](roadmap/tracks/fork.md): 43 nodes (35 done, 2 in progress, 1 next, 4 parked, 1 abandoned)
+- [fork - DynamoRIO fork](roadmap/tracks/fork.md): 48 nodes (36 done, 7 in progress, 1 next, 2 parked, 2 abandoned)
 - [launch - launcher and exec](roadmap/tracks/launch.md): 4 nodes (3 done, 1 next)
 - [cache - translation cache](roadmap/tracks/cache.md): 10 nodes (5 done, 1 in progress, 1 next, 3 blocked)
-- [perf - performance](roadmap/tracks/perf.md): 28 nodes (20 done, 2 in progress, 1 next, 5 abandoned)
+- [perf - performance](roadmap/tracks/perf.md): 29 nodes (20 done, 3 in progress, 1 next, 5 abandoned)
 - [runtime - runtime wrapper](roadmap/tracks/runtime.md): 3 nodes (2 done, 1 abandoned)
-- [prod - production](roadmap/tracks/prod.md): 9 nodes (5 done, 1 in progress, 1 next, 2 blocked)
+- [prod - production](roadmap/tracks/prod.md): 9 nodes (6 done, 1 in progress, 2 blocked)
 - [lab - labs and measurement](roadmap/tracks/lab.md): 13 nodes (10 done, 3 next)
 <!-- END GENERATED: tracks -->

@@ -73,8 +73,14 @@ gantt
     One unreproduced regstress SIGSEGV :fork_regstress_segv, 2026-11-11, 2026-12-01
     Bare DynamoRIO hangs in control runs :active, fork_bare_dr_hang, 2026-11-26, 2026-12-01
     Commit to our DynamoRIO fork :fork_commit_call, 2026-11-04, 2026-11-04
-    Signal behaviour differing from native :fork_signal_deviations, 2026-11-19, 2026-12-01
+    Signal behaviour differing from native :active, fork_signal_deviations, 2026-11-19, 2026-12-01
+    Vfork child state built before clone :crit, fork_vfork_state, 2026-12-01, 2026-12-01
     Exit offsets in one walk :fork_exit_shift, 2026-11-30, 2026-12-01
+    Accept status 89 for outside kills :fork_vfork_89_limit, 2026-12-01, 2026-12-01
+    Delay kills of vfork children :active, fork_vfork_kill_gate, 2026-12-01, 2026-12-01
+    Ignored signals cut sleeps short :active, fork_sigchld_eintr, 2026-12-01, 2026-12-01
+    Vfork children that ignore signals :active, fork_vfork_child_blocked, 2026-12-01, 2026-12-01
+    Flushes wait for threads together :active, fork_flush_synch_batch, 2026-12-01, 2026-12-01
     section launch - launcher and exec
     Static launcher that follows exec :launch_static, 2026-11-04, 2026-11-04
     Refused exec fails with an errno :launch_exec_error_call, 2026-11-04, 2026-11-04
@@ -114,6 +120,7 @@ gantt
     Module lookup without copies :perf_module_ranges, 2026-11-30, 2026-11-30
     Allowlist result cached per shape :crit, perf_allow_memo, 2026-11-30, 2026-11-30
     Inline scalar FMA :perf_fma_inline, 2026-11-30, 2026-12-01
+    Traces off slower under code churn :active, perf_traces_churn_amd, 2026-12-01, 2026-12-01
     section runtime - runtime wrapper
     Run v3 pods under Intel SDE :crit, runtime_sde, 2026-11-03, 2026-11-22
     Wrapper runs v3compat-run, not SDE :runtime_v3compat_run, 2026-11-21, 2026-11-22
@@ -125,6 +132,7 @@ gantt
     No release until crashes fixed :prod_stability_gate, 2026-11-21, 2026-11-22
     Release 0.1.0 :prod_release, 2026-11-25, 2026-11-25
     Cluster canary (k0s-flux 1835) :active, prod_canary, 2026-11-26, 2026-12-01
+    Correct the changelog's cache line :prod_changelog_cache, 2026-11-30, 2026-11-30
     section lab - labs and measurement
     Phase 0 - is DynamoRIO enough :lab_phase0, 2026-11-03, 2026-11-04
     Lab workflow, bench and stress set :lab_tooling, 2026-11-12, 2026-11-14
@@ -138,5 +146,5 @@ gantt
     Thread-exit test's own race :lab_thread_exit_test, 2026-11-25, 2026-11-26
 ```
 
-Not shown (no `start`): `emu-intel-record`, `fork-exit-lock-review`, `fork-reset-fix`, `fork-vfork-state`, `launch-exe-cases`, `cache-phase3-gate`, `cache-supported-option`, `cache-integrity`, `cache-canary-run`, `perf-jit-consistency`, `prod-two-weeks`, `prod-passthrough`, `prod-changelog-cache`, `lab-javac-digest`, `lab-fma-ivy`, `lab-traces-steady`
+Not shown (no `start`): `emu-intel-record`, `fork-exit-lock-review`, `fork-reset-fix`, `launch-exe-cases`, `cache-phase3-gate`, `cache-supported-option`, `cache-integrity`, `cache-canary-run`, `perf-jit-consistency`, `prod-two-weeks`, `prod-passthrough`, `lab-javac-digest`, `lab-fma-ivy`, `lab-traces-steady`
 <!-- END GENERATED: timeline -->
