@@ -1,10 +1,4 @@
-# Round 10 on the fork head (rebase = 70686797b18616a3fadf7b40c37385b3efb6295b): blocked = f180959dfbbef9826ff3ad19f65a23d0ce861995 (fix-vfork-child-blocked, now keeping SIG_IGN only across
-# execve), eintr = 0e46aef7270f6279cdef03bb740b995efead2a80 (fix-sigchld-eintr, also restarting after the EINTR we emulate), fix (the pin) = both (a340c487ca0c9c4a95358bbdd4b06eaa2d838968).
-absig1 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995 eintr=0e46aef7270f6279cdef03bb740b995efead2a80" bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
-absig2 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995 eintr=0e46aef7270f6279cdef03bb740b995efead2a80" bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
-abvs1 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995 eintr=0e46aef7270f6279cdef03bb740b995efead2a80" bash lab/vsi.sh 5 40
-abge1 SRC=test/group_end.c WHENS=pre ONLY="native rebase blocked eintr fix" EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995 eintr=0e46aef7270f6279cdef03bb740b995efead2a80" bash lab/vfw.sh 8 "segv ill abrt"
-abvfw1 ONLY="native rebase blocked eintr fix" EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995 eintr=0e46aef7270f6279cdef03bb740b995efead2a80" bash lab/vfw.sh 5
-abreg1 REBASE=70686797b18616a3fadf7b40c37385b3efb6295b bash lab/regab.sh 1
-abreg2 REBASE=70686797b18616a3fadf7b40c37385b3efb6295b bash lab/regab.sh 1
-abjs1 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b" bash lab/jspawn.sh 30
+# A hang in vfork_sigign ign clone3 on blocked f180959dfbbef9826ff3ad19f65a23d0ce861995 and on blocked + eintr (the pin), 1 of 10 runs in round 10.
+abh1 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995" bash lab/vsih.sh 40 ign clone3
+abh2 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995" bash lab/vsih.sh 40 ign clone3
+abh3 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995" bash lab/vsih.sh 40 ign vfork
