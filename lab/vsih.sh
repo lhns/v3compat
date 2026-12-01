@@ -21,7 +21,14 @@ for i in $(seq $N); do for arm in $ARMS; do
           echo "== process $p"; ps -L -o pid,lwp,stat,wchan:32,comm -p $p; grep -E "Sig(Pnd|Blk|Ign|Cgt)|ShdPnd" /proc/$p/status
           for tk in /proc/$p/task/*; do echo "== kstack ${tk##*/}"; grep -E "SigPnd|SigBlk" $tk/status; sudo cat $tk/stack 2>/dev/null | head -8; done
           sudo DRDBG=${DBG[$arm]} python3 lab/procdump.py $p
-        done; echo "== out"; cat /tmp/vsi.out; echo "== err"; head -c 3000 /tmp/vsi.err; } > $f 2>&1
+        done
+        # The vfork children: their pc while the storm goes on, then whether they end once the sender stops.
+        for c in $(pgrep -P $pid); do echo "== child $c pc"; sudo python3 lab/rip.py $c ${DBG[$arm]}; done
+        kill -STOP $pid; sleep 2
+        for c in $(pgrep -P $pid); do echo "== child $c still there 2 s after the sender stopped"; sudo python3 lab/rip.py $c ${DBG[$arm]}; done
+        [ -z "$(pgrep -P $pid)" ] && echo "== children gone once the sender stopped"
+        kill -CONT $pid
+        echo "== out"; cat /tmp/vsi.out; echo "== err"; head -c 3000 /tmp/vsi.err; } > $f 2>&1
     fi
     pkill -9 -s $pid; wait $pid 2>/dev/null
   else

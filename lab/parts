@@ -1,4 +1,6 @@
-# A hang in vfork_sigign ign clone3 on blocked f180959dfbbef9826ff3ad19f65a23d0ce861995 and on blocked + eintr (the pin), 1 of 10 runs in round 10.
-abh1 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995" bash lab/vsih.sh 40 ign clone3
-abh2 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995" bash lab/vsih.sh 40 ign clone3
-abh3 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995" bash lab/vsih.sh 40 ign vfork
+# The ign hang of vfork_sigign (clone3): blocked with SIG_IGN kept only across execve (v2 = f180959dfbbef9826ff3ad19f65a23d0ce861995) against blocked with
+# the kernel ignoring what the app ignores (v1 = 1458f0043d5ad93d83b065ca5d96d2b42bdf5a01), both on rebase = 70686797b18616a3fadf7b40c37385b3efb6295b. At a hang: the children's pc, then
+# whether they end once the sender is stopped. ign_storm: fixed work under an ignored-SIGTERM storm, per arm.
+abh1 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b v1=1458f0043d5ad93d83b065ca5d96d2b42bdf5a01 v2=f180959dfbbef9826ff3ad19f65a23d0ce861995" bash lab/vsih.sh 40 ign clone3
+abh2 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b v1=1458f0043d5ad93d83b065ca5d96d2b42bdf5a01 v2=f180959dfbbef9826ff3ad19f65a23d0ce861995" bash lab/vsih.sh 40 ign clone3
+abst EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b v1=1458f0043d5ad93d83b065ca5d96d2b42bdf5a01 v2=f180959dfbbef9826ff3ad19f65a23d0ce861995" bash lab/storm.sh 5
