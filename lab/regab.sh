@@ -2,10 +2,15 @@
 # regab.sh SCALE: base (/tmp/base, origin/main's pin) against this branch's pin, interleaved run by run, on the exit,
 # vfork and stress tests a change to DR's exit can break. A run is bad if its status or output is not the expected
 # one; rc=137 is a hang (killed at the timeout). Per test and arm: RESULT name arm: bad of N (hang H; codes).
-. lab/basepin.sh
 grep -m1 "model name" /proc/cpuinfo
 S=${1:-1}
 declare -A RUN=([base]="/tmp/base/build/inst/bin/v3compat-run" [fix]="build/inst/bin/v3compat-run")
+# REBASE=COMMIT: the base arm is that fork commit (built here) instead of origin/main's pin.
+if [ -n "$REBASE" ]; then
+  git worktree add -q /tmp/rebase HEAD && sed -i "s/^set(V3COMPAT_DR_COMMIT .*)/set(V3COMPAT_DR_COMMIT $REBASE)/" /tmp/rebase/cmake/FetchDynamoRIO.cmake
+  cmake -S /tmp/rebase -B /tmp/rebase/build >/dev/null && cmake --build /tmp/rebase/build -j >/dev/null || exit 1
+  RUN[base]=/tmp/rebase/build/inst/bin/v3compat-run
+fi
 declare -A bad hang runs codes
 T=build/test
 # ab NAME N TIMEOUT WANT CMD...: CMD with @R for the runner; WANT is rc=N, or out=STR for the last stdout line.
@@ -38,6 +43,7 @@ for r in 1 2; do
   ab vfsig $((10 * S)) 60 out=PASS @R -- $T/vfork_sig_dyn
   ab vfsigterm $((10 * S)) 60 rc=143 @R -- $T/vfork_sig_dyn term
   ab sigchld $((10 * S)) 120 out=PASS @R -- $T/sigchld_exit 300 vfork
+  ab sigchldfork $((10 * S)) 120 out=PASS @R -- $T/sigchld_exit 300 fork
   ab regsig $((15 * S)) 60 rc=0 @R -- $T/regstress 8 3 sig jit
   ab regjit $((5 * S)) 60 rc=0 @R -- $T/regstress 8 3 jit
   ab regidle $((5 * S)) 60 rc=0 @R -- $T/regstress 8 3 idle jit

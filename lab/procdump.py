@@ -10,17 +10,43 @@ def load_segs(lib):
         segs[lib] = [(int(m[1], 16), int(m[2], 16), int(m[3], 16))
                      for m in re.finditer(r'LOAD\s+(0x[0-9a-f]+)\s+(0x[0-9a-f]+)\s+\S+\s+(0x[0-9a-f]+)', r)]
     return segs[lib]
-libs = []
+libs = []; allmaps = []
 for l in open(f'/proc/{pid}/maps'):
+    m0 = re.match(r'([0-9a-f]+)-([0-9a-f]+) (\S+) (\S+) \S+ \S+\s*(.*)', l)
+    if m0 and m0[5].startswith('/'): allmaps.append((int(m0[1], 16), int(m0[2], 16), int(m0[4], 16), m0[5].strip()))
     m = re.match(r'([0-9a-f]+)-([0-9a-f]+) (\S+) (\S+) \S+ \S+\s*(.*)', l)
     if m and m[5].startswith('/') and 'x' in m[3]:
         libs.append((int(m[1], 16), int(m[2], 16), int(m[4], 16), m[5].strip()))
+# DRDBG: libdynamorio.so.debug of the arm (the install's library has only its exports).
+def debug_file(lib):
+    import os
+    if lib.endswith('libdynamorio.so') and os.environ.get('DRDBG'):
+        return os.environ['DRDBG']
+    return lib + '.debug' if os.path.exists(lib + '.debug') else lib
+nmcache = {}
+def datasym(a):
+    """The data symbol of libdynamorio holding address a (a futex word: which lock)."""
+    import bisect
+    for b, e, off, lib in allmaps:
+        if b <= a < e and lib.endswith('libdynamorio.so'):
+            fo = a - b + off
+            va = next((fo - o + v for o, v, fs in load_segs(lib) if o <= fo < o + fs), None)
+            if va is None: return None
+            dbg = debug_file(lib)
+            if dbg not in nmcache:
+                out = subprocess.run(['nm', '-C', dbg], capture_output=True, text=True).stdout.splitlines()
+                t = sorted((int(x[0], 16), x[2]) for x in (l.split() for l in out) if len(x) == 3 and x[1] in 'bBdDsS')
+                nmcache[dbg] = t
+            t = nmcache[dbg]
+            i = bisect.bisect_right([x[0] for x in t], va) - 1
+            return f'{t[i][1]}+{va - t[i][0]:#x}' if i >= 0 else None
+    return None
 def sym(a):
     for b, e, off, lib in libs:
         if b <= a < e:
             fo = a - b + off
             va = next((fo - o + v for o, v, fs in load_segs(lib) if o <= fo < o + fs), fo)
-            dbg = lib + '.debug' if __import__('os').path.exists(lib + '.debug') else lib
+            dbg = debug_file(lib)
             r = subprocess.run(['addr2line', '-f', '-e', dbg, hex(va)], capture_output=True, text=True).stdout.split('\n')
             return f'{lib.split("/")[-1]}+{va:#x} {r[0] if r else "?"}'
     return None
@@ -34,6 +60,8 @@ for tid in sorted(subprocess.run(['ls', f'/proc/{pid}/task'], capture_output=Tru
         print(f'== task {tid}: {e}'); continue
     if len(sc) < 3: continue
     sp, pc = int(sc[-2], 16), int(sc[-1], 16)
+    if sc[0] == '202':
+        print(f'   futex {sc[1]} {datasym(int(sc[1], 16)) or "(not in DR data)"}')
     print(f'   pc {sym(pc) or hex(pc)}')
     try:
         mem.seek(sp); data = mem.read(8 * 400)

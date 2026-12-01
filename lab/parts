@@ -1,19 +1,27 @@
-# The exit synch fix (fork fix-exit-synch-pr) against its base (rebase-master-20261110 2d2b4bf3, lab/basepin.sh),
-# interleaved: the hang (esr), te1k speed with slow runs dumped at 8 s (tk), the squelch marker on base (sq), the
-# synch's give-up forced under the client (gu), exit status and dumper per fault kind (exab, nx without a client),
-# regressions (reg).
-esr1 bash lab/esrab.sh 3 20
-esr2 bash lab/esrab.sh 3 20
-esr3 bash lab/esrab.sh 3 20
-esr4 bash lab/esrab.sh 3 20
-tk1 KINDS="dr null" SCENS=te1k DUMPAT=8 bash lab/esrab.sh 3 25
-tk2 KINDS="dr null" SCENS=te1k DUMPAT=8 bash lab/esrab.sh 3 25
-sq1 VERS="diag fix" KINDS="dr null" SCENS=te64 bash lab/esrab.sh 3 40
-sq2 VERS="diag fix" KINDS="dr null" SCENS=te64 bash lab/esrab.sh 3 40
-gu1 V3COMPAT_DR_OPTS="-synch_all_threads_max_loops 5" bash lab/exab.sh 2 10
-gu2 V3COMPAT_DR_OPTS="-synch_all_threads_max_loops 5" bash lab/exab.sh 2 10
-exab1 bash lab/exab.sh 4 10
-nxdr EXAB_KIND=dr bash lab/exab.sh 2 10
-nxnull EXAB_KIND=null bash lab/exab.sh 2 10
-reg1 bash lab/regab.sh 1
-reg2 bash lab/regab.sh 1
+# Combined head before the pin (fork lab-pin-head 7abc952a436f76bb7094187b2ef049c9bfc86177: 2c382c17 + fix-vfork-child-blocked + fix-sigchld-eintr +
+# fix-group-end-park) against the main pin (d9aa6c7ee57c7917375c756a52ed3c302a99c87c, /tmp/base for ab* parts), interleaved.
+abexab1 bash lab/exab.sh 4 10
+abexab2 bash lab/exab.sh 4 10
+abnxdr EXAB_KIND=dr bash lab/exab.sh 2 10
+abnxnull EXAB_KIND=null bash lab/exab.sh 2 10
+abesr1 bash lab/esrab.sh 3 20
+abesr2 bash lab/esrab.sh 3 20
+abvfw1 bash lab/vfw.sh 5
+abvfw2 bash lab/vfw.sh 5
+abge1 SRC=test/group_end.c WHENS=pre bash lab/vfw.sh 8 "segv ill abrt"
+abvs1 bash lab/vsi.sh 5 40
+absig1 bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
+abvk1 bash lab/vk.sh 6
+abjs1 bash lab/jspawn.sh 30
+abjs2 bash lab/jspawn.sh 30
+abreg1 bash lab/regab.sh 1
+abreg2 bash lab/regab.sh 1
+duck bash lab/stress.sh duck 240
+siga bash lab/stress.sh sig 434
+sigb bash lab/stress.sh sig 433
+sigc bash lab/stress.sh sig 433
+regc bash lab/stress.sh regc 340
+regd bash lab/stress.sh regd 340
+shorta bash lab/stress.sh short 1500
+shortb bash lab/stress.sh short 1500
+shortc bash lab/stress.sh short 1500
