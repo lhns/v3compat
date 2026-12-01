@@ -1,14 +1,7 @@
-# Round 4: fix = fork lab-vfork-all 10a0af0c (window fix ending the group without its own cleanup, blocked vfork
-# child, SIG_IGN across execve, kill gate); exit = fix-exit-default-action 2947799e; blocked = fix-vfork-child-blocked.
-abvfw1 EXTRA="exit=2947799eab9415a060646b3edff2affd6f53c7af" bash lab/vfw.sh 6
-abvfw2 EXTRA="exit=2947799eab9415a060646b3edff2affd6f53c7af" bash lab/vfw.sh 6
-abvfw3 EXTRA="exit=2947799eab9415a060646b3edff2affd6f53c7af" bash lab/vfw.sh 6
-abvfw4 EXTRA="exit=2947799eab9415a060646b3edff2affd6f53c7af" bash lab/vfw.sh 6
-abvs1 EXTRA="blocked=0678bd52e1a408b913dfcafd4defb225c83aefa9" bash lab/vsi.sh 8 40
-abvs2 EXTRA="blocked=0678bd52e1a408b913dfcafd4defb225c83aefa9" bash lab/vsi.sh 8 40
-abjt1 bash lab/jterm.sh 16
-abjt2 bash lab/jterm.sh 16
-abjt3 bash lab/jterm.sh 16
-abreg1 bash lab/regab.sh 1
-abreg2 bash lab/regab.sh 1
-abvk1 bash lab/vk.sh 8
+# Java posix_spawn under SIGTERM storms (lab/jspawn.sh): the hang, its rate and dumps. fix = 10a0af0c.
+abjs1 bash lab/jspawn.sh 30
+abjs2 bash lab/jspawn.sh 30
+abjs3 bash lab/jspawn.sh 30
+abjs4 bash lab/jspawn.sh 30
+abjs5 bash lab/jspawn.sh 30
+abjs6 bash lab/jspawn.sh 30
