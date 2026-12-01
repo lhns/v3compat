@@ -27,7 +27,7 @@ jobs:
           sudo apt-get -y install cmake zlib1g-dev libsnappy-dev liblz4-dev \
             g++-multilib libunwind-dev libelf-dev
           echo 0 | sudo tee /proc/sys/kernel/yama/ptrace_scope
-         - name: client.memory_dump_test with the build directories swapped
+      - name: client.memory_dump_test with the build directories swapped
         run: |
           set +e
           out="$RUNNER_TEMP/out"; mkdir -p "$out"
@@ -46,7 +46,7 @@ jobs:
             done
           done
           { echo "## ${{ matrix.build }}"; echo '```'; cat "$out/cpu.txt" "$out/summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-   - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: suite-${{ matrix.build }}-${{ matrix.rep }}
