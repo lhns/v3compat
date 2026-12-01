@@ -52,7 +52,7 @@ flowchart TB
     fork_sigchld_eintr["✔ Ignored signals cut<br/>sleeps short"]
     fork_vfork_child_blocked["✔ Vfork children that<br/>ignore signals"]
     fork_flush_synch_batch["✔ Flushes wait for<br/>threads together"]
-    fork_vfork_false_89>"⚠ False 89 on<br/>concurrent vforks"]
+    fork_vfork_false_89>"⚠ Concurrent vforks<br/>break"]
     fork_vfork_bare_status0>"⚠ Status 0 without the<br/>client"]
     fork_vfork_core_thread>"⚠ Wrong core thread in<br/>vfork cells"]
     fork_group_end_park["✖ Park late threads<br/>with signals blocked"]
@@ -243,7 +243,7 @@ flowchart TB
 | `fork-sigchld-eintr` | Ignored signals cut sleeps short | fix | agent | done | very-successful | 2026-12-01 | 2026-12-01 | fork-signal-deviations |  |  | 31 of 32 to 0 | lhns/dynamorio#35; docs/plan.md; branch lab-signals10 |
 | `fork-vfork-child-blocked` | Vfork children that ignore signals | fix | agent | done | very-successful | 2026-12-01 | 2026-12-01 | fork-signal-deviations |  |  | 780 of 800 children dead to 0 | lhns/dynamorio#38; docs/plan.md; branch lab-blocked-v3 |
 | `fork-flush-synch-batch` | Flushes wait for threads together | fix | agent | done | unrated | 2026-12-01 | 2026-12-01 | fork-exit-shift |  |  |  | lhns/dynamorio#37; docs/plan.md; branch lab-fmahang-fs |
-| `fork-vfork-false-89` | False 89 on concurrent vforks | defect | agent | in-progress | unrated | 2026-12-01 |  | fork-vfork-kill-gate |  |  |  | docs/plan.md |
+| `fork-vfork-false-89` | Concurrent vforks break | defect | agent | in-progress | unrated | 2026-12-01 |  | fork-vfork-kill-gate |  |  |  | docs/plan.md |
 | `fork-vfork-bare-status0` | Status 0 without the client | defect | agent | next | unrated | 2026-12-01 |  | fork-bare-dr-hang |  |  |  | docs/plan.md |
 | `fork-vfork-core-thread` | Wrong core thread in vfork cells | defect | agent | next | unrated | 2026-12-01 |  | fork-vfork-window |  |  |  | docs/plan.md |
 | `fork-group-end-park` | Park late threads with signals blocked | fix | agent | abandoned | dead-end | 2026-12-01 | 2026-12-01 | fork-vfork-window |  |  |  | docs/plan.md; branch lab-park-ab |
@@ -302,7 +302,7 @@ flowchart TB
 | `fork-sigchld-eintr` | Ignored signals cut sleeps short | 31 of 32 runs bad on base, 0 of 32 with the fix | 31 of 32 to 0 | Under DynamoRIO a signal the program ignores, such as a child's SIGCHLD, made a sleep or wait return early with EINTR, which never happens natively. A fixed list of such calls now restarts with the time left; the rest still return EINTR as before, which is bounded. |  |  |  |  |  |
 | `fork-vfork-child-blocked` | Vfork children that ignore signals | 20 of 20 runs bad, 780 of 800 children dead, against 0 of 20 and 0 | 780 of 800 children dead to 0 | A vfork child died of a signal it ignores or handles before its exec, and a storm of a signal the program ignores could starve the thread it went to. Vfork children now start with signals blocked and the kernel ignores what the program ignores: 780 of 800 children dead to 0, and no starved thread. |  |  |  |  |  |
 | `fork-flush-synch-batch` | Flushes wait for threads together | The flusher now asks every linking thread first and then waits, so the waits overlap. |  | Eight threads regenerating FMA code under signals took minutes instead of seconds because DynamoRIO's flushes waited for threads one at a time; they now wait for all at once. |  |  |  |  |  |
-| `fork-vfork-false-89` | False 89 on concurrent vforks |  |  | Two threads starting programs at the same moment, as Java does, could end the process with status 89 for a child that held nothing: a finished child's stack was reused by a new one, whose lock count went to the old child. Fix in review. |  |  |  |  |  |
+| `fork-vfork-false-89` | Concurrent vforks break |  |  | Threads starting programs at the same moment, as Java does, could end the process with status 89 for a child that held nothing, or make a child fail or hang: a child whose exec was still running had its DynamoRIO memory freed by another thread's vfork. Fix in review. |  |  |  |  |  |
 | `fork-vfork-bare-status0` | Status 0 without the client |  |  | On DynamoRIO alone and with the empty client, a thread faulting while a vfork child is alive ends the process with status 0 in 2 to 6 of 30 runs, where natively the fault's signal ends it; under our client once in 80 runs without a vfork child, being attributed. |  |  |  |  |  |
 | `fork-vfork-core-thread` | Wrong core thread in vfork cells |  |  | With a vfork child alive the exit status is native's, but the core is dumped from DynamoRIO's own syscall rather than the thread that faulted, because the thread ending the group re-raises the signal from there. |  |  |  |  |  |
 | `fork-group-end-park` | Park late threads with signals blocked | it changed nothing measurable |  | A defensive change to how new threads of an ending process wait was tried against the vfork cells and changed nothing measurable, so it was dropped. |  |  |  |  |  |
@@ -347,6 +347,6 @@ flowchart TB
   - Deferring the default action and waiting for a claim made a vfork child's group exit hang more often; the vfork window takes the old path (2026-11-30, lab run 46275442831)
 - `fork-bare-dr-hang`: Bare DynamoRIO hangs in control runs
   - Owner's Won't fix of 2026-11-18 reversed: fixed (2026-12-01)
-- `fork-vfork-false-89`: False 89 on concurrent vforks
+- `fork-vfork-false-89`: Concurrent vforks break
   - First seen as status 89 under a SIGTERM storm from outside; no signal is needed (2026-12-01, session record)
 <!-- END GENERATED: table-fork -->

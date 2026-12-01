@@ -1157,13 +1157,15 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   - `ksegv.pre` without a vfork child under the client, status 0 in 1 of 80 runs on the new pin, 0 of 80 on the old
     (`fork-vfork-bare-status0`, which is then not bare-DynamoRIO only).
   An attribution lab interleaves the fork's merge commits (`d9aa6c7e`, `2c382c17`, `543d9156`, `2b8d32f4`, `fcf363f8`).
-- **A false status 89 when threads vfork concurrently** (stale watch slot, fix in review, `fork-vfork-false-89`). Java
-  spawning from 4 threads ended with 89 in 2-4 of 30 runs on every fork version tested (`jspawn`, which also sends
-  SIGTERMs, but no signal is needed). A lab-only trace of the vfork bookkeeping (run 46690682816) **[measured]**: a
-  child that exec'd gave its DynamoRIO stack back before its parent ended its watch slot; another thread's new child got
-  the same stack and found the old slot first by its stack pointer, so its locks, the one handed to it included,
-  counted for the old child, whose parent then ended the process for a child that held nothing. Before the trace a
-  ledger had shown the same: the dying child's only lock the one handed to it, its id never recorded.
+- **Threads that vfork concurrently: a false status 89, failed children and hangs** (`fork-vfork-false-89`, fork fix in
+  review: branch `fix-vfork-watch-stale`). `test/spawn_mt.c` (4 or 8 threads starting `/bin/true` with `posix_spawn`
+  for 3 s) fails 26 of 40 runs on the old pin and 39 of 40 on this one, mostly status 89, natively 0 **[measured]** (run
+  46701097526); Java spawning from 4 threads (`jspawn`) ends with 89 in 2-4 of 30 runs. `cleanup_after_vfork_execve()`
+  freed every vfork child marked as in `execve`, assuming no peer vfork could run meanwhile, but vfork suspends only the
+  parent thread: another thread's vfork freed a child whose exec was still running, its dstack and DynamoRIO's copy of
+  its environment **[source]**. A new child then got the same dstack and its locks counted for the old child's watch
+  slot (a lab-only trace, run 46690682816: the old parent ended the process for a child that held nothing), and the old
+  child's exec read freed memory. Possibly behind the JVM crash below.
 - **A SIGKILL from a thread of the process still gave 89 once** with #34 (1 of 84 runs bad, against 42 of 84 before),
   not reproduced in a ledger of 180 runs; the stress set's `vkill` counts it **[measured]**.
 - **Status 0 in the vfork "pre" cells on DynamoRIO alone and the empty client** (`fork-vfork-bare-status0`): a thread

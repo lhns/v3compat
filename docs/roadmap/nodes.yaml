@@ -2638,7 +2638,7 @@ nodes:
   overview: false
   plain: "A stress test that maps and unmaps code under signals took longer with traces off on AMD runners because it churned code about four times faster, not because anything got slower; traces stay off and the stress runs now report work per second."
 - id: "fork-vfork-false-89"
-  title: "False 89 on concurrent vforks"
+  title: "Concurrent vforks break"
   track: "fork"
   kind: "defect"
   state: "in-progress"
@@ -2654,7 +2654,7 @@ nodes:
   folded:
   - "First seen as status 89 under a SIGTERM storm from outside; no signal is needed (2026-12-01, session record)"
   overview: false
-  plain: "Two threads starting programs at the same moment, as Java does, could end the process with status 89 for a child that held nothing: a finished child's stack was reused by a new one, whose lock count went to the old child. Fix in review."
+  plain: "Threads starting programs at the same moment, as Java does, could end the process with status 89 for a child that held nothing, or make a child fail or hang: a child whose exec was still running had its DynamoRIO memory freed by another thread's vfork. Fix in review."
 - id: "fork-vfork-bare-status0"
   title: "Status 0 without the client"
   track: "fork"

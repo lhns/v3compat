@@ -81,7 +81,7 @@ gantt
     Ignored signals cut sleeps short :fork_sigchld_eintr, 2026-12-01, 2026-12-01
     Vfork children that ignore signals :fork_vfork_child_blocked, 2026-12-01, 2026-12-01
     Flushes wait for threads together :fork_flush_synch_batch, 2026-12-01, 2026-12-01
-    False 89 on concurrent vforks :active, fork_vfork_false_89, 2026-12-01, 2026-12-01
+    Concurrent vforks break :active, fork_vfork_false_89, 2026-12-01, 2026-12-01
     Status 0 without the client :fork_vfork_bare_status0, 2026-12-01, 2026-12-01
     Wrong core thread in vfork cells :fork_vfork_core_thread, 2026-12-01, 2026-12-01
     Park late threads with signals blocked :crit, fork_group_end_park, 2026-12-01, 2026-12-01
