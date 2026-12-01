@@ -24,7 +24,7 @@
 
 struct args { uint64_t flags, pidfd, child_tid, parent_tid, exit_signal, stack, stack_size, tls; };
 
-static struct { volatile int child_tid, done; } *sh;
+static struct { volatile int child_tid, done, sent; } *sh;
 static char *const targv[] = {"true", 0};
 static char *const tenv[] = {0};
 static volatile int handled;
@@ -73,13 +73,12 @@ int main(int argc, char **argv) {
     pid_t pg = getpgrp();
     sh = mmap(0, sizeof *sh, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     if (sh == MAP_FAILED) return 2;
-    if (handler) {
-        struct sigaction sa;
-        memset(&sa, 0, sizeof sa);
-        sa.sa_handler = on_sig;
-        sigaction(SIGTERM, &sa, 0);
-        sigaction(SIGINT, &sa, 0);
-    }
+    /* Explicitly: a shell starts background jobs with SIGINT ignored. */
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_handler = handler ? on_sig : SIG_DFL;
+    sigaction(SIGTERM, &sa, 0);
+    sigaction(SIGINT, &sa, 0);
     srand(getpid());
     long delay = rand() % 4 ? rand() % 2000 : rand() % 200000;
     pid_t kp = fork();
@@ -96,11 +95,11 @@ int main(int argc, char **argv) {
         int t;
         while ((t = __atomic_load_n(&sh->child_tid, __ATOMIC_ACQUIRE)) == 0) __builtin_ia32_pause();
         for (long i = delay; i > 0; i--) __builtin_ia32_pause();
-        kill(group ? -pg : t, sig);
+        sh->sent = kill(group ? -pg : t, sig) == 0;
         __atomic_store_n(&sh->done, 1, __ATOMIC_RELEASE);
         _exit(0);
     }
-    int st, bad = 0;
+    int st, bad = 0, died = 0;
     struct timespec t0, t;
     clock_gettime(CLOCK_MONOTONIC, &t0);
     /* Until the kill is sent and 100 ms more. */
@@ -110,7 +109,9 @@ int main(int argc, char **argv) {
         if (c < 0) { printf("FAIL clone3: %s\n", strerror(errno)); return 1; }
         while (waitpid(c, &st, 0) != c)
             if (errno != EINTR) { printf("FAIL wait: %s\n", strerror(errno)); return 1; }
-        if (!(WIFEXITED(st) && WEXITSTATUS(st) == 0) && !(WIFSIGNALED(st) && WTERMSIG(st) == sig)) {
+        if (WIFSIGNALED(st) && WTERMSIG(st) == sig)
+            died++;
+        else if (!(WIFEXITED(st) && WEXITSTATUS(st) == 0)) {
             printf("FAIL child status %#x\n", st);
             bad = 1;
         }
@@ -122,6 +123,8 @@ int main(int argc, char **argv) {
         if (done_at >= 0 && ms > done_at + 100) break;
     }
     waitpid(kp, &st, 0);
+    /* Whether the signal landed: a child died of it, or a handler ran. */
+    printf("sent %d died %d handled %d\n", sh->sent, died, handled);
     printf("%s\n", bad ? "FAILED" : "PASS");
     return bad;
 }
