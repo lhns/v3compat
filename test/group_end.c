@@ -11,7 +11,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
+#include <stdint.h>
 #include <sys/mman.h>
+#include <sys/syscall.h>
 #include <time.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -47,13 +50,22 @@ static long ms;
 static int pre;
 
 static void stamp(const char *what);
+/* TE_STAMP: "@@W who r errno" when a sleep returns early (lab). */
+static void wake(const char *who, int r) {
+    if (r == 0 || !getenv("TE_STAMP")) return;
+    char b[96];
+    int e = errno, n = snprintf(b, sizeof b, "@@W %s r=%d errno=%d
+", who, r, e);
+    if (write(2, b, n) < 0) return;
+    stamp(who);
+}
 
 static void *faulter(void *arg) {
     (void)arg;
     stamp("start");
     if (pre) {
         struct timespec h = {ms / 2000, (ms % 2000) * 500000L};
-        nanosleep(&h, 0);
+        wake("faulter", nanosleep(&h, 0));
     } else {
         /* TE_POSTMS (1) ms after main's go: natively exit_group has ended us by then. */
         while (!go) sched_yield();
@@ -101,6 +113,37 @@ static void *vforker(void *arg) {
     }
 }
 
+/* vfork0: the same with a vfork-like clone3 whose child sends no SIGCHLD, waited for with __WALL. */
+static void spin_exit(void) {
+    struct timespec t0, t;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    do clock_gettime(CLOCK_MONOTONIC, &t);
+    while ((t.tv_sec - t0.tv_sec) * 1000000000L + t.tv_nsec - t0.tv_nsec < 20000000L);
+    syscall(SYS_exit, 0);
+    for (;;) ;
+}
+static void *vforker0(void *arg) {
+    (void)arg;
+    static char stack[65536] __attribute__((aligned(16)));
+    struct { uint64_t flags, pidfd, child_tid, parent_tid, exit_signal, stack, stack_size, tls; } ca;
+    for (;;) {
+        long r;
+        register long r8 __asm__("r8") = (long)spin_exit;
+        memset(&ca, 0, sizeof ca);
+        ca.flags = 0x100 | 0x4000; /* CLONE_VM | CLONE_VFORK */
+        ca.stack = (uint64_t)stack;
+        ca.stack_size = sizeof stack;
+        __asm__ volatile("syscall
+ test %%rax,%%rax
+ jnz 1f
+ call *%%r8
+ 1:
+"
+                         : "=a"(r) : "0"(SYS_clone3), "D"(&ca), "S"(sizeof ca), "r"(r8) : "rcx", "r11", "rdx", "memory");
+        if (r > 0) waitpid((pid_t)r, 0, __WALL);
+    }
+}
+
 static void *spawner(void *arg) {
     (void)arg;
     for (;;)
@@ -113,7 +156,8 @@ int main(int argc, char **argv) {
     ms = argc > 2 ? atoi(argv[2]) : 300;
     pre = argc > 3 && !strcmp(argv[3], "pre");
     if (argc > 4) kind = argv[4];
-    int with_vfork = argc > 5 && !strcmp(argv[5], "vfork");
+    int with_vfork = argc > 5 && !strcmp(argv[5], "vfork"), with_vfork0 = argc > 5 && !strcmp(argv[5], "vfork0");
+    stamp("main");
     /* pre: main outlives the fault by far, so only the fault can end the process. */
     long wait_ms = pre ? 10000 : ms;
     struct timespec d = {wait_ms / 1000, (wait_ms % 1000) * 1000000L};
@@ -123,10 +167,11 @@ int main(int argc, char **argv) {
     if (busmap == MAP_FAILED || ftruncate(fd, 0)) return 2;
     if (pthread_attr_init(&detached) || pthread_attr_setdetachstate(&detached, PTHREAD_CREATE_DETACHED)) return 2;
     if (with_vfork && pthread_create(&t, &detached, vforker, 0)) return 2;
+    if (with_vfork0 && pthread_create(&t, &detached, vforker0, 0)) return 2;
     for (int i = 0; i < 4; i++)
         if (pthread_create(&t, 0, spawner, 0)) return 2;
     if (pthread_create(&t, &detached, faulter, 0)) return 2;
-    nanosleep(&d, 0);
+    wake("main", nanosleep(&d, 0));
     printf("created %d, failed %d\n", created, failed);
     fflush(stdout);
     go = 1;

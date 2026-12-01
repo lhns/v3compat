@@ -1,13 +1,10 @@
-# Round 7, every arm on rebase-master-20261110: rebase = 67401937ebfbdd0e2a9d24d2b3f06fbfd7334307; window = fix-vfork-window 7a9288afcd642cce373c9059915c24afbd26082c;
-# blocked = fix-vfork-child-blocked ba5ca095464cc3ba87120fd982e1f40db45d6ec5; gate = fix-vfork-kill-gate 2e19df1503a09e952858201efaf38bb61bfe6d85; fix (the pin) = lab-vfork-all 5acfb1d2ee4d60b036aa176182c03953842f89c7.
-abvfw1 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c" bash lab/vfw.sh 5
-abvfw2 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c" bash lab/vfw.sh 5
-abvge1 SRC=test/group_end.c ONLY="native rebase window" WHENS=pre EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c" bash lab/vfw.sh 8 "segv ill abrt"
-abvs1 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 blocked=ba5ca095464cc3ba87120fd982e1f40db45d6ec5" bash lab/vsi.sh 5 40
-abvs2 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 blocked=ba5ca095464cc3ba87120fd982e1f40db45d6ec5" bash lab/vsi.sh 5 40
-absi1 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 blocked=ba5ca095464cc3ba87120fd982e1f40db45d6ec5" bash lab/sigign.sh 10
-abvk1 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 gate=2e19df1503a09e952858201efaf38bb61bfe6d85" bash lab/vk.sh 6
-abjs1 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307" bash lab/jspawn.sh 30
-abjs2 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307" bash lab/jspawn.sh 30
-abreg1 REBASE=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 bash lab/regab.sh 1
-abreg2 REBASE=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 bash lab/regab.sh 1
+# Round 8: which of blocked or gate, on top of window, makes the combined pin (fix = 5acfb1d2) end te_sig pre with
+# status 3; and what wakes main's and the faulter's sleeps early (group_end prints @@W with the sleep's errno).
+# Arms: rebase 67401937, window 7a9288af, wb = window + blocked (4ae2770e), wg = window + gate (lab-vfork-wg 4d143d5f).
+vfw1 ONLY="native rebase window wb wg fix" EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c wb=4ae2770e71e5c09297f9baa00bbdc89fd62d7cfe wg=4d143d5f53ac80eb9e2b4be2ecae97ea45e628f9" bash lab/vfw.sh 5
+vfw2 ONLY="native rebase window wb wg fix" EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c wb=4ae2770e71e5c09297f9baa00bbdc89fd62d7cfe wg=4d143d5f53ac80eb9e2b4be2ecae97ea45e628f9" bash lab/vfw.sh 5
+ge1 SRC=test/group_end.c WHENS=pre ONLY="native rebase window wb wg fix" EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c wb=4ae2770e71e5c09297f9baa00bbdc89fd62d7cfe wg=4d143d5f53ac80eb9e2b4be2ecae97ea45e628f9" bash lab/vfw.sh 6 "segv ill abrt"
+ge2 SRC=test/group_end.c WHENS=pre ONLY="native rebase window wb wg fix" EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c wb=4ae2770e71e5c09297f9baa00bbdc89fd62d7cfe wg=4d143d5f53ac80eb9e2b4be2ecae97ea45e628f9" bash lab/vfw.sh 6 "segv ill abrt"
+# The vfork children send no SIGCHLD (vfork0), or there are none.
+ge0 SRC=test/group_end.c WHENS=pre VMODE=vfork0 ONLY="native rebase window wb fix" EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c wb=4ae2770e71e5c09297f9baa00bbdc89fd62d7cfe wg=4d143d5f53ac80eb9e2b4be2ecae97ea45e628f9" bash lab/vfw.sh 8 "segv ill abrt"
+gen SRC=test/group_end.c WHENS=pre VMODE=none ONLY="native rebase window wb fix" EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c wb=4ae2770e71e5c09297f9baa00bbdc89fd62d7cfe wg=4d143d5f53ac80eb9e2b4be2ecae97ea45e628f9" bash lab/vfw.sh 8 "segv ill abrt"

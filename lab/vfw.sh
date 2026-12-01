@@ -20,7 +20,7 @@ dumpall() {  # dumpall PID FILE ARM
 want() { case $1 in *.post) echo 3;; segv.pre|ksegv.pre) echo 139;; abrt.pre) echo 134;; ill.pre) echo 132;; bus.pre) echo 135;; fpe.pre) echo 136;; esac; }
 for r in $(seq $N); do for kind in $KINDS; do for when in ${WHENS:-pre post}; do for arm in ${ONLY:-$ARMS}; do
   s=$kind.$when; k=$arm.$s
-  TE_STAMP=1 ${RUN[$arm]} /tmp/te_sig 64 300 $when $kind vfork >/dev/null 2>/tmp/vf.err &
+  TE_STAMP=1 ${RUN[$arm]} /tmp/te_sig 64 300 $when $kind ${VMODE:-vfork} >/dev/null 2>/tmp/vf.err &
   pid=$!; t=0
   while kill -0 $pid 2>/dev/null && [ $t -lt 1200 ]; do
     sleep 0.1; t=$((t+1))
@@ -48,6 +48,7 @@ for r in $(seq $N); do for kind in $KINDS; do for when in ${WHENS:-pre post}; do
   e=$(sed -n 's/^@@T exit //p' /tmp/vf.err); f=$(sed -n 's/^@@T fault //p' /tmp/vf.err)
   [ -n "$e" ] && [ -n "$f" ] && echo "@@STAMP $k rc=$rc fault-minus-exit=$(( (f - e) / 1000 ))us"
   [ -z "$e$f" ] || [ -n "$e" ] && [ -n "$f" ] || echo "@@STAMP $k rc=$rc exit=${e:-none} fault=${f:-none}"
+  grep '^@@W' /tmp/vf.err | sed "s/^@@W/@@WAKE $k rc=$rc/"
   echo "@@VF $arm $s $rc"
 done; done; done; done > lab-out/runs.txt
 python3 - lab-out/runs.txt <<'EOF'
@@ -59,4 +60,5 @@ for l in open(sys.argv[1]):
 for (s, a), t in sorted(n.items()):
     print(f'RESULT {s} {a}: ' + ', '.join(f'{v} rc={k}' for (s2, a2, k), v in sorted(c.items()) if (s2, a2) == (s, a)) + f' of {t}')
 EOF
+grep '^@@WAKE' lab-out/runs.txt | awk '{print $2, $4, $5, $6}' | sort | uniq -c | sed 's/^/RESULT wake /'
 grep '^@@LATE' lab-out/runs.txt | sed 's/^@@LATE/RESULT late/' | head -20
