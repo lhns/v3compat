@@ -54,8 +54,7 @@ static void stamp(const char *what);
 static void wake(const char *who, int r) {
     if (r == 0 || !getenv("TE_STAMP")) return;
     char b[96];
-    int e = errno, n = snprintf(b, sizeof b, "@@W %s r=%d errno=%d
-", who, r, e);
+    int e = errno, n = snprintf(b, sizeof b, "@@W %s r=%d errno=%d\n", who, r, e);
     if (write(2, b, n) < 0) return;
     stamp(who);
 }
@@ -133,12 +132,7 @@ static void *vforker0(void *arg) {
         ca.flags = 0x100 | 0x4000; /* CLONE_VM | CLONE_VFORK */
         ca.stack = (uint64_t)stack;
         ca.stack_size = sizeof stack;
-        __asm__ volatile("syscall
- test %%rax,%%rax
- jnz 1f
- call *%%r8
- 1:
-"
+        __asm__ volatile("syscall\n test %%rax,%%rax\n jnz 1f\n call *%%r8\n 1:\n"
                          : "=a"(r) : "0"(SYS_clone3), "D"(&ca), "S"(sizeof ca), "r"(r8) : "rcx", "r11", "rdx", "memory");
         if (r > 0) waitpid((pid_t)r, 0, __WALL);
     }
