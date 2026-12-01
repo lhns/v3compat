@@ -1,7 +1,3 @@
-# lab-fmahang-tr: traces off against on for the signal+JIT churn (short), with flush statistics.
-tr1 bash lab/trdiag.sh 10
-tr2 bash lab/trdiag.sh 10
-tr3 bash lab/trdiag.sh 10
-tr4 bash lab/trdiag.sh 10
-tr5 bash lab/trdiag.sh 10
-tr6 bash lab/trdiag.sh 10
+# lab-fmahang-tr: flushes by call site (self-modifying code against munmap) for short, traces off and on.
+tr1 bash lab/trdiag.sh 5
+tr2 bash lab/trdiag.sh 5
