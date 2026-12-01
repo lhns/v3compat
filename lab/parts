@@ -1,9 +1,10 @@
-# Early EINTR. fix (the pin) = fix-sigchld-eintr 603949b65cc05c821fa654cb1b9c1766a7fbad7f: a blocking syscall our handler ended is restarted when the
-# app gets no signal. rebase = d9aa6c7ee57c7917375c756a52ed3c302a99c87c (fork head), blocked = 283d66e1bd0ab8bd35664e22156ff21f7b23ffcc (fix-vfork-child-blocked). test/sig_eintr.c: a SIGCHLD
-# left at its default must not interrupt a blocking syscall; test/sig_ign.c with blocked ignored signals.
-absig1 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=283d66e1bd0ab8bd35664e22156ff21f7b23ffcc" bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
-absig2 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=283d66e1bd0ab8bd35664e22156ff21f7b23ffcc" bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
-abge1 SRC=test/group_end.c WHENS=pre ONLY="native rebase fix" EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c" bash lab/vfw.sh 12 "segv ill abrt"
-abvfw1 ONLY="native rebase fix" EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c" bash lab/vfw.sh 8
-abreg1 REBASE=d9aa6c7ee57c7917375c756a52ed3c302a99c87c bash lab/regab.sh 1
-abjs1 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c" bash lab/jspawn.sh 30
+# Round 10 on the fork head (rebase = 70686797b18616a3fadf7b40c37385b3efb6295b): blocked = f180959dfbbef9826ff3ad19f65a23d0ce861995 (fix-vfork-child-blocked, now keeping SIG_IGN only across
+# execve), eintr = 7be06364d2dfa871b0a008eef05c31e034d899c2 (fix-sigchld-eintr, also restarting after the EINTR we emulate), fix (the pin) = both (d7242412a16420f6e3fff3d74669342e01107d6e).
+absig1 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995 eintr=7be06364d2dfa871b0a008eef05c31e034d899c2" bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
+absig2 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995 eintr=7be06364d2dfa871b0a008eef05c31e034d899c2" bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
+abvs1 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995 eintr=7be06364d2dfa871b0a008eef05c31e034d899c2" bash lab/vsi.sh 5 40
+abge1 SRC=test/group_end.c WHENS=pre ONLY="native rebase blocked eintr fix" EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995 eintr=7be06364d2dfa871b0a008eef05c31e034d899c2" bash lab/vfw.sh 8 "segv ill abrt"
+abvfw1 ONLY="native rebase blocked eintr fix" EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b blocked=f180959dfbbef9826ff3ad19f65a23d0ce861995 eintr=7be06364d2dfa871b0a008eef05c31e034d899c2" bash lab/vfw.sh 5
+abreg1 REBASE=70686797b18616a3fadf7b40c37385b3efb6295b bash lab/regab.sh 1
+abreg2 REBASE=70686797b18616a3fadf7b40c37385b3efb6295b bash lab/regab.sh 1
+abjs1 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b" bash lab/jspawn.sh 30
