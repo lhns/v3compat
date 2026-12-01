@@ -43,6 +43,7 @@ flowchart TB
     fork_selfmod_race["✔ JIT patch raced<br/>block building"]
     fork_exit_sigsegv>"⚠ SIGSEGV at exit<br/>while threads start"]
     fork_bare_dr_hang>"⏸ Bare DynamoRIO hangs<br/>in control runs"]
+    fork_exit_shift["▶ Exit offsets in one<br/>walk"]
     fork_exit_lock_review("○ Review the fork's<br/>exit lock change")
     fork_reset_fix["⏸ Make the cache reset<br/>safe"]
     fork_vfork_state["⏸ Vfork child state<br/>built before clone"]
@@ -82,9 +83,12 @@ flowchart TB
     fork_heap_race ~~~ fork_selfmod_race
     fork_heap_race ~~~ fork_exit_sigsegv
     fork_heap_race ~~~ fork_bare_dr_hang
-    fork_selfmod_race ~~~ fork_exit_lock_review
-    fork_exit_sigsegv ~~~ fork_reset_fix
-    fork_bare_dr_hang ~~~ fork_vfork_state
+    fork_selfmod_race ~~~ fork_exit_shift
+    fork_exit_sigsegv ~~~ fork_exit_lock_review
+    fork_bare_dr_hang ~~~ fork_reset_fix
+    fork_exit_shift ~~~ fork_vfork_state
+    fork_exit_lock_review ~~~ fork_vfork_state
+    fork_reset_fix ~~~ fork_vfork_state
     fork_signal_hang --> fork_thread_private
     fork_signal_hang --> fork_build
     fork_build --> fork_clone3
@@ -141,6 +145,7 @@ flowchart TB
     class fork_rebase,fork_refuse_untranslatable succ
     class fork_regstress_segv,fork_signal_deviations,fork_bare_dr_hang,fork_reset_fix,fork_vfork_state parked
     class fork_exit_sigsegv finding
+    class fork_exit_shift inprog
     class fork_exit_lock_review next
 ```
 <!-- END GENERATED: track-fork -->
@@ -189,6 +194,7 @@ flowchart TB
 | `fork-exit-lock-review` | Review the fork's exit lock change | design | agent | next | unrated |  |  | fork-vfork-kill, fork-vfork-exit-race |  |  |  | docs/plan.md |
 | `fork-reset-fix` | Make the cache reset safe | fix | agent | parked | unrated |  |  | prod-triage |  |  |  | docs/plan.md; docs/adr/0010-no-cache-reset.md |
 | `fork-vfork-state` | Vfork child state built before clone | fix | agent | parked | unrated |  |  | prod-limits |  |  |  | docs/plan.md |
+| `fork-exit-shift` | Exit offsets in one walk | fix | gh-runners | in-progress | unrated | 2026-11-30 |  | perf-profile-nt, fork-torn-exit |  |  |  | lhns/dynamorio#31; branch lab-perf-shift; branch lab-perf-shiftcheck; docs/plan.md |
 
 ### Details per node
 
@@ -233,6 +239,7 @@ flowchart TB
 | `fork-exit-lock-review` | Review the fork's exit lock change |  |  | The plan names the fork's lock change around exit as the change most worth review: it affects every thread running during exit. | Done when: a written review of the lock change, with any finding as its own node. |  |  |  |  |
 | `fork-reset-fix` | Make the cache reset safe |  |  | On the roadmap but not worked on: fixing DynamoRIO's cache reset so it can be turned on again (flags lost in relocation, crashes under forced resets). | Anything new that relocates a thread needs test/regstress.c. |  |  |  |  |
 | `fork-vfork-state` | Vfork child state built before clone |  |  | A killed vfork child holding a DynamoRIO lock ends the process with status 89; letting the parent run on needs the child's thread state built before the clone, or robust locks. |  |  |  |  |  |
+| `fork-exit-shift` | Exit offsets in one walk |  |  | The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once saves 4-10% of startup. | Done when: the fork PR is merged and a v3compat PR moves the pin. |  |  |  |  |
 
 ### Folded items per node
 
