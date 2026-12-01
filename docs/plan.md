@@ -301,6 +301,10 @@ seconds, DynamoRIO alone / empty client / client (native):
   (`handle_modified_code`, `vm_area_unlink_fragments`) 15-17%. In Bench the `Math.fma` helper is 17% of samples
   (`fma_exec`, `fast_round_d`, the lean call); its `arrays` round takes 360 ms under the client against 9 ms on the
   empty client.
+- **Exit-shift walk, fixed in the fork** (lhns/dynamorio#31, `2d2b4bf`, in the pin since `d9aa6c7`): a block's exit
+  offsets are found in one walk, not one per candidate shift, so blocks build 3-13% faster: new/base wall 0.874-0.979
+  over duckdb, `node -e 0`, `java -version`, `jit.js`, javac and Bench, digests equal (lab `lab-perf-shift`, run
+  46507577953) **[measured]**.
 - **DynamoRIO options**, interleaved against the shipped set, new/base wall (labs `optsa`, `optsb`, `jit`; Xeon 6975P-C,
   EPYC 9V45): `-shared_bb_ibt_tables` startup within noise, javac 0.92-0.94, Bench 1.06-1.18; `-heap_commit_increment
   64K` within noise; `-ro2sandbox_threshold 0` (writes to a JIT page always flush, never sandbox) javac 0.93-0.96, Bench 0.96-0.97, the rest within noise (Xeon 6975P-C, EPYC 9V45, 7763), with no crash or wrong output in 480 Bench and 120 javac runs against 0 of 480 and 0 of 120 with the shipped options (at most 0.6% and 2.5%, 95%; lab `lab-perf-r2s0`, run 46518720320) and `regstress` 0 of 340, but the signal stress (code churn and signals) ran about 3x slower per run under it (43-49 s against 13-14 s, 0 bad of 395 before the job's time limit, Xeon 6973P-C);
@@ -455,7 +459,55 @@ alone 1 of 10,000; 1,000 threads under the client 5 of 4,000. Threads are now cr
 interleaved in each job (lab `lab-thread-exit-fix`, run 45703039909, 16 jobs, EPYC 9V45, 9V74, Xeon 6975P-C, 8573C)
 **[measured]**: natively 92 of 24,000 against 0 of 24,000, under the client 35 of 24,000 against 0 of 24,000 (at most
 0.0125%, 95%); with the fix the empty client 0 of 8,000 and 1,000 threads 0 of 3,200. A rarer crash during the exit is
-not this race (Open items).
+not this race (next entry).
+
+**Fatal signals during the exit, fixed in the fork** (lhns/dynamorio#32, `6740193`). Two causes **[source]**:
+`execute_default_action()` installed a fatal signal's default action before DynamoRIO's process exit, whose synch waits
+for starting threads to finish their init; their safe read of the app TLS (`privload_tls_init()`) faults on purpose, and
+under the default action that fault killed the process, a DynamoRIO thread dumping the core (diagnosis labs
+`lab-te-exit-diag`, `lab-exit-diag`). And natively `exit_group` or a fatal signal ends every other thread at once, while
+our exit synchs first: meanwhile another thread's fatal signal ended the process its own way. Now the default action is
+installed only once the other threads are gone (the faulting thread re-raises its signal with its siginfo after the
+exit, so it lands at the app pc; a `SYS_kill` exit installs it from `os_fast_exit()`), and the first thread to end the
+process decides how it ends: later ones wait at a safe spot for its synch. The status never changed to another signal
+(SIGABRT, SIGBUS, SIGILL keep DynamoRIO's SIGSEGV handler during their exit); what was wrong was the core and the exit
+status of a fault racing an exit. Base `45bfae0` and the fix interleaved on main (lab `lab-exit-final`, run 46554032214,
+six jobs, EPYC 7763 ×2, 9V45, Xeon 6975P-C ×2, 8573C; 240 runs per kind and arm) **[measured]**: a thread dying of the
+fault 150 ms in while threads start (pre) ends with the kind's signal on all three, but base's core came from DynamoRIO's
+safe read for SIGSEGV (240 of 240, also for `raise(SIGSEGV)`) and from DynamoRIO's kill for SIGILL; the fix's from the
+faulting thread, with native's code and address (segv `0x10`, 240 of 240; ill code 2 at the app pc). One thread
+faulting 1 ms after main's `_exit(3)` (post), natively 3 in 240 of 240 for every kind: base wrong 181 times (segv), 202
+(ill), 180 (`raise(SIGSEGV)`), 55 (abort), 40 (fpe), 33 (bus); the fix 1, 1, 0, 1, 0, 0. With stamps just before
+main's `_exit` and the fault (300 runs per kind and arm), at 1 ms: base 253, 256, 47 wrong (segv, `raise`, bus), the
+fix 2, 7, 3, native 0, 1, 3; at 20 ms base 77, 60, 22, the fix and native 0 of 900. The residual at 1 ms is timing, not
+the exit logic (owner's call relayed 2026-12-01): two threads racing an exit and a fault have no defined order, native
+loses it too, and under a translator main reaches new code (its path to `exit_group`) later. The old `pthread_detach`
+test's code-128 cores (Open items, before) are that test's own use-after-free: an app thread returning on its unmapped
+stack, whose rseq area the kernel then cannot read and forces SIGSEGV with `SI_KERNEL` (bpftrace stacks, lab
+`lab-exit-diag`, run 46066245286); 1 of 1,920 on base and fix alike. No change elsewhere: `thread_exit` 64, 1,000,
+`nproc`, `vfork`, `vfork_exit`, `vfork_exit_load`, `vfork_kill`, `vfork_sig`, `sigchld_exit`, the stress set, java and
+javac 0 failures and 0 hangs (lab `lab-exit-ab`, run 46540676306); java under a SIGTERM storm 0 hangs in 250 runs per arm
+(runs 46515529054, 46515655839); DynamoRIO's suite the same failures as base apart from known flakes, release and debug
+(run 46540745512). `test/exit_fault.c` checks each kind pre and 20 ms post. Open: the exit synch's loop limit (Open
+items).
+
+**Exits while a vfork child runs, fixed in the fork** (lhns/dynamorio#33, `d9aa6c7`). A group ending while a vfork child
+shares its memory ends only itself; DynamoRIO ended its other threads one by one and let the kernel end the group while
+threads kept starting. The kernel could end it with one of them holding `thread_initexit_lock`, so the child waited on
+that lock forever in its own exit; two threads ending the group at once ended each other (hangs, and the fault's signal
+where natively the group exits with 3); and the child could take itself for the last thread and tear down the
+claimant's state (status 0) **[source]**. Before the fix the exit fix above took DynamoRIO's old path there, wrong on
+base too: in run 46554032214 (240 runs per arm) cores from DynamoRIO's safe read, exit 3 where native ends with the
+signal, and hangs of two threads in `exit_other_threads_in_group()`, each in `synch_with_thread()` on the other, the
+vforking thread in `kernel_clone` (symbolized dumps, run 46540676306). Now the first thread to end the group claims it
+there too, a new thread of a claimed group waits to be killed before it takes any lock, the other threads are ended
+until none is left before a signal gets its default action, and a vfork child dying of a signal ends at once. Base
+`6740193` against the fix interleaved (lhns/v3compat lab `lab-vfork-window7`, run 46555666050; EPYC 9V74, Xeon
+6975P-C; 40 runs an arm per job) **[measured]**: vfork children left running 60 s after the process ended 23 and 15 on
+base, 0 and 0 with the fix (natively 0); hangs 0 and 1 against 0 and 0; wrong statuses 2 and 4 against 0 and 1. The
+wrong statuses left are main's sleep returning early, before the fault (status 3): a separate bug, the early `EINTR`
+of a sleep around a child's SIGCHLD, being fixed. DynamoRIO's suite the same failures apart from known flakes (run
+46555716565).
 
 **Signals sent by `kill`, fixed in the fork** (branch `fix-kill-signal-hold`). DynamoRIO holds an asynchronous signal to
 the end of the fragment it interrupted, but not one it may not always delay (SIGXCPU, SIGSEGV, SIGABRT and others): sent by
@@ -916,24 +968,12 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   limit (owner, 2026-11-21).
 - **One `regstress sig jit` SIGSEGV** under the client in CI on the rebased fork (0.28 s in, no core), not reproduced:
   0 of 1,000 on it and 0 of 1,000 on `8029afd`, on EPYC 7763, 9V45, 9V74 and Xeon 8573C, 6973P **[measured]**.
-- **A SIGSEGV during the exit while threads start**, not reproduced on demand: after `thread_exit`'s main thread printed,
-  under the client, 1 of 30,000 runs at 64 threads and 1 of 4,000 at 1,000 (run 45678003753) **[measured]**. Both cores
-  show a new thread in `privload_tls_init()` whose safe read of the app TLS faulted at the page past its stack, a fault
-  DynamoRIO normally catches, killing the process. Likely cause, not verified: the exiting thread had restored SIGSEGV's
-  default action (`signal_info_exit_sigaction()`) while that thread was still in its init. 0 in 27,200 runs since the
-  test fix does not bound a rate this low.
-  **Mechanism confirmed** (`lab/tex.sh 4 25` on a lab branch, 8 jobs each, `diag` run 45805324695 on fork `f8a41066` with
-  markers, `amp` run 45805304984 on fork main `45bfae0f`) **[measured]**: `execute_default_action()` resets SIGSEGV
-  to SIG_DFL while the process dies from an app fault; a thread starting then faults in DynamoRIO's init safe read and the
-  kernel kills it, making it the core dumper (markers: `default_action sig=11`, `sigaction SIGSEGV handler=0x0`, `reexec
-  exit begin`, `init safe read ... after SIGSEGV reset`; artifact `lab-tex01`, `keep/client.pre.1.txt`). It needs a
-  process already dying from an app fault; the client's normal exit is clean. Client with the fixed (detached) test:
-  800 of 800 pass in both runs. Client with the old `pthread_detach` test: 15 of 6,400 fail with 139 in `diag` (11 in
-  `safe_read` code 1 or 2, 4 in `main_signal_handler` code 128 `SI_KERNEL`, no markers) and 6 of 6,400 in `amp` (3 and 3).
-  The code 128 failures, about a quarter to a half, are unexplained. Fix (keep SIGSEGV safe during the default action):
-  the owner's call, not done.
-- **Bare DynamoRIO and the empty client hang** (60 s timeout, rc 137) in about 12-15% of control runs and 13% of old-test
-  runs in those jobs; the v3compat client never did **[measured]**.
+- **The exit synch's loop limit** (being fixed, `fork-exit-synch-limit`). `synch_with_all_threads()` gives up after
+  `-synch_all_threads_max_loops` (10,000 yields). A thread still in its init then can take its init fault under the
+  default action: the core would be that thread's, the status stays the fault's (it is SIGSEGV for SIGSEGV, and for other
+  signals SIGSEGV keeps DynamoRIO's handler). It needs a thread stuck in init for seconds; not seen in any lab.
+- **Bare DynamoRIO and the empty client hang** (being fixed, `fork-bare-dr-hang`; 60 s timeout, rc 137) in about 12-15%
+  of control runs and 13% of old-test runs in those jobs; the v3compat client never did **[measured]**.
 - **The fork's** signal, lock and exit changes are ours to maintain. Known limits: a signal can be delayed past a syscall in
   a shared fragment; the nudge relink is unchanged; a thread can hold a stale pointer to a flushed fragment. The lock change
   affects every thread running during exit and is the one most worth review.

@@ -17,6 +17,8 @@ needs nothing outside itself.
   java used 27-33% less CPU. `V3COMPAT_DR_OPTS=-enable_traces` turns them back on.
 - Fixed in the fork since the crash reports: the `common_heap_alloc()` heap crash (#29), the decode/emit race behind
   the status 255 and 134 crashes (crash 2, #81).
+- A program fault while threads start no longer crashes DynamoRIO's thread init, and a fault racing the program's
+  `exit_group` no longer changes the exit status (lhns/dynamorio#32), with a vfork child alive too (#33).
 
 ### Refuses
 

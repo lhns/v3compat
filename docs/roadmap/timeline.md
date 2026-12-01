@@ -65,12 +65,16 @@ gantt
     Self-written fragment deleted twice :fork_selfwrite_flush, 2026-11-20, 2026-11-20
     Heap free-list race in DynamoRIO :fork_heap_race, 2026-11-24, 2026-11-24
     JIT patch raced block building :fork_selfmod_race, 2026-11-25, 2026-11-25
-    SIGSEGV at exit while threads start :active, fork_exit_sigsegv, 2026-11-25, 2026-12-01
+    SIGSEGV at exit while threads start :fork_exit_sigsegv, 2026-11-25, 2026-12-01
+    Keep SIGSEGV safe during exit :fork_exit_fix, 2026-11-27, 2026-11-27
+    Default action after the exit, first en… :fork_exit_default_action, 2026-11-27, 2026-12-01
+    Exits while a vfork child runs :fork_vfork_window, 2026-11-28, 2026-12-01
+    Exit synch loop limit :active, fork_exit_synch_limit, 2026-12-01, 2026-12-01
     One unreproduced regstress SIGSEGV :fork_regstress_segv, 2026-11-11, 2026-12-01
-    Bare DynamoRIO hangs in control runs :fork_bare_dr_hang, 2026-11-26, 2026-12-01
+    Bare DynamoRIO hangs in control runs :active, fork_bare_dr_hang, 2026-11-26, 2026-12-01
     Commit to our DynamoRIO fork :fork_commit_call, 2026-11-04, 2026-11-04
     Signal behaviour differing from native :fork_signal_deviations, 2026-11-19, 2026-12-01
-    Exit offsets in one walk :active, fork_exit_shift, 2026-11-30, 2026-12-01
+    Exit offsets in one walk :fork_exit_shift, 2026-11-30, 2026-12-01
     section launch - launcher and exec
     Static launcher that follows exec :launch_static, 2026-11-04, 2026-11-04
     Refused exec fails with an errno :launch_exec_error_call, 2026-11-04, 2026-11-04
@@ -134,5 +138,5 @@ gantt
     Thread-exit test's own race :lab_thread_exit_test, 2026-11-25, 2026-11-26
 ```
 
-Not shown (no `start`): `emu-intel-record`, `fork-exit-fix`, `fork-exit-lock-review`, `fork-reset-fix`, `fork-vfork-state`, `launch-exe-cases`, `cache-phase3-gate`, `cache-supported-option`, `cache-integrity`, `cache-canary-run`, `perf-jit-consistency`, `prod-two-weeks`, `prod-passthrough`, `prod-changelog-cache`, `lab-javac-digest`, `lab-fma-ivy`, `lab-traces-steady`
+Not shown (no `start`): `emu-intel-record`, `fork-exit-lock-review`, `fork-reset-fix`, `fork-vfork-state`, `launch-exe-cases`, `cache-phase3-gate`, `cache-supported-option`, `cache-integrity`, `cache-canary-run`, `perf-jit-consistency`, `prod-two-weeks`, `prod-passthrough`, `prod-changelog-cache`, `lab-javac-digest`, `lab-fma-ivy`, `lab-traces-steady`
 <!-- END GENERATED: timeline -->
