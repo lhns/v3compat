@@ -1,5 +1,5 @@
 # Early EINTR: test/sig_eintr.c (a SIGCHLD left at its default must not interrupt a blocking syscall) and
 # test/sig_ign.c (now with blocked ignored signals read by a signalfd or a handler) on rebase = d9aa6c7e (fork head)
-# and blocked = ac22a071 (fix-vfork-child-blocked rebased).
-absig1 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=ac22a0713767d0a46ae2938bee387ac7f1fcf575" bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
-absig2 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=ac22a0713767d0a46ae2938bee387ac7f1fcf575" bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
+# and blocked = 283d66e1 (fix-vfork-child-blocked rebased).
+absig1 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=283d66e1bd0ab8bd35664e22156ff21f7b23ffcc" bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
+absig2 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=283d66e1bd0ab8bd35664e22156ff21f7b23ffcc" bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
