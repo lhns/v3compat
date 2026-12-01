@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -80,7 +81,14 @@ int main(int argc, char **argv) {
     if (sh == MAP_FAILED) return 2;
     if (outside) {
         if ((kp = fork()) < 0) return 2;
-        if (kp == 0) { killer(0); _exit(0); }
+        if (kp == 0) {
+            /* Dies with the parent, which may end with status 89 before it stops us. */
+            pid_t parent = getppid();
+            prctl(PR_SET_PDEATHSIG, SIGKILL);
+            if (getppid() != parent) _exit(0);
+            killer(0);
+            _exit(0);
+        }
     } else if (pthread_create(&k, 0, killer, 0)) return 2;
     srand(getpid()); /* vfork_kill.sh retries a run: each must draw new delays. */
     for (int i = 0; i < runs; i++) {

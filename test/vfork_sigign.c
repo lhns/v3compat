@@ -1,9 +1,10 @@
-/* vfork_sigign [runs] [ign|handler]: vfork children are sent SIGTERM from their creation on, before they exec
+/* vfork_sigign [runs] [ign|handler] [vfork]: vfork children are sent SIGTERM from their creation on, before they exec
  * /bin/true. With ign the parent ignores SIGTERM (set at run time), with handler it handles it; either way natively no
  * child dies of it: an ignored signal stays ignored in the child, and a handled one runs the handler there (shared
  * memory) and returns. With ign the sends go on past the exec (an ignored signal stays ignored there too); with handler
  * the child stops them and lets the last one sent arrive first, as exec resets a handled signal. Same output
- * natively and translated: "PASS" as the last line. */
+ * natively and translated: "PASS" as the last line. With vfork the children come from SYS_vfork (glibc's vfork()) rather
+ * than clone3, and the signals go to the test's own process group. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <pthread.h>
@@ -22,7 +23,7 @@
 
 struct args { uint64_t flags, pidfd, child_tid, parent_tid, exit_signal, stack, stack_size, tls; };
 
-static volatile int child_tid, handled, stop_req, stop_ack, use_handler;
+static volatile int in_vfork, child_tid, handled, stop_req, stop_ack, use_handler;
 static char *const targv[] = {"true", 0};
 static char *const tenv[] = {0};
 
@@ -66,6 +67,15 @@ static pid_t clone3_vfork(void) {
     return r < 0 ? (errno = (int)-r, -1) : (pid_t)r;
 }
 
+/* SYS_vfork: the child's id is not known before it runs. */
+static pid_t sys_vfork(void) {
+    long r;
+    register long r8 __asm__("r8") = (long)child;
+    __asm__ volatile("syscall\n test %%rax,%%rax\n jnz 1f\n call *%%r8\n 1:\n"
+                     : "=a"(r) : "0"(SYS_vfork), "r"(r8) : "rcx", "r11", "memory");
+    return r < 0 ? (errno = (int)-r, -1) : (pid_t)r;
+}
+
 /* Sends SIGTERM to the current child until the parent is let go (child_tid back to 0). */
 static void *sender(void *a) {
     (void)a;
@@ -78,6 +88,7 @@ static void *sender(void *a) {
             continue;
         }
         if (t > 0) kill(t, SIGTERM);
+        else if (__atomic_load_n(&in_vfork, __ATOMIC_ACQUIRE)) kill(0, SIGTERM);
         else __builtin_ia32_pause();
     }
 }
@@ -88,13 +99,17 @@ int main(int argc, char **argv) {
     struct sigaction sa;
     pthread_t s;
     use_handler = argc > 2 && !strcmp(argv[2], "handler");
+    int by_vfork = argc > 3 && !strcmp(argv[3], "vfork");
+    if (by_vfork && setpgid(0, 0)) return 2;
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = use_handler ? on_term : SIG_IGN;
     if (sigaction(SIGTERM, &sa, 0)) return 2;
     if (pthread_create(&s, 0, sender, 0)) return 2;
     for (int i = 0; i < runs; i++) {
         handled = stop_ack = 0;
-        pid_t c = clone3_vfork();
+        if (by_vfork) __atomic_store_n(&in_vfork, 1, __ATOMIC_RELEASE);
+        pid_t c = by_vfork ? sys_vfork() : clone3_vfork();
+        __atomic_store_n(&in_vfork, 0, __ATOMIC_RELEASE);
         if (c < 0) { printf("FAIL clone3: %s\n", strerror(errno)); return 1; }
         __atomic_store_n(&child_tid, 0, __ATOMIC_RELEASE);
         __atomic_store_n(&stop_req, 0, __ATOMIC_RELEASE);
