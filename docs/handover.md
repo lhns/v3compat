@@ -36,8 +36,9 @@ None open. Decided 2026-11-27 (owner):
    count toward Phase 4.
 2. **Traces default:** off. The launcher passes `-disable_traces`; `V3COMPAT_DR_OPTS=-enable_traces` re-enables.
    Phase 3's gate is not counted as met from the 2026-11-25 run.
-3. **Fork fix for the exit-time SIGSEGV** ([plan.md, Open items](plan.md#open-items)): decided 2026-11-27: fix it; in
-   progress.
+3. **Fork fix for the exit-time SIGSEGV**: decided 2026-11-27: fix it, with no crash and no wrong exit status
+   acceptable. Fixed in the fork (lhns/dynamorio#32, [plan.md](plan.md), "Fatal signals during the exit");
+   with a vfork child alive in lhns/dynamorio#33; the exit synch's loop limit is open and being fixed.
 4. **Test-suite leftovers:** `test/misc_forms.c` stays; avxemu's `semantics.intel.ref` is retired; full-mode
    `semantic-hw` for imm8 becomes a path-filtered CI job.
 

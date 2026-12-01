@@ -200,15 +200,13 @@ flowchart TB
 | Phase 1: correct, not yet fast | ✔ done · successful | Phase 1's go/no-go: lzcnt right in a dlopen'ed library, static children followed, duckdb's output correct, compute under 3 s without startup. |
 | Heap free-list race in DynamoRIO | ✔ done · very-successful | A flushing thread freed another thread's instruction list while that thread decoded into it, corrupting the heap; the rare crash that blocked production. |
 | JIT patch raced block building | ✔ done · very-successful | A JIT patching a method while DynamoRIO copied it gave a block made of two different versions of the code (the status 255 crash); blocks are now built from one read. |
-| SIGSEGV at exit while threads start | ⚠ open | When a process is already dying from a program fault, a thread starting at that moment can crash in DynamoRIO's init; the mechanism is confirmed, the fix is not done. |
-| Keep SIGSEGV safe during exit | ○ next | The owner decides whether the fork should keep SIGSEGV handled while DynamoRIO runs the default action of a fatal signal. |
+| Exit synch loop limit | ⚠ open | If a thread stays in its init for seconds, the exit synch gives up after its loop limit and that thread's init fault could still dump the core; the status stays right. Being fixed. |
 | One unreproduced regstress SIGSEGV | ⏸ parked | One signal-stress run crashed in CI on the rebased fork and was not seen again in 2,000 reruns. |
-| Bare DynamoRIO hangs in control runs | ⏸ parked | DynamoRIO without our client, and with an empty client, hangs in about 12-15% of control runs; v3compat's client never did. |
+| Bare DynamoRIO hangs in control runs | ⚠ open | DynamoRIO without our client, and with an empty client, hangs in about 12-15% of control runs; v3compat's client never did. |
 | Signal behaviour differing from native | ⏸ parked | A lab with realistic signals found differences from native: a vfork child dies of a signal it ignores before exec, Java crashed 3 times in 24 under SIGTERM storms, and any SIGKILLed child ends the process with status 89. Its Python spawn stall was the close_range fix. |
 | Review the fork's exit lock change | ○ next | The plan names the fork's lock change around exit as the change most worth review: it affects every thread running during exit. |
 | Make the cache reset safe | ⏸ parked | On the roadmap but not worked on: fixing DynamoRIO's cache reset so it can be turned on again (flags lost in relocation, crashes under forced resets). |
 | Vfork child state built before clone | ⏸ parked | A killed vfork child holding a DynamoRIO lock ends the process with status 89; letting the parent run on needs the child's thread state built before the clone, or robust locks. |
-| Exit offsets in one walk | ▶ in progress | The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once saves 4-10% of startup. Merged in the fork; not in a pin yet. |
 | Two untested exec cases | ○ next | Not measured yet: exec with argv[0] set to /proc/self/exe, and /proc/self/exe relative to a directory fd. |
 | Where the cache lives | ✔ done · n/a | The owner agreed: one root-owned cache directory per node and image digest, written by a training Job, mounted read-only. |
 | Phase 3: fast warm start | ⛔ blocked | Phase 3's go/no-go: warm duckdb start under 2 s on Ivy Bridge and 40% below cold, under 180 MB, bad entries rejected; met so far only with traces off. |
@@ -267,7 +265,6 @@ flowchart TB
 <!-- BEGIN GENERATED: running -->
 **gh-runners**
 
-- `fork-exit-shift`: Exit offsets in one walk
 - `perf-fma-inline`: Inline scalar FMA
 <!-- END GENERATED: running -->
 
@@ -290,7 +287,6 @@ flowchart TB
 ## Waiting on the owner
 
 <!-- BEGIN GENERATED: waiting-on-owner -->
-- `fork-exit-fix`: Keep SIGSEGV safe during exit
 - `perf-jit-consistency`: JIT code-consistency policy
 <!-- END GENERATED: waiting-on-owner -->
 
@@ -312,7 +308,17 @@ Generated on 2026-12-01.
 ## Done, by month
 
 <!-- BEGIN GENERATED: done-by-month -->
-<details><summary><b>Nov 2026</b>: 91 done, 10 abandoned</summary>
+<details><summary><b>Dec 2026</b>: 4 done</summary>
+
+- `fork-exit-default-action`: Default action after the exit; first ender decides (✔ done · unrated). A fatal signal's default action is installed only once the other threads are gone, and the first thread to end the process decides how it ends, so no thread crashes in DynamoRIO's init and a later fault no longer changes the exit status.
+- `fork-exit-shift`: Exit offsets in one walk (✔ done · unrated). The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once makes block building 3-13% faster. In the pin since the exit and vfork fixes.
+- `fork-exit-sigsegv`: SIGSEGV at exit while threads start (✔ fixed). When a process was dying from a program fault, a thread starting at that moment crashed in DynamoRIO's init, because the fatal signal's default action was installed before the exit; fixed in the fork.
+  - Normal exits are clean: the crash needs a process already dying from a fault (2026-11-26)
+- `fork-vfork-window`: Exits while a vfork child runs (✔ fixed). While a vfork child shared the memory, two threads ending the thread group could wait on each other, or leave the child stuck on a DynamoRIO lock; the group is now ended only once its other threads are gone. A sleep returning early around a child's SIGCHLD is a separate bug.
+
+</details>
+
+<details><summary><b>Nov 2026</b>: 92 done, 10 abandoned</summary>
 
 - `client-design`: Translator on DynamoRIO, not patching (✔ done · unrated). Run x86-64-v3 programs on AVX-only CPUs with a same-ISA binary translator on DynamoRIO: QEMU was 16-30x slower than native, Intel SDE 100-300x, and in-memory patching missed libraries.
   - Apache-2.0 licence; DynamoRIO's LGPL extensions shipped as separate libraries (2026-11-03)
@@ -457,6 +463,7 @@ Generated on 2026-12-01.
 - `cache-canary-call`: Canary with or without the cache (✔ done · n/a). Decided: the cluster canary drops the cache; the cache gets its own canary run later, which does not count toward Phase 4.
 - `emu-full-imm8`: Full imm8 check on pin changes (✔ done · unrated). CI runs the semantic suite on every imm8 value, inline and helpers only, when the avxemu pin, the DynamoRIO pin or src/expand.c changes.
 - `emu-suite-leftovers`: Retire leftover semantic test pieces (✔ done · n/a). Decided: test/misc_forms.c stays, avxemu's Intel reference file is retired, and the full imm8 semantic-hw becomes a path-filtered CI job.
+- `fork-exit-fix`: Keep SIGSEGV safe during exit (✔ done · n/a). The owner decided the exit-time crash gets fixed in the fork, and that neither crashes nor wrong exit statuses are acceptable.
 - `perf-traces-default`: Traces on or off by default (✔ done · n/a). Decided: traces are off by default, and a program can turn them back on through V3COMPAT_DR_OPTS.
 - `perf-traces-off`: Traces off by default (✔ done · unrated). The launcher passes -disable_traces first; V3COMPAT_DR_OPTS=-enable_traces turns traces back on for one program.
 - `perf-allow-memo`: Allowlist result cached per shape (✖ dead end). Caching the audited-list answer per instruction shape gained about 1% of startup, too little to keep.
@@ -474,7 +481,7 @@ Each track has its own page with its tree, node table and per-node details.
 
 - [emu - instruction emulation](roadmap/tracks/emu.md): 10 nodes (7 done, 1 next, 1 parked, 1 abandoned)
 - [client - translator client](roadmap/tracks/client.md): 12 nodes (10 done, 2 abandoned)
-- [fork - DynamoRIO fork](roadmap/tracks/fork.md): 40 nodes (30 done, 2 in progress, 2 next, 5 parked, 1 abandoned)
+- [fork - DynamoRIO fork](roadmap/tracks/fork.md): 43 nodes (35 done, 2 in progress, 1 next, 4 parked, 1 abandoned)
 - [launch - launcher and exec](roadmap/tracks/launch.md): 4 nodes (3 done, 1 next)
 - [cache - translation cache](roadmap/tracks/cache.md): 10 nodes (5 done, 1 in progress, 1 next, 3 blocked)
 - [perf - performance](roadmap/tracks/perf.md): 28 nodes (19 done, 3 in progress, 1 next, 5 abandoned)

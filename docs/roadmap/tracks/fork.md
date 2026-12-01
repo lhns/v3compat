@@ -41,9 +41,12 @@ flowchart TB
     fork_selfwrite_flush["✔ Self-written<br/>fragment deleted twice"]
     fork_heap_race["✔ Heap free-list race<br/>in DynamoRIO"]
     fork_selfmod_race["✔ JIT patch raced<br/>block building"]
-    fork_exit_sigsegv>"⚠ SIGSEGV at exit<br/>while threads start"]
-    fork_bare_dr_hang>"⏸ Bare DynamoRIO hangs<br/>in control runs"]
-    fork_exit_shift["▶ Exit offsets in one<br/>walk"]
+    fork_exit_sigsegv>"✔ SIGSEGV at exit<br/>while threads start"]
+    fork_bare_dr_hang>"⚠ Bare DynamoRIO hangs<br/>in control runs"]
+    fork_exit_default_action["✔ Default action after<br/>the exit; first ender<br/>decides"]
+    fork_vfork_window>"✔ Exits while a vfork<br/>child runs"]
+    fork_exit_shift["✔ Exit offsets in one<br/>walk"]
+    fork_exit_synch_limit>"⚠ Exit synch loop<br/>limit"]
     fork_exit_lock_review("○ Review the fork's<br/>exit lock change")
     fork_reset_fix["⏸ Make the cache reset<br/>safe"]
     fork_vfork_state["⏸ Vfork child state<br/>built before clone"]
@@ -83,12 +86,15 @@ flowchart TB
     fork_heap_race ~~~ fork_selfmod_race
     fork_heap_race ~~~ fork_exit_sigsegv
     fork_heap_race ~~~ fork_bare_dr_hang
-    fork_selfmod_race ~~~ fork_exit_shift
-    fork_exit_sigsegv ~~~ fork_exit_lock_review
-    fork_bare_dr_hang ~~~ fork_reset_fix
-    fork_exit_shift ~~~ fork_vfork_state
-    fork_exit_lock_review ~~~ fork_vfork_state
-    fork_reset_fix ~~~ fork_vfork_state
+    fork_selfmod_race ~~~ fork_exit_default_action
+    fork_exit_sigsegv ~~~ fork_exit_default_action
+    fork_bare_dr_hang ~~~ fork_exit_default_action
+    fork_exit_default_action ~~~ fork_vfork_window
+    fork_exit_default_action ~~~ fork_exit_shift
+    fork_exit_default_action ~~~ fork_exit_synch_limit
+    fork_vfork_window ~~~ fork_exit_lock_review
+    fork_exit_shift ~~~ fork_reset_fix
+    fork_exit_synch_limit ~~~ fork_vfork_state
     fork_signal_hang --> fork_thread_private
     fork_signal_hang --> fork_build
     fork_build --> fork_clone3
@@ -121,6 +127,9 @@ flowchart TB
     fork_selfwrite_flush --> fork_heap_race
     fork_refuse_untranslatable --> fork_heap_race
     fork_heap_race --> fork_selfmod_race
+    fork_exit_sigsegv --> fork_exit_default_action
+    fork_exit_default_action --> fork_vfork_window
+    fork_exit_default_action --> fork_exit_synch_limit
     fork_vfork_kill --> fork_exit_lock_review
     fork_safe_spot --> fork_reset_fix
     fork_vfork_kill --> fork_vfork_state
@@ -140,12 +149,11 @@ flowchart TB
     classDef waiting fill:#e3f2fd,stroke:#1f6fc5,stroke-dasharray:5 5,color:#111
     class fork_signal_hang,fork_ignore_syscalls,fork_vfork_signal,fork_signal_unlink,fork_map32bit,fork_torn_exit,fork_vfork_exit,fork_thread_create_fail,fork_kill_signal,fork_vfork_exit_race,fork_trace_teardown,fork_ibl_race,fork_trace_emit,fork_sig_thread_start,fork_sigxcpu,fork_selfmod_xl8,fork_exit_sigmask,fork_safe_spot,fork_flushed_sandboxed,fork_close_range,fork_selfwrite_flush,fork_heap_race,fork_selfmod_race vsucc
     class fork_thread_private dead
-    class fork_build,fork_clone3 unrated
+    class fork_build,fork_clone3,fork_exit_default_action,fork_exit_shift unrated
     class fork_cache_reset,fork_vfork_kill mixed
-    class fork_rebase,fork_refuse_untranslatable succ
-    class fork_regstress_segv,fork_signal_deviations,fork_bare_dr_hang,fork_reset_fix,fork_vfork_state parked
-    class fork_exit_sigsegv finding
-    class fork_exit_shift inprog
+    class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_vfork_window succ
+    class fork_regstress_segv,fork_signal_deviations,fork_reset_fix,fork_vfork_state parked
+    class fork_bare_dr_hang,fork_exit_synch_limit finding
     class fork_exit_lock_review next
 ```
 <!-- END GENERATED: track-fork -->
@@ -185,16 +193,19 @@ flowchart TB
 | `fork-selfwrite-flush` | Self-written fragment deleted twice | fix | none | done | very-successful | 2026-11-20 | 2026-11-20 | fork-flushed-sandboxed |  |  | 6 of 600 and 0 of 600 | lhns/dynamorio#27; docs/plan.md; commit c8c6e30 |
 | `fork-heap-race` | Heap free-list race in DynamoRIO | fix | none | done | very-successful | 2026-11-24 | 2026-11-24 | fork-selfwrite-flush, prod-stability-gate |  |  | 6.1e8 against 2,331 | PR #79; branch pin-trace-abort-foreign; lhns/dynamorio#29; docs/plan.md |
 | `fork-selfmod-race` | JIT patch raced block building | fix | none | done | very-successful | 2026-11-25 | 2026-11-25 | fork-heap-race, prod-stability-gate |  |  | 960 of 960 against 0 of 960 | PR #81; commit e9997b92; lhns/dynamorio#30; docs/plan.md |
-| `fork-exit-sigsegv` | SIGSEGV at exit while threads start | defect | none | in-progress | unrated | 2026-11-25 |  | lab-thread-exit-test |  |  |  | docs/plan.md; commit 8e97372; branch lab-te-exit-amp; branch lab-te-exit-diag |
-| `fork-exit-fix` | Keep SIGSEGV safe during exit | decision | owner | next | n/a |  |  | fork-exit-sigsegv |  |  |  | docs/handover.md; docs/plan.md |
+| `fork-exit-sigsegv` | SIGSEGV at exit while threads start | defect | none | done | unrated | 2026-11-25 | 2026-12-01 | lab-thread-exit-test |  |  |  | docs/plan.md; commit 8e97372; branch lab-te-exit-amp; branch lab-te-exit-diag; branch lab-exit-diag |
+| `fork-exit-fix` | Keep SIGSEGV safe during exit | decision | owner | done | n/a | 2026-11-27 | 2026-11-27 | fork-exit-sigsegv |  |  |  | docs/handover.md; docs/plan.md |
+| `fork-exit-default-action` | Default action after the exit; first ender decides | fix | gh-runners | done | unrated | 2026-11-27 | 2026-12-01 | fork-exit-fix |  |  |  | lhns/dynamorio#32; docs/plan.md; branch lab-exit-ab; branch lab-exit-final |
+| `fork-vfork-window` | Exits while a vfork child runs | defect | agent | done | unrated | 2026-11-28 | 2026-12-01 | fork-exit-default-action |  |  |  | lhns/dynamorio#33; docs/plan.md; branch lab-vfork-window7 |
+| `fork-exit-synch-limit` | Exit synch loop limit | defect | agent | in-progress | unrated | 2026-12-01 |  | fork-exit-default-action |  |  |  | docs/plan.md |
 | `fork-regstress-segv` | One unreproduced regstress SIGSEGV | defect | none | parked | unrated | 2026-11-11 |  | fork-rebase |  |  |  | docs/plan.md; PR #30 |
-| `fork-bare-dr-hang` | Bare DynamoRIO hangs in control runs | defect | none | parked | unrated | 2026-11-26 |  | lab-thread-exit-test |  |  |  | docs/plan.md |
+| `fork-bare-dr-hang` | Bare DynamoRIO hangs in control runs | defect | agent | in-progress | unrated | 2026-11-26 |  | lab-thread-exit-test |  |  |  | docs/plan.md |
 | `fork-commit-call` | Commit to our DynamoRIO fork | decision | none | done | n/a | 2026-11-04 | 2026-11-04 | lab-phase0 |  |  |  | docs/adr/0003-dynamorio-as-the-base.md; session record |
 | `fork-signal-deviations` | Signal behaviour differing from native | defect | none | parked | unrated | 2026-11-19 |  | fork-vfork-kill |  |  |  | session record |
 | `fork-exit-lock-review` | Review the fork's exit lock change | design | agent | next | unrated |  |  | fork-vfork-kill, fork-vfork-exit-race |  |  |  | docs/plan.md |
 | `fork-reset-fix` | Make the cache reset safe | fix | agent | parked | unrated |  |  | prod-triage |  |  |  | docs/plan.md; docs/adr/0010-no-cache-reset.md |
 | `fork-vfork-state` | Vfork child state built before clone | fix | agent | parked | unrated |  |  | prod-limits |  |  |  | docs/plan.md |
-| `fork-exit-shift` | Exit offsets in one walk | fix | gh-runners | in-progress | unrated | 2026-11-30 |  | perf-profile-nt, fork-torn-exit |  |  |  | lhns/dynamorio#31; branch lab-perf-shift; branch lab-perf-shiftcheck; docs/plan.md |
+| `fork-exit-shift` | Exit offsets in one walk | fix | gh-runners | done | unrated | 2026-11-30 | 2026-12-01 | perf-profile-nt, fork-torn-exit |  |  |  | lhns/dynamorio#31; branch lab-perf-shift; branch lab-perf-shiftcheck; docs/plan.md |
 
 ### Details per node
 
@@ -230,8 +241,11 @@ flowchart TB
 | `fork-selfwrite-flush` | Self-written fragment deleted twice | unfixed against fixed in the same jobs 6 of 600 and 0 of 600 (run 44631011188) | 6 of 600 and 0 of 600 | A fragment that wrote its own code was deleted while a flush could unlink it at the same moment (debug asserts); it is now deleted safely. |  |  |  |  |  |
 | `fork-heap-race` | Heap free-list race in DynamoRIO | overlaps 1 of 4,999 against 0 of 5,000 and cross-thread small-block heap operations 6.1e8 against 2,331 (run 45128633686) | 6.1e8 against 2,331 | A flushing thread freed another thread's instruction list while that thread decoded into it, corrupting the heap; the rare crash that blocked production. | The plan says the proof rests on the overlap count; the crash counts only agree. |  |  |  |  |
 | `fork-selfmod-race` | JIT patch raced block building | the fix 0 in each; the reproducer 960 of 960 against 0 of 960, under the client and alone. | 960 of 960 against 0 of 960 | A JIT patching a method while DynamoRIO copied it gave a block made of two different versions of the code (the status 255 crash); blocks are now built from one read. |  |  |  |  |  |
-| `fork-exit-sigsegv` | SIGSEGV at exit while threads start |  |  | When a process is already dying from a program fault, a thread starting at that moment can crash in DynamoRIO's init; the mechanism is confirmed, the fix is not done. | Mechanism confirmed in lab runs 45805324695 and 45805304984; the code-128 failures are unexplained. |  | the owner's call on a fork fix |  |  |
-| `fork-exit-fix` | Keep SIGSEGV safe during exit |  |  | The owner decides whether the fork should keep SIGSEGV handled while DynamoRIO runs the default action of a fatal signal. | Open owner decision 3 in docs/handover.md. |  |  |  |  |
+| `fork-exit-sigsegv` | SIGSEGV at exit while threads start |  |  | When a process was dying from a program fault, a thread starting at that moment crashed in DynamoRIO's init, because the fatal signal's default action was installed before the exit; fixed in the fork. |  |  |  |  |  |
+| `fork-exit-fix` | Keep SIGSEGV safe during exit |  |  | The owner decided the exit-time crash gets fixed in the fork, and that neither crashes nor wrong exit statuses are acceptable. |  |  |  |  |  |
+| `fork-exit-default-action` | Default action after the exit; first ender decides |  |  | A fatal signal's default action is installed only once the other threads are gone, and the first thread to end the process decides how it ends, so no thread crashes in DynamoRIO's init and a later fault no longer changes the exit status. |  |  |  |  |  |
+| `fork-vfork-window` | Exits while a vfork child runs |  |  | While a vfork child shared the memory, two threads ending the thread group could wait on each other, or leave the child stuck on a DynamoRIO lock; the group is now ended only once its other threads are gone. A sleep returning early around a child's SIGCHLD is a separate bug. |  |  |  |  |  |
+| `fork-exit-synch-limit` | Exit synch loop limit |  |  | If a thread stays in its init for seconds, the exit synch gives up after its loop limit and that thread's init fault could still dump the core; the status stays right. Being fixed. |  |  |  |  |  |
 | `fork-regstress-segv` | One unreproduced regstress SIGSEGV |  |  | One signal-stress run crashed in CI on the rebased fork and was not seen again in 2,000 reruns. |  |  |  |  |  |
 | `fork-bare-dr-hang` | Bare DynamoRIO hangs in control runs |  |  | DynamoRIO without our client, and with an empty client, hangs in about 12-15% of control runs; v3compat's client never did. |  |  |  |  |  |
 | `fork-commit-call` | Commit to our DynamoRIO fork |  |  | After Phase 0 the owner accepted the ADRs and committed to DynamoRIO built from our own fork, with nothing posted upstream. |  |  |  |  |  |
@@ -239,7 +253,7 @@ flowchart TB
 | `fork-exit-lock-review` | Review the fork's exit lock change |  |  | The plan names the fork's lock change around exit as the change most worth review: it affects every thread running during exit. | Done when: a written review of the lock change, with any finding as its own node. |  |  |  |  |
 | `fork-reset-fix` | Make the cache reset safe |  |  | On the roadmap but not worked on: fixing DynamoRIO's cache reset so it can be turned on again (flags lost in relocation, crashes under forced resets). | Anything new that relocates a thread needs test/regstress.c. |  |  |  |  |
 | `fork-vfork-state` | Vfork child state built before clone |  |  | A killed vfork child holding a DynamoRIO lock ends the process with status 89; letting the parent run on needs the child's thread state built before the clone, or robust locks. |  |  |  |  |  |
-| `fork-exit-shift` | Exit offsets in one walk |  |  | The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once saves 4-10% of startup. Merged in the fork; not in a pin yet. | lhns/dynamorio#31 merged as 2d2b4bf3 (2026-12-01). Done when: a v3compat pin includes it (it moves with the held exit and vfork fixes). |  |  |  |  |
+| `fork-exit-shift` | Exit offsets in one walk |  |  | The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once makes block building 3-13% faster. In the pin since the exit and vfork fixes. |  |  |  |  |  |
 
 ### Folded items per node
 
@@ -273,4 +287,8 @@ flowchart TB
   - Status 134 attributed to the same race, closed by inference (2026-11-24, session record)
 - `fork-exit-sigsegv`: SIGSEGV at exit while threads start
   - Normal exits are clean: the crash needs a process already dying from a fault (2026-11-26, session record)
+  - The code-128 cores are the old test's own use-after-free reaching the kernel's rseq check, not DynamoRIO (2026-11-28, lab run 46066245286)
+- `fork-exit-default-action`: Default action after the exit; first ender decides
+  - Re-executing the faulting instruction after the exit could run on natively when it no longer faulted; the thread now re-raises its signal (2026-11-29, lab run 46087770936)
+  - Deferring the default action and waiting for a claim made a vfork child's group exit hang more often; the vfork window takes the old path (2026-11-30, lab run 46275442831)
 <!-- END GENERATED: table-fork -->
