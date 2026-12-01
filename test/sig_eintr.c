@@ -1,7 +1,8 @@
 /* sig_eintr [ms]: a signal the app leaves at its default of being ignored (SIGCHLD) must not interrupt a blocking
  * syscall, as natively it is dropped when sent. Main blocks in each syscall below for ms (200) while a thread
  * tgkills it with SIGCHLD every 2 ms; each row must end as natively (no EINTR) within [ms, ms + 150]. sigsuspend and
- * pause end with a handled SIGUSR1 sent at ms: EINTR then, not before. "synch" sleeps while another thread maps, runs
+ * pause end with a handled SIGUSR1 sent at ms: EINTR then, not before. semtimedop and a recv with SO_RCVTIMEO, whose
+ * timeouts a restart would not keep, must only end within ms + 150, EINTR or not. "synch" sleeps while another thread maps, runs
  * and unmaps code (no signal of the app's). One line per row, "PASS" last. */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -15,6 +16,8 @@
 #include <sys/epoll.h>
 #include <sys/mman.h>
 #include <sys/select.h>
+#include <sys/sem.h>
+#include <sys/socket.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -54,7 +57,10 @@ static void *late(void *a) {
 
 static void row(const char *name, long r, int err, long t0, int want_eintr) {
     long el = now_ms() - t0;
-    int ok = (want_eintr ? (r == -1 && err == EINTR) : !(r == -1 && err == EINTR)) && el >= ms - 5 && el <= ms + 150;
+    /* want_eintr 2: only the bound. */
+    int ok = want_eintr == 2 ? el <= ms + 150
+                             : (want_eintr ? (r == -1 && err == EINTR) : !(r == -1 && err == EINTR)) && el >= ms - 5 &&
+                                   el <= ms + 150;
     printf("%s r=%ld errno=%d %ldms %s\n", name, r, r == -1 ? err : 0, el, ok ? "ok" : "FAIL");
     if (!ok) bad = 1;
 }
@@ -115,6 +121,14 @@ int main(int argc, char **argv) {
     int fw = 0;
     ROW("futex", syscall(SYS_futex, &fw, FUTEX_WAIT, 0, &d, 0, 0), 0);
     /* futex returns ETIMEDOUT: that is the native end, not EINTR. */
+    int sem = semget(IPC_PRIVATE, 1, 0600);
+    struct sembuf down = {0, -1, 0};
+    ROW("semtimedop-bound", syscall(SYS_semtimedop, sem, &down, 1, &d), 2);
+    semctl(sem, 0, IPC_RMID);
+    int sp[2];
+    struct timeval rt = {ms / 1000, (ms % 1000) * 1000};
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, sp) || setsockopt(sp[0], SOL_SOCKET, SO_RCVTIMEO, &rt, sizeof rt)) return 2;
+    ROW("recv-rcvtimeo-bound", recv(sp[0], &rt, 1, 0), 2);
 
     char c;
     late_sig = 0;

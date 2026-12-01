@@ -1,6 +1,14 @@
-# The ign hang of vfork_sigign (clone3): blocked with SIG_IGN kept only across execve (v2 = f180959dfbbef9826ff3ad19f65a23d0ce861995) against blocked with
-# the kernel ignoring what the app ignores (v1 = 1458f0043d5ad93d83b065ca5d96d2b42bdf5a01), both on rebase = 70686797b18616a3fadf7b40c37385b3efb6295b. At a hang: the children's pc, then
-# whether they end once the sender is stopped. ign_storm: fixed work under an ignored-SIGTERM storm, per arm.
-abh1 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b v1=1458f0043d5ad93d83b065ca5d96d2b42bdf5a01 v2=f180959dfbbef9826ff3ad19f65a23d0ce861995" bash lab/vsih.sh 40 ign clone3
-abh2 EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b v1=1458f0043d5ad93d83b065ca5d96d2b42bdf5a01 v2=f180959dfbbef9826ff3ad19f65a23d0ce861995" bash lab/vsih.sh 40 ign clone3
-abst EXTRA="rebase=70686797b18616a3fadf7b40c37385b3efb6295b v1=1458f0043d5ad93d83b065ca5d96d2b42bdf5a01 v2=f180959dfbbef9826ff3ad19f65a23d0ce861995" bash lab/storm.sh 5
+# Blocked v3 (kernel ignores what the app ignores, and blocks it in the kernel while the app blocks it;
+# 38544988) against v2 (SIG_IGN only across execve; a6b4e378) and the fork head (rebase = 2c382c17771af425820393dbd4e7f1b5a48c5abc); fix (the pin) =
+# v3 + fix-sigchld-eintr (d9a36fa4620d2b551c201e17c12777ac57f24a28).
+abh1 EXTRA="rebase=2c382c17771af425820393dbd4e7f1b5a48c5abc v2=a6b4e378899e4c2678a73521dc53cd7957d9581b v3=385449888da6aa8b84f507c14dc2f166fe032377" bash lab/vsih.sh 40 ign clone3
+abh2 EXTRA="rebase=2c382c17771af425820393dbd4e7f1b5a48c5abc v2=a6b4e378899e4c2678a73521dc53cd7957d9581b v3=385449888da6aa8b84f507c14dc2f166fe032377" bash lab/vsih.sh 40 ign clone3
+abst EXTRA="rebase=2c382c17771af425820393dbd4e7f1b5a48c5abc v2=a6b4e378899e4c2678a73521dc53cd7957d9581b v3=385449888da6aa8b84f507c14dc2f166fe032377" bash lab/storm.sh 5
+absig1 EXTRA="rebase=2c382c17771af425820393dbd4e7f1b5a48c5abc v2=a6b4e378899e4c2678a73521dc53cd7957d9581b v3=385449888da6aa8b84f507c14dc2f166fe032377" bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
+abvs1 EXTRA="rebase=2c382c17771af425820393dbd4e7f1b5a48c5abc v2=a6b4e378899e4c2678a73521dc53cd7957d9581b v3=385449888da6aa8b84f507c14dc2f166fe032377" bash lab/vsi.sh 5 40
+abvo1 EXTRA="rebase=2c382c17771af425820393dbd4e7f1b5a48c5abc v2=a6b4e378899e4c2678a73521dc53cd7957d9581b v3=385449888da6aa8b84f507c14dc2f166fe032377" bash lab/vo.sh 15
+abvo2 EXTRA="rebase=2c382c17771af425820393dbd4e7f1b5a48c5abc v2=a6b4e378899e4c2678a73521dc53cd7957d9581b v3=385449888da6aa8b84f507c14dc2f166fe032377" bash lab/vo.sh 15
+abvfw1 ONLY="native rebase v3 fix" EXTRA="rebase=2c382c17771af425820393dbd4e7f1b5a48c5abc v2=a6b4e378899e4c2678a73521dc53cd7957d9581b v3=385449888da6aa8b84f507c14dc2f166fe032377" bash lab/vfw.sh 5
+abge1 SRC=test/group_end.c WHENS=pre ONLY="native rebase v3 fix" EXTRA="rebase=2c382c17771af425820393dbd4e7f1b5a48c5abc v2=a6b4e378899e4c2678a73521dc53cd7957d9581b v3=385449888da6aa8b84f507c14dc2f166fe032377" bash lab/vfw.sh 8 "segv ill abrt"
+abreg1 REBASE=2c382c17771af425820393dbd4e7f1b5a48c5abc bash lab/regab.sh 1
+abjs1 EXTRA="rebase=2c382c17771af425820393dbd4e7f1b5a48c5abc" bash lab/jspawn.sh 30
