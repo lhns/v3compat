@@ -1,7 +1,7 @@
 # Sourced: builds /tmp/NAME as this branch with fork commit PIN for each NAME of VERS other than fix (this branch's
 # pin). Known names: base (rebase-master-20261110 with fix-exit-default-action), diag (base with a marker
 # in the exit squelch).
-declare -A PIN=([base]=d9aa6c7ee57c7917375c756a52ed3c302a99c87c
+declare -A PIN=([base]=2c382c17771af425820393dbd4e7f1b5a48c5abc
   [diag]=ed1e6f89cf168c15ce4bbcb08a061e648420ebd7)
 VERS=${VERS:-base fix}
 for v in $VERS base; do
