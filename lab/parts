@@ -1,27 +1,6 @@
-# Combined head before the pin (fork lab-pin-head 7abc952a436f76bb7094187b2ef049c9bfc86177: 2c382c17 + fix-vfork-child-blocked + fix-sigchld-eintr +
-# fix-group-end-park) against the main pin (d9aa6c7ee57c7917375c756a52ed3c302a99c87c, /tmp/base for ab* parts), interleaved.
-abexab1 bash lab/exab.sh 4 10
-abexab2 bash lab/exab.sh 4 10
-abnxdr EXAB_KIND=dr bash lab/exab.sh 2 10
-abnxnull EXAB_KIND=null bash lab/exab.sh 2 10
-abesr1 bash lab/esrab.sh 3 20
-abesr2 bash lab/esrab.sh 3 20
-abvfw1 bash lab/vfw.sh 5
-abvfw2 bash lab/vfw.sh 5
-abge1 SRC=test/group_end.c WHENS=pre bash lab/vfw.sh 8 "segv ill abrt"
-abvs1 bash lab/vsi.sh 5 40
-absig1 bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
-abvk1 bash lab/vk.sh 6
-abjs1 bash lab/jspawn.sh 30
-abjs2 bash lab/jspawn.sh 30
-abreg1 bash lab/regab.sh 1
-abreg2 bash lab/regab.sh 1
-duck bash lab/stress.sh duck 240
-siga bash lab/stress.sh sig 434
-sigb bash lab/stress.sh sig 433
-sigc bash lab/stress.sh sig 433
-regc bash lab/stress.sh regc 340
-regd bash lab/stress.sh regd 340
-shorta bash lab/stress.sh short 1500
-shortb bash lab/stress.sh short 1500
-shortc bash lab/stress.sh short 1500
+# One catchable signal from another process to a vfork child or its process group, and SIGKILL to the group, on the
+# combined head (the pin of lab-pin-combined) against the main pin: must never end with 89 (owner's limit is kills
+# from outside; this checks it is not wider).
+abvo1 bash lab/vo.sh 25
+abvo2 bash lab/vo.sh 25
+abvo3 bash lab/vo.sh 25
