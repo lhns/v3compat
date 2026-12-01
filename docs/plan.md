@@ -303,7 +303,7 @@ seconds, DynamoRIO alone / empty client / client (native):
   empty client.
 - **DynamoRIO options**, interleaved against the shipped set, new/base wall (labs `optsa`, `optsb`, `jit`; Xeon 6975P-C,
   EPYC 9V45): `-shared_bb_ibt_tables` startup within noise, javac 0.92-0.94, Bench 1.06-1.18; `-heap_commit_increment
-  64K` within noise; `-ro2sandbox_threshold 0` (writes to a JIT page always flush, never sandbox) javac 0.93-0.96, Bench 0.96-0.97, the rest within noise (Xeon 6975P-C, EPYC 9V45, 7763), with no crash or wrong output in 480 Bench and 120 javac runs against 0 of 480 and 0 of 120 with the shipped options (at most 0.6% and 2.5%, 95%; lab `lab-perf-r2s0`, run 46518720320) and `regstress` 0 of 340;
+  64K` within noise; `-ro2sandbox_threshold 0` (writes to a JIT page always flush, never sandbox) javac 0.93-0.96, Bench 0.96-0.97, the rest within noise (Xeon 6975P-C, EPYC 9V45, 7763), with no crash or wrong output in 480 Bench and 120 javac runs against 0 of 480 and 0 of 120 with the shipped options (at most 0.6% and 2.5%, 95%; lab `lab-perf-r2s0`, run 46518720320) and `regstress` 0 of 340, but the signal stress (code churn and signals) ran about 3x slower per run under it (43-49 s against 13-14 s, 0 bad of 395 before the job's time limit, Xeon 6973P-C);
   `-sandbox_writable` and `-ro2sandbox_threshold 1 -sandbox2ro_threshold 0` cut javac's rebuilds 7x (5.66M to 0.80M)
   but cost more per execution: javac 1.04, `java -version` 1.82, Bench 2.3, `jit.js` 2.6; `-ro2sandbox_threshold 1`
   `java -version` 0.82, javac 1.19. `-no_hw_cache_consistency` (unsafe, a ceiling only) halves `java -version` (1.14 to
