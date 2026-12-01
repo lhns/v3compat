@@ -2,10 +2,14 @@
  * - eintr: SIGTERM ignored and sent to ourselves during nanosleep and waitpid: neither is interrupted.
  * - blocked: SIGUSR1 blocked and ignored, then raised: it stays pending, and sigtimedwait collects it.
  * - sigchld: SIGCHLD explicitly ignored: children are reaped by the kernel, so waitpid ends with ECHILD.
+ * - blocked-later: SIGUSR2 ignored and blocked, SIGCHLD at its default and blocked: raised, a signalfd reads it;
+ *   raised again, a handler set before the unblock runs.
  * - exec: SIGTERM ignored across an execve of ourselves: the new image still ignores it. */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <poll.h>
 #include <pthread.h>
+#include <sys/signalfd.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +29,36 @@ static void *storm(void *a) {
     pid_t self = *(pid_t *)a;
     while (!stop) kill(self, SIGTERM);
     return 0;
+}
+
+static volatile int caught;
+static void on_sig(int s) { caught = s; }
+
+static void blocked_later(int sig, void (*action)(int), const char *what) {
+    char name[64];
+    sigset_t s;
+    sigemptyset(&s);
+    sigaddset(&s, sig);
+    sigprocmask(SIG_BLOCK, &s, 0);
+    signal(sig, action);
+    raise(sig);
+    int fd = signalfd(-1, &s, SFD_NONBLOCK);
+    struct pollfd p = {fd, POLLIN, 0};
+    struct signalfd_siginfo si;
+    int got = fd >= 0 && poll(&p, 1, 1000) == 1 && read(fd, &si, sizeof si) == sizeof si && (int)si.ssi_signo == sig;
+    snprintf(name, sizeof name, "blocked-%s signalfd", what);
+    check(name, got);
+    if (fd >= 0) close(fd);
+    raise(sig);
+    caught = 0;
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_handler = on_sig;
+    sigaction(sig, &sa, 0);
+    sigprocmask(SIG_UNBLOCK, &s, 0);
+    snprintf(name, sizeof name, "blocked-%s handler", what);
+    check(name, caught == sig);
+    signal(sig, SIG_DFL);
 }
 
 int main(int argc, char **argv) {
@@ -66,6 +100,11 @@ int main(int argc, char **argv) {
     struct timespec one = {1, 0};
     check("blocked sigtimedwait", sigtimedwait(&s, 0, &one) == SIGUSR1);
     sigprocmask(SIG_UNBLOCK, &s, 0);
+
+    /* blocked-later: SIGUSR2 ignored and blocked, then raised: a signalfd reads it; raised again, a handler set
+     * before the unblock runs. SIGCHLD at its default, the same way. */
+    blocked_later(SIGUSR2, SIG_IGN, "ign");
+    blocked_later(SIGCHLD, SIG_DFL, "dfl-sigchld");
 
     /* sigchld */
     signal(SIGCHLD, SIG_IGN);
