@@ -18,6 +18,56 @@ static void add_count(int c, int n) { __atomic_add_fetch(&counts[c], (uint64)n, 
 static uint64 op_counts[OP_LAST];
 static void add_op(int op) { __atomic_add_fetch(&op_counts[op], 1, __ATOMIC_RELAXED); }
 
+/* Address ranges of the modules whose load event has run, for a lookup per block without dr_lookup_module's copy of
+ * the module's data (heap allocations under a global lock). Removed at the unload event, which DR sends before the
+ * unmap, so no other code can be mapped at a listed range. A block in a module whose load event is still running in
+ * another thread is taken as outside modules: it stores its translations, which is correct anywhere (and the
+ * translation cache does not cache it). Asking dr_lookup_module on a miss instead cost javac 1-2%: most of its blocks
+ * are JIT code, outside every module. */
+typedef struct { app_pc start, end, base; } range_t;
+static range_t *ranges;
+static uint n_ranges, cap_ranges;
+static void *ranges_lock;
+
+static void range_add(app_pc start, app_pc end, app_pc base) {
+    if (n_ranges == cap_ranges) {
+        uint cap = cap_ranges ? cap_ranges * 2 : 64;
+        range_t *r = dr_global_alloc(cap * sizeof *r);
+        for (uint i = 0; i < n_ranges; i++) r[i] = ranges[i];
+        if (ranges) dr_global_free(ranges, cap_ranges * sizeof *r);
+        ranges = r; cap_ranges = cap;
+    }
+    uint i = n_ranges++;
+    for (; i > 0 && ranges[i - 1].start > start; i--) ranges[i] = ranges[i - 1];
+    ranges[i] = (range_t){start, end, base};
+}
+
+static void event_module_load(void *dc, const module_data_t *m, bool loaded) {
+    (void)dc; (void)loaded;
+    dr_rwlock_write_lock(ranges_lock);
+    if (m->contiguous) range_add(m->start, m->end, m->start);
+    else for (uint i = 0; i < m->num_segments; i++) range_add(m->segments[i].start, m->segments[i].end, m->start);
+    dr_rwlock_write_unlock(ranges_lock);
+}
+
+static void event_module_unload(void *dc, const module_data_t *m) {
+    (void)dc;
+    dr_rwlock_write_lock(ranges_lock);
+    uint k = 0;
+    for (uint i = 0; i < n_ranges; i++) if (ranges[i].base != m->start) ranges[k++] = ranges[i];
+    n_ranges = k;
+    dr_rwlock_write_unlock(ranges_lock);
+}
+
+static bool in_module(app_pc pc) {
+    dr_rwlock_read_lock(ranges_lock);
+    uint lo = 0, hi = n_ranges;
+    while (lo < hi) { uint m = (lo + hi) / 2; if (ranges[m].start <= pc) lo = m + 1; else hi = m; }
+    bool hit = lo > 0 && pc < ranges[lo - 1].end;
+    dr_rwlock_read_unlock(ranges_lock);
+    return hit;
+}
+
 static dr_emit_flags_t event_app2app(void *drcontext, void *tag, instrlist_t *bb, bool for_trace,
                                      bool translating) {
     /* Runs when translating too: DR maps PCs through the list, so it must come out the same. */
@@ -57,10 +107,7 @@ static dr_emit_flags_t event_app2app(void *drcontext, void *tag, instrlist_t *bb
      * its next page sandboxed since), and a fault there gets a wrong pc (plan.md, "Flushed blocks whose code
      * changed"). A translation stored at emit is never rebuilt. */
     if (translating) return DR_EMIT_DEFAULT;
-    module_data_t *m = dr_lookup_module(tag);
-    if (m == NULL) return DR_EMIT_STORE_TRANSLATIONS;
-    dr_free_module_data(m);
-    return DR_EMIT_DEFAULT;
+    return in_module(tag) ? DR_EMIT_DEFAULT : DR_EMIT_STORE_TRANSLATIONS;
 }
 
 /* DR stops a block at bytes it cannot decode and raises SIGILL there: the list cannot see them, and
@@ -89,6 +136,8 @@ static void event_exit(void) {
                            (unsigned long long)op_counts[op]);
     }
     expand_exit();
+    if (ranges) dr_global_free(ranges, cap_ranges * sizeof *ranges);
+    dr_rwlock_destroy(ranges_lock);
     drmgr_exit();
 }
 
@@ -105,6 +154,9 @@ DR_EXPORT void dr_client_main(client_id_t id, int argc, const char *argv[]) {
         if (starts(argv[i], "-audit")) audit_on = true;
     }
     if (!expand_init(helpers_only)) dr_abort_with_code(V3COMPAT_REFUSED);
+    ranges_lock = dr_rwlock_create();
+    drmgr_register_module_load_event(event_module_load);
+    drmgr_register_module_unload_event(event_module_unload);
     drmgr_register_bb_app2app_event(event_app2app, NULL);
     drmgr_register_signal_event(event_signal);
     if (!exec_policy_init()) dr_abort_with_code(V3COMPAT_REFUSED);
