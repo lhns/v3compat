@@ -66,3 +66,6 @@ with PE already set (so the sequence cannot change it, as silicon would not) and
 A form the kernel cannot prove goes to the frame helper, from the same site: staging is shared, and a site reloads its saved
 state once, at the join after both paths, which `event_restore`'s linear scan needs. `V3COMPAT_HELPERS_ONLY=1` keeps the
 helper. Packed forms and `vfmaddsub`/`vfmsubadd` stay on the helper.
+The inline site is about 1 KB of code, and DynamoRIO's limit for one block is 64 KB (a fragment's size is 16 bits): 170 scalar
+FMAs in one block (`test/block_end.c`) overflow it. A block therefore gets at most `FMA_SITES_PER_BB` (16) inline sites; the
+rest of its scalar FMAs use the helper as before.
