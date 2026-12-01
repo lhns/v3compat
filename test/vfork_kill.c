@@ -1,4 +1,4 @@
-/* vfork_kill [runs] [zero|random] [outside]: a vfork child is SIGKILLed at a random point from its creation on, so
+/* vfork_kill [runs] [zero|random] [outside|inside] [syscalls|fresh]: a vfork child is SIGKILLed at a random point from its creation on, so
  * some die before their thread setup or while holding a lock of the translator's; the rest exec /bin/true. The parent
  * must go on: set a handler, create a thread, vfork again, exit. zero kills at once, mostly before the child's thread
  * setup. With outside the killer is another process (forked first), whose kills the translator of this one does not
@@ -31,9 +31,29 @@ static struct { volatile int child_tid, delay, killed; } *sh;
 static char *const targv[] = {"true", 0};
 static char *const tenv[] = {0};
 
+/* work (argv[4]): 1 (syscalls) runs signal syscalls before the exec, 2 (fresh) also code new to the translator. */
+static int work;
+static void (*fresh)(void);
+static long sc4(long n, long a, long b, long c, long d) {
+    register long r10 __asm__("r10") = d;
+    long r;
+    __asm__ volatile("syscall" : "=a"(r) : "a"(n), "D"(a), "S"(b), "d"(c), "r"(r10) : "rcx", "r11", "memory");
+    return r;
+}
+
 /* Raw syscalls only, as it shares the parent's memory. */
 static __attribute__((noreturn)) void child(void) {
     long r;
+    if (work) {
+        struct { void *h; unsigned long flags; void *restorer; unsigned long mask; } dfl = {0};
+        unsigned long none = 0;
+        for (int j = 0; j < 20; j++) {
+            sc4(SYS_rt_sigprocmask, SIG_SETMASK, (long)&none, 0, 8);
+            sc4(SYS_rt_sigaction, SIGUSR1, (long)&dfl, 0, 8);
+            sc4(SYS_getpid, 0, 0, 0, 0);
+            if (work == 2) fresh();
+        }
+    }
     __asm__ volatile("syscall" : "=a"(r) : "a"(SYS_execve), "D"("/bin/true"), "S"(targv), "d"(tenv) : "rcx", "r11", "memory");
     __asm__ volatile("syscall" : : "a"(SYS_exit_group), "D"(127) : "rcx", "r11", "memory");
     __builtin_unreachable();
@@ -75,6 +95,7 @@ static void *nothing(void *a) { return a; }
 int main(int argc, char **argv) {
     int runs = argc > 1 ? atoi(argv[1]) : 300, zero = argc > 2 && !strcmp(argv[2], "zero"), by_kill = 0, by_exec = 0, bad = 0, st;
     int outside = argc > 3 && !strcmp(argv[3], "outside");
+    work = argc > 4 ? !strcmp(argv[4], "fresh") ? 2 : !strcmp(argv[4], "syscalls") : 0;
     pthread_t k, t;
     pid_t kp = 0;
     sh = mmap(0, sizeof *sh, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
@@ -95,6 +116,14 @@ int main(int argc, char **argv) {
         /* Most kills land in the first few tens of microseconds. */
         delay = zero ? 0 : rand() % 4 ? rand() % 2000 : rand() % 200000;
         killed = 0;
+        if (work == 2) { /* mov $SYS_getpid,%eax; syscall; ret on a new page: new code for every child. */
+            static const unsigned char code[] = {0xb8, SYS_getpid, 0, 0, 0, 0x0f, 0x05, 0xc3};
+            if (fresh) munmap((void *)fresh, 4096);
+            void *p = mmap(0, 4096, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+            if (p == MAP_FAILED) return 2;
+            memcpy(p, code, sizeof code);
+            fresh = (void (*)(void))p;
+        }
         pid_t c = clone3_vfork();
         if (c < 0) { printf("FAIL clone3: %s\n", strerror(errno)); return 1; }
         /* Reap only after the kill, so the id is not reused before it. */

@@ -1,4 +1,5 @@
-# Where vfork children killed from another process die holding a lock (lab/vkl.sh).
-vkl1 LEDGER=2f924fb4d1164d711589ff2cdca7c87cc49d5fd8 bash lab/vkl.sh 15
-vkl2 LEDGER=2f924fb4d1164d711589ff2cdca7c87cc49d5fd8 bash lab/vkl.sh 15
-vkl3 LEDGER=2f924fb4d1164d711589ff2cdca7c87cc49d5fd8 bash lab/vkl.sh 15
+# Where vfork children killed from another process die holding a lock when they run syscalls or new code past their
+# init (vfork_kill work modes, lab/vkl.sh); "inside" kills come from a thread, which the gate covers.
+vkl1 LEDGER=2f924fb4d1164d711589ff2cdca7c87cc49d5fd8 bash lab/vkl.sh 10
+vkl2 LEDGER=2f924fb4d1164d711589ff2cdca7c87cc49d5fd8 bash lab/vkl.sh 10
+vkl3 LEDGER=2f924fb4d1164d711589ff2cdca7c87cc49d5fd8 bash lab/vkl.sh 10

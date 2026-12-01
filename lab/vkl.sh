@@ -7,7 +7,7 @@ grep -m1 "model name" /proc/cpuinfo
 N=${1:-20}
 EXTRA="ledger=$LEDGER" source lab/arms.sh
 gcc -O2 -pthread test/vfork_kill.c -o /tmp/vk || exit 1
-for i in $(seq $N); do for m in "300 random outside" "300 zero outside"; do
+for i in $(seq $N); do for m in "300 random outside" "300 random outside syscalls" "300 random outside fresh" "300 random inside fresh"; do
   timeout -s KILL 120 ${RUN[ledger]} /tmp/vk $m >/tmp/vk.out 2>/tmp/vk.err; rc=$?
   last=$(grep '^@@K' /tmp/vk.err | tail -1)
   echo "@@R ${m// /-} rc=$rc last: $last"
