@@ -1,17 +1,16 @@
-# Attribution of the pin's three open failures (lhns/v3compat#103): the fork's merge commits as arms, interleaved:
-# base = d9aa6c7e (origin/main's pin), c36 = #36, c37 = #37, c38 = #38, fix = fcf363f8 (#35, this branch's pin).
-abjs1 EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/jspawn.sh 25
-abjs2 EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/jspawn.sh 25
-abjs3 EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/jspawn.sh 25
-abjs4 EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/jspawn.sh 25
-abjs5 EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/jspawn.sh 25
-abjs6 EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/jspawn.sh 25
-abjs7 EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/jspawn.sh 25
-abjs8 EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/jspawn.sh 25
-abfma1 EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/fmaab.sh 90
-abfma2 EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/fmaab.sh 90
-abfma3 EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/fmaab.sh 90
-abfma4 EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/fmaab.sh 90
-abks1 SRC=lab/te_sig.c WHENS=pre VMODE=none ONLY="native base c36 c37 c38 fix" EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/vfw.sh 100 "ksegv segv"
-abks2 SRC=lab/te_sig.c WHENS=pre VMODE=none ONLY="native base c36 c37 c38 fix" EXTRA="c36=2c382c17771af425820393dbd4e7f1b5a48c5abc c37=543d9156e05706b2d47704713c821202eec8eb3c c38=2b8d32f49a2ed1fae697d63ed86ca366fc46e237" bash lab/vfw.sh 100 "ksegv segv"
-ct50 bash lab/ct50.sh
+# Attribution, follow-up: the watch fix on the fork head (wfix = fix-vfork-watch-stale 9184a349c9f19d8990b624e8def92c4290a50749) against the fork head
+# (fix = fcf363f8, this branch's pin) and the main pin (base = d9aa6c7e), interleaved.
+abjs1 EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/jspawn.sh 25
+abjs2 EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/jspawn.sh 25
+abjs3 EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/jspawn.sh 25
+abjs4 EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/jspawn.sh 25
+abjs5 EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/jspawn.sh 25
+abjs6 EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/jspawn.sh 25
+abjs7 EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/jspawn.sh 25
+abjs8 EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/jspawn.sh 25
+abfma1 EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/fmaab.sh 90
+abfma2 EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/fmaab.sh 90
+abfma3 EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/fmaab.sh 90
+abfma4 EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/fmaab.sh 90
+abks1 SRC=lab/te_sig.c WHENS=pre VMODE=none ONLY="native base fix wfix" EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/vfw.sh 100 "ksegv segv"
+abks2 SRC=lab/te_sig.c WHENS=pre VMODE=none ONLY="native base fix wfix" EXTRA="wfix=9184a349c9f19d8990b624e8def92c4290a50749" bash lab/vfw.sh 100 "ksegv segv"
