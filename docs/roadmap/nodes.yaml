@@ -2623,16 +2623,16 @@ nodes:
   title: "Traces off slower under code churn"
   track: "perf"
   kind: "experiment"
-  state: "in-progress"
+  state: "done"
   outcome: "unrated"
-  evidence: ["session record"]
-  verdict_quote: ""
+  evidence: ["docs/plan.md", "branch lab-fmahang-tr"]
+  verdict_quote: "It does more work, not the same work slower"
   headline: ""
   depends_on: [perf-traces-off]
   replaced_by: []
   lane: "gh-runners"
   start: "2026-12-01"
-  end: ""
+  end: "2026-12-01"
   folded: []
   overview: false
-  plain: "A stress test that maps and unmaps code under signals runs 1.3 to 3 times slower with traces off on AMD runners; the leading guess is that it churns code faster, so more flushes per second, not dearer flushes."
+  plain: "A stress test that maps and unmaps code under signals took longer with traces off on AMD runners because it churned code about four times faster, not because anything got slower; traces stay off and the stress runs now report work per second."

@@ -34,7 +34,7 @@ flowchart TB
     perf_module_ranges["✔ Module lookup<br/>without copies"]
     perf_allow_memo[/"✖ Allowlist result<br/>cached per shape"/]
     perf_fma_inline["✔ Inline scalar FMA"]
-    perf_traces_churn_amd[/"▶ Traces off slower<br/>under code churn"/]
+    perf_traces_churn_amd[/"✔ Traces off slower<br/>under code churn"/]
     perf_startup_options ~~~ perf_inline_bmi
     perf_memo_classify ~~~ perf_inline_bmi
     perf_persist ~~~ perf_inline_bmi
@@ -108,12 +108,11 @@ flowchart TB
     classDef waiting fill:#e3f2fd,stroke:#1f6fc5,stroke-dasharray:5 5,color:#111
     class perf_startup_options,perf_protect_mask mixed
     class perf_memo_classify,perf_persist,perf_speed_inline,perf_fast_decode,perf_allow_memo dead
-    class perf_inline_bmi,perf_baseline,perf_helper_count,perf_traces_off,perf_traces_ci,perf_profile_nt unrated
+    class perf_inline_bmi,perf_baseline,perf_helper_count,perf_traces_off,perf_traces_ci,perf_profile_nt,perf_traces_churn_amd unrated
     class perf_inline_scalar,perf_inline_vec,perf_inline_xmm,perf_lean_call,perf_gencode_prot,perf_procmap,perf_fma_scalar,perf_fma_packed,perf_fma_inline vsucc
     class perf_traces_claim finding
     class perf_phase2_gate waiting
     class perf_module_ranges succ
-    class perf_traces_churn_amd inprog
 ```
 <!-- END GENERATED: track-perf -->
 
@@ -150,7 +149,7 @@ flowchart TB
 | `perf-allow-memo` | Allowlist result cached per shape | experiment | none | abandoned | dead-end | 2026-11-30 | 2026-11-30 | perf-profile-nt |  |  |  | branch perf-allow-memo; branch lab-perf-allowmemo; docs/plan.md |
 | `perf-fma-inline` | Inline scalar FMA | feature | none | done | very-successful | 2026-11-30 | 2026-12-01 | perf-profile-nt, perf-fma-scalar |  |  | Bench 9.1-9.4 to 6.6-7.1 s | docs/plan.md; docs/adr/0007-hot-ops-inline-in-phase-1.md; branch lab-fma-ab; branch lab-fma-verify; branch lab-fma-sig-broken; branch lab-fma-stress |
 | `perf-jit-consistency` | JIT code-consistency policy | decision | owner | next | n/a |  |  | perf-profile-nt |  |  |  | docs/plan.md |
-| `perf-traces-churn-amd` | Traces off slower under code churn | experiment | gh-runners | in-progress | unrated | 2026-12-01 |  | perf-traces-off |  |  |  | session record |
+| `perf-traces-churn-amd` | Traces off slower under code churn | experiment | gh-runners | done | unrated | 2026-12-01 | 2026-12-01 | perf-traces-off |  |  |  | docs/plan.md; branch lab-fmahang-tr |
 
 ### Details per node
 
@@ -184,7 +183,7 @@ flowchart TB
 | `perf-allow-memo` | Allowlist result cached per shape | building the shape costs about what the text did |  | Caching the audited-list answer per instruction shape gained about 1% of startup, too little to keep. |  |  |  |  |  |
 | `perf-fma-inline` | Inline scalar FMA | Bench total 9.1-9.4 to 6.6-7.1 s (6975P-C) | Bench 9.1-9.4 to 6.6-7.1 s | Scalar FMA (Java's Math.fma) is computed inline with native arithmetic where an exactness check proves the result, and falls back to the helper otherwise; Java's Bench loses a quarter of its time. | At most 16 inline sites per block. Zero mismatches against the helper in the verify build; the SIGFPE state test fails a broken layout. |  |  |  |  |
 | `perf-jit-consistency` | JIT code-consistency policy |  |  | javac rebuilds each JIT block about 96 times after writes to code pages; DynamoRIO's sandboxing options cut the rebuilds but cost more than they save, so a cheaper policy is a fork design question for the owner. |  |  |  |  |  |
-| `perf-traces-churn-amd` | Traces off slower under code churn |  |  | A stress test that maps and unmaps code under signals runs 1.3 to 3 times slower with traces off on AMD runners; the leading guess is that it churns code faster, so more flushes per second, not dearer flushes. |  |  |  |  |  |
+| `perf-traces-churn-amd` | Traces off slower under code churn | It does more work, not the same work slower |  | A stress test that maps and unmaps code under signals took longer with traces off on AMD runners because it churned code about four times faster, not because anything got slower; traces stay off and the stress runs now report work per second. |  |  |  |  |  |
 
 ### Folded items per node
 

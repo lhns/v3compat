@@ -220,7 +220,6 @@ flowchart TB
 | Traces-off cost claim contradicted | ⚠ open | On Ivy Bridge, turning traces off used 27-33% less CPU on javac and java, against about 3% more on runners; README marks its claim contradicted. |
 | Phase 2: fast on Ivy Bridge | ⏳ waiting | Phase 2's go/no-go on Ivy Bridge: per-op and signal gates are met; compute's fastest quarter is 2.0-2.2 s and its minimum 1.3-1.9 s against a 2 s gate. |
 | JIT code-consistency policy | ○ next | javac rebuilds each JIT block about 96 times after writes to code pages; DynamoRIO's sandboxing options cut the rebuilds but cost more than they save, so a cheaper policy is a fork design question for the owner. |
-| Traces off slower under code churn | ▶ in progress | A stress test that maps and unmaps code under signals runs 1.3 to 3 times slower with traces off on AMD runners; the leading guess is that it churns code faster, so more flushes per second, not dearer flushes. |
 | Order: JVM crashes first | ✔ done · n/a | The owner put JVM workloads in scope and ordered the work: the javac and Java crashes, then the ranked performance list, then the OCI wrapper. |
 | Accept three production limits | ✔ done · n/a | The owner accepted three limits for production: a killed vfork child holding a lock ends the process (status 89), one random self-modifying sequence refuses, and one debug-only assert. |
 | No release until crashes fixed | ✔ done · n/a | The owner made the heap crash and the -sandbox_writable crash blockers: no release until both were fixed. |
@@ -264,10 +263,6 @@ flowchart TB
 ## Running
 
 <!-- BEGIN GENERATED: running -->
-**gh-runners**
-
-- `perf-traces-churn-amd`: Traces off slower under code churn
-
 **agent**
 
 - `fork-vfork-kill-gate`: Delay kills of vfork children
@@ -316,7 +311,7 @@ Generated on 2026-12-01.
 ## Done, by month
 
 <!-- BEGIN GENERATED: done-by-month -->
-<details><summary><b>Dec 2026</b>: 6 done, 1 abandoned</summary>
+<details><summary><b>Dec 2026</b>: 7 done, 1 abandoned</summary>
 
 - `fork-exit-default-action`: Default action after the exit; first ender decides (✔ done · unrated). A fatal signal's default action is installed only once the other threads are gone, and the first thread to end the process decides how it ends, so no thread crashes in DynamoRIO's init and a later fault no longer changes the exit status.
 - `fork-exit-shift`: Exit offsets in one walk (✔ done · unrated). The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once makes block building 3-13% faster. In the pin since the exit and vfork fixes.
@@ -326,6 +321,7 @@ Generated on 2026-12-01.
 - `fork-vfork-state`: Vfork child state built before clone (↷ superseded). Building the vfork child's state before the clone cannot close status 89: children killed from outside also die after their init holding DynamoRIO locks (heap, bb_building_lock and others). The owner accepted 89 for outside kills instead.
 - `fork-vfork-window`: Exits while a vfork child runs (✔ fixed). While a vfork child shared the memory, two threads ending the thread group could wait on each other, or leave the child stuck on a DynamoRIO lock; the group is now ended only once its other threads are gone. A sleep returning early around a child's SIGCHLD is a separate bug.
 - `perf-fma-inline`: Inline scalar FMA (✔ done · very-successful). Scalar FMA (Java's Math.fma) is computed inline with native arithmetic where an exactness check proves the result, and falls back to the helper otherwise; Java's Bench loses a quarter of its time.
+- `perf-traces-churn-amd`: Traces off slower under code churn (✔ done · unrated). A stress test that maps and unmaps code under signals took longer with traces off on AMD runners because it churned code about four times faster, not because anything got slower; traces stay off and the stress runs now report work per second.
 
 </details>
 
@@ -496,7 +492,7 @@ Each track has its own page with its tree, node table and per-node details.
 - [fork - DynamoRIO fork](roadmap/tracks/fork.md): 48 nodes (36 done, 7 in progress, 1 next, 2 parked, 2 abandoned)
 - [launch - launcher and exec](roadmap/tracks/launch.md): 4 nodes (3 done, 1 next)
 - [cache - translation cache](roadmap/tracks/cache.md): 10 nodes (5 done, 1 in progress, 1 next, 3 blocked)
-- [perf - performance](roadmap/tracks/perf.md): 29 nodes (20 done, 3 in progress, 1 next, 5 abandoned)
+- [perf - performance](roadmap/tracks/perf.md): 29 nodes (21 done, 2 in progress, 1 next, 5 abandoned)
 - [runtime - runtime wrapper](roadmap/tracks/runtime.md): 3 nodes (2 done, 1 abandoned)
 - [prod - production](roadmap/tracks/prod.md): 9 nodes (6 done, 1 in progress, 2 blocked)
 - [lab - labs and measurement](roadmap/tracks/lab.md): 13 nodes (10 done, 3 next)
