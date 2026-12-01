@@ -1,11 +1,11 @@
-# Round 9: blocked with the vfork parent's default-ignored signals left unblocked (blocked = 58a382d466d6ecec112b2f37e39b41b1ee6df976), alone and on window
-# (wb = lab-vfork-wb2); fix (the pin) = wb + gate (lab-vfork-all2 4b2ab208). rebase = 67401937ebfbdd0e2a9d24d2b3f06fbfd7334307, window = 7a9288afcd642cce373c9059915c24afbd26082c.
-abvfw1 ONLY="native rebase window wb fix" EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c wb=a7954b9c57e4ed035ba82a8fbfa96f283101dba2" bash lab/vfw.sh 5
-abvfw2 ONLY="native rebase window wb fix" EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c wb=a7954b9c57e4ed035ba82a8fbfa96f283101dba2" bash lab/vfw.sh 5
-abge1 SRC=test/group_end.c WHENS=pre ONLY="native rebase window wb fix" EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c wb=a7954b9c57e4ed035ba82a8fbfa96f283101dba2" bash lab/vfw.sh 8 "segv ill abrt"
-abge2 SRC=test/group_end.c WHENS=pre ONLY="native rebase window wb fix" EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 window=7a9288afcd642cce373c9059915c24afbd26082c wb=a7954b9c57e4ed035ba82a8fbfa96f283101dba2" bash lab/vfw.sh 8 "segv ill abrt"
-abvs1 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 blocked=58a382d466d6ecec112b2f37e39b41b1ee6df976" bash lab/vsi.sh 5 40
-absi1 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 blocked=58a382d466d6ecec112b2f37e39b41b1ee6df976" bash lab/sigign.sh 10
-abjs1 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307" bash lab/jspawn.sh 30
-abjs2 EXTRA="rebase=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307" bash lab/jspawn.sh 30
-abreg1 REBASE=67401937ebfbdd0e2a9d24d2b3f06fbfd7334307 bash lab/regab.sh 1
+# Round 9b, on the fork head with the window fix merged (rebase = d9aa6c7ee57c7917375c756a52ed3c302a99c87c): blocked = 283d66e1bd0ab8bd35664e22156ff21f7b23ffcc (fix-vfork-child-blocked, which
+# now leaves the vfork parent's default-ignored signals unblocked); fix (the pin) = blocked + gate (lab-vfork-all3 eb67bf7320c78ff6d678f0b26087faa7f98b0908).
+abvfw1 ONLY="native rebase blocked fix" EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=283d66e1bd0ab8bd35664e22156ff21f7b23ffcc" bash lab/vfw.sh 5
+abvfw2 ONLY="native rebase blocked fix" EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=283d66e1bd0ab8bd35664e22156ff21f7b23ffcc" bash lab/vfw.sh 5
+abge1 SRC=test/group_end.c WHENS=pre ONLY="native rebase blocked fix" EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=283d66e1bd0ab8bd35664e22156ff21f7b23ffcc" bash lab/vfw.sh 8 "segv ill abrt"
+abge2 SRC=test/group_end.c WHENS=pre ONLY="native rebase blocked fix" EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=283d66e1bd0ab8bd35664e22156ff21f7b23ffcc" bash lab/vfw.sh 8 "segv ill abrt"
+abvs1 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=283d66e1bd0ab8bd35664e22156ff21f7b23ffcc" bash lab/vsi.sh 5 40
+abvk1 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=283d66e1bd0ab8bd35664e22156ff21f7b23ffcc" bash lab/vk.sh 6
+abjs1 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c" bash lab/jspawn.sh 30
+abjs2 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c" bash lab/jspawn.sh 30
+abreg1 REBASE=d9aa6c7ee57c7917375c756a52ed3c302a99c87c bash lab/regab.sh 1
