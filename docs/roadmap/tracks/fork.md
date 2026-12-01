@@ -239,7 +239,7 @@ flowchart TB
 | `fork-exit-lock-review` | Review the fork's exit lock change |  |  | The plan names the fork's lock change around exit as the change most worth review: it affects every thread running during exit. | Done when: a written review of the lock change, with any finding as its own node. |  |  |  |  |
 | `fork-reset-fix` | Make the cache reset safe |  |  | On the roadmap but not worked on: fixing DynamoRIO's cache reset so it can be turned on again (flags lost in relocation, crashes under forced resets). | Anything new that relocates a thread needs test/regstress.c. |  |  |  |  |
 | `fork-vfork-state` | Vfork child state built before clone |  |  | A killed vfork child holding a DynamoRIO lock ends the process with status 89; letting the parent run on needs the child's thread state built before the clone, or robust locks. |  |  |  |  |  |
-| `fork-exit-shift` | Exit offsets in one walk |  |  | The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once saves 4-10% of startup. | Done when: the fork PR is merged and a v3compat PR moves the pin. |  |  |  |  |
+| `fork-exit-shift` | Exit offsets in one walk |  |  | The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once saves 4-10% of startup. Merged in the fork; not in a pin yet. | lhns/dynamorio#31 merged as 2d2b4bf3 (2026-12-01). Done when: a v3compat pin includes it (it moves with the held exit and vfork fixes). |  |  |  |  |
 
 ### Folded items per node
 

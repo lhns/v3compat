@@ -208,7 +208,7 @@ flowchart TB
 | Review the fork's exit lock change | ○ next | The plan names the fork's lock change around exit as the change most worth review: it affects every thread running during exit. |
 | Make the cache reset safe | ⏸ parked | On the roadmap but not worked on: fixing DynamoRIO's cache reset so it can be turned on again (flags lost in relocation, crashes under forced resets). |
 | Vfork child state built before clone | ⏸ parked | A killed vfork child holding a DynamoRIO lock ends the process with status 89; letting the parent run on needs the child's thread state built before the clone, or robust locks. |
-| Exit offsets in one walk | ▶ in progress | The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once saves 4-10% of startup. |
+| Exit offsets in one walk | ▶ in progress | The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once saves 4-10% of startup. Merged in the fork; not in a pin yet. |
 | Two untested exec cases | ○ next | Not measured yet: exec with argv[0] set to /proc/self/exe, and /proc/self/exe relative to a directory fd. |
 | Where the cache lives | ✔ done · n/a | The owner agreed: one root-owned cache directory per node and image digest, written by a training Job, mounted read-only. |
 | Phase 3: fast warm start | ⛔ blocked | Phase 3's go/no-go: warm duckdb start under 2 s on Ivy Bridge and 40% below cold, under 180 MB, bad entries rejected; met so far only with traces off. |
