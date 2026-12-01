@@ -324,6 +324,15 @@ seconds, DynamoRIO alone / empty client / client (native):
 - **Closed:** a static hello runs in 0.01-0.02 s, so no lever in the launcher or the loader. Caching the allowlist
   result per instruction shape (exact, ADR 0008 unchanged): `select 42` 0.99, the rest within noise (lab
   `lab-perf-allowmemo`, run 46513141109): building the shape costs about what the text did.
+- **Traces off and code churn** (2026-12-01): `regstress 8 1 sig jit` (the stress set's `short`) took 1.3-3x longer
+  with traces off on EPYC 9V45 and 9V74, also after the fork's flush fix (lhns/dynamorio#37).
+  It does more work, not the same work slower: with traces on every new JIT function becomes a trace, so the JIT thread runs about 4x fewer rounds
+  per second (9V74: 24 against 100 in a run) and the workers 10-20x fewer iterations; each round costs the same 43
+  flushes either way, and a flush is no dearer (546 against 664 us). The run ends after a fixed count of signals sent by
+  a thread whose syscalls wait out flushes in progress, so more flushes per second (about 1,240 against 380) stretch it;
+  on AMD a flush costs about twice what it does on Xeon (546 against 268 us), where off and on are even (2.75 against
+  2.84 s) **[measured]**, lab `lab-fmahang-tr`, run 46643421623, 10 interleaved reps. Traces stay off (#96);
+  `lab/loop.sh` now gives regstress's signals, iterations and JIT rounds per second of wall time next to the time.
 
 ### Inline scalar FMA (2026-12-01)
 
@@ -500,7 +509,7 @@ exit, so it lands at the app pc; a `SYS_kill` exit installs it from `os_fast_exi
 process decides how it ends: later ones wait at a safe spot for its synch. The status never changed to another signal
 (SIGABRT, SIGBUS, SIGILL keep DynamoRIO's SIGSEGV handler during their exit); what was wrong was the core and the exit
 status of a fault racing an exit. Base `45bfae0` and the fix interleaved on main (lab `lab-exit-final`, run 46554032214,
-six jobs, EPYC 7763 ×2, 9V45, Xeon 6975P-C ×2, 8573C; 240 runs per kind and arm) **[measured]**: a thread dying of the
+six jobs, EPYC 7763 x2, 9V45, Xeon 6975P-C x2, 8573C; 240 runs per kind and arm) **[measured]**: a thread dying of the
 fault 150 ms in while threads start (pre) ends with the kind's signal on all three, but base's core came from DynamoRIO's
 safe read for SIGSEGV (240 of 240, also for `raise(SIGSEGV)`) and from DynamoRIO's kill for SIGILL; the fix's from the
 faulting thread, with native's code and address (segv `0x10`, 240 of 240; ill code 2 at the app pc). One thread
