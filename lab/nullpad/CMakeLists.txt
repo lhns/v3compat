@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+project(nullpad C)
+find_package(DynamoRIO REQUIRED)
+add_library(nullpad SHARED nullpad.c)
+configure_DynamoRIO_client(nullpad)
