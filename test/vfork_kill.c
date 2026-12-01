@@ -1,4 +1,5 @@
-/* vfork_kill [runs] [zero|random] [outside|inside] [syscalls|fresh]: a vfork child is SIGKILLed at a random point from its creation on, so
+/* vfork_kill [runs] [zero|random] [outside|inside] [syscalls|fresh]: a vfork child is SIGKILLed at a random point
+ * from its creation on (with syscalls or fresh, from when it runs its own code on), so
  * some die before their thread setup or while holding a lock of the translator's; the rest exec /bin/true. The parent
  * must go on: set a handler, create a thread, vfork again, exit. zero kills at once, mostly before the child's thread
  * setup. With outside the killer is another process (forked first), whose kills the translator of this one does not
@@ -24,7 +25,8 @@
 struct args { uint64_t flags, pidfd, child_tid, parent_tid, exit_signal, stack, stack_size, tls; };
 
 /* Shared with the killer, which may be another process. */
-static struct { volatile int child_tid, delay, killed; } *sh;
+/* With work, the kill waits for started: the child is past its init. */
+static struct { volatile int child_tid, delay, killed, started, aim; } *sh;
 #define child_tid (sh->child_tid)
 #define delay (sh->delay)
 #define killed (sh->killed)
@@ -33,7 +35,7 @@ static char *const tenv[] = {0};
 
 /* work (argv[4]): 1 (syscalls) runs signal syscalls before the exec, 2 (fresh) also code new to the translator. */
 static int work;
-static void (*fresh)(void);
+static char *fresh;
 static long sc4(long n, long a, long b, long c, long d) {
     register long r10 __asm__("r10") = d;
     long r;
@@ -45,13 +47,14 @@ static long sc4(long n, long a, long b, long c, long d) {
 static __attribute__((noreturn)) void child(void) {
     long r;
     if (work) {
+        __atomic_store_n(&sh->started, 1, __ATOMIC_RELEASE);
         struct { void *h; unsigned long flags; void *restorer; unsigned long mask; } dfl = {0};
         unsigned long none = 0;
         for (int j = 0; j < 20; j++) {
             sc4(SYS_rt_sigprocmask, SIG_SETMASK, (long)&none, 0, 8);
             sc4(SYS_rt_sigaction, SIGUSR1, (long)&dfl, 0, 8);
             sc4(SYS_getpid, 0, 0, 0, 0);
-            if (work == 2) fresh();
+            if (work == 2) ((void (*)(void))(fresh + 64 * j))();
         }
     }
     __asm__ volatile("syscall" : "=a"(r) : "a"(SYS_execve), "D"("/bin/true"), "S"(targv), "d"(tenv) : "rcx", "r11", "memory");
@@ -83,6 +86,8 @@ static void *killer(void *a) {
         int t;
         while ((t = __atomic_load_n(&child_tid, __ATOMIC_ACQUIRE)) == 0) __builtin_ia32_pause();
         if (t < 0) return 0;
+        if (sh->aim)
+            while (!__atomic_load_n(&sh->started, __ATOMIC_ACQUIRE)) __builtin_ia32_pause();
         for (int i = delay; i > 0; i--) __builtin_ia32_pause();
         kill(t, SIGKILL);
         __atomic_store_n(&child_tid, 0, __ATOMIC_RELEASE);
@@ -100,6 +105,7 @@ int main(int argc, char **argv) {
     pid_t kp = 0;
     sh = mmap(0, sizeof *sh, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     if (sh == MAP_FAILED) return 2;
+    sh->aim = work != 0;
     if (outside) {
         if ((kp = fork()) < 0) return 2;
         if (kp == 0) {
@@ -116,13 +122,14 @@ int main(int argc, char **argv) {
         /* Most kills land in the first few tens of microseconds. */
         delay = zero ? 0 : rand() % 4 ? rand() % 2000 : rand() % 200000;
         killed = 0;
-        if (work == 2) { /* mov $SYS_getpid,%eax; syscall; ret on a new page: new code for every child. */
+        sh->started = 0;
+        if (work == 2) { /* mov $SYS_getpid,%eax; syscall; ret, 20 times on a new page: new code for every call. */
             static const unsigned char code[] = {0xb8, SYS_getpid, 0, 0, 0, 0x0f, 0x05, 0xc3};
             if (fresh) munmap((void *)fresh, 4096);
             void *p = mmap(0, 4096, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
             if (p == MAP_FAILED) return 2;
-            memcpy(p, code, sizeof code);
-            fresh = (void (*)(void))p;
+            for (int j = 0; j < 20; j++) memcpy((char *)p + 64 * j, code, sizeof code);
+            fresh = p;
         }
         pid_t c = clone3_vfork();
         if (c < 0) { printf("FAIL clone3: %s\n", strerror(errno)); return 1; }

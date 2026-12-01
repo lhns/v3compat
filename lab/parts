@@ -1,5 +1,6 @@
 # Where vfork children killed from another process die holding a lock when they run syscalls or new code past their
-# init (vfork_kill work modes, lab/vkl.sh); "inside" kills come from a thread, which the gate covers.
+# init (vfork_kill work modes, which kill only once the child runs its own code; lab/vkl.sh). "inside" kills come from a
+# thread, which the gate covers. "300 random outside" is the untargeted control.
 vkl1 LEDGER=2f924fb4d1164d711589ff2cdca7c87cc49d5fd8 bash lab/vkl.sh 10
 vkl2 LEDGER=2f924fb4d1164d711589ff2cdca7c87cc49d5fd8 bash lab/vkl.sh 10
 vkl3 LEDGER=2f924fb4d1164d711589ff2cdca7c87cc49d5fd8 bash lab/vkl.sh 10
