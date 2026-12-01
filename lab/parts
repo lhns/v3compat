@@ -1,12 +1,19 @@
-# The exit synch fix (fork fix-exit-synch) against its base (fix-exit-default-action, lab/basepin.sh), interleaved:
-# te1k speed with the 1 ms (mid) and 100 ms (fix) parked sleeps (tk); the squelch marker on base (sq); the synch's
-# give-up forced with -synch_all_threads_max_loops 5 under the client (gu); fault deaths without a client (nx).
-tk1 VERS="base mid fix" KINDS="dr null" SCENS=te1k DUMPAT=8 bash lab/esrab.sh 3 25
-tk2 VERS="base mid fix" KINDS="dr null" SCENS=te1k DUMPAT=8 bash lab/esrab.sh 3 25
-tk3 VERS="base mid fix" KINDS="dr null" SCENS=te1k DUMPAT=8 bash lab/esrab.sh 3 25
+# The exit synch fix (fork fix-exit-synch-pr) against its base (rebase-master-20261110 2d2b4bf3, lab/basepin.sh),
+# interleaved: the hang (esr), te1k speed with slow runs dumped at 8 s (tk), the squelch marker on base (sq), the
+# synch's give-up forced under the client (gu), exit status and dumper per fault kind (exab, nx without a client),
+# regressions (reg).
+esr1 bash lab/esrab.sh 3 20
+esr2 bash lab/esrab.sh 3 20
+esr3 bash lab/esrab.sh 3 20
+esr4 bash lab/esrab.sh 3 20
+tk1 KINDS="dr null" SCENS=te1k DUMPAT=8 bash lab/esrab.sh 3 25
+tk2 KINDS="dr null" SCENS=te1k DUMPAT=8 bash lab/esrab.sh 3 25
 sq1 VERS="diag fix" KINDS="dr null" SCENS=te64 bash lab/esrab.sh 3 40
 sq2 VERS="diag fix" KINDS="dr null" SCENS=te64 bash lab/esrab.sh 3 40
 gu1 V3COMPAT_DR_OPTS="-synch_all_threads_max_loops 5" bash lab/exab.sh 2 10
 gu2 V3COMPAT_DR_OPTS="-synch_all_threads_max_loops 5" bash lab/exab.sh 2 10
+exab1 bash lab/exab.sh 4 10
 nxdr EXAB_KIND=dr bash lab/exab.sh 2 10
 nxnull EXAB_KIND=null bash lab/exab.sh 2 10
+reg1 bash lab/regab.sh 1
+reg2 bash lab/regab.sh 1
