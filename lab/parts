@@ -1,5 +1,9 @@
-# Early EINTR: test/sig_eintr.c (a SIGCHLD left at its default must not interrupt a blocking syscall) and
-# test/sig_ign.c (now with blocked ignored signals read by a signalfd or a handler) on rebase = d9aa6c7e (fork head)
-# and blocked = 283d66e1 (fix-vfork-child-blocked rebased).
+# Early EINTR. fix (the pin) = fix-sigchld-eintr 603949b65cc05c821fa654cb1b9c1766a7fbad7f: a blocking syscall our handler ended is restarted when the
+# app gets no signal. rebase = d9aa6c7ee57c7917375c756a52ed3c302a99c87c (fork head), blocked = 283d66e1bd0ab8bd35664e22156ff21f7b23ffcc (fix-vfork-child-blocked). test/sig_eintr.c: a SIGCHLD
+# left at its default must not interrupt a blocking syscall; test/sig_ign.c with blocked ignored signals.
 absig1 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=283d66e1bd0ab8bd35664e22156ff21f7b23ffcc" bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
 absig2 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c blocked=283d66e1bd0ab8bd35664e22156ff21f7b23ffcc" bash lab/sigtest.sh 8 test/sig_eintr.c test/sig_ign.c
+abge1 SRC=test/group_end.c WHENS=pre ONLY="native rebase fix" EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c" bash lab/vfw.sh 12 "segv ill abrt"
+abvfw1 ONLY="native rebase fix" EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c" bash lab/vfw.sh 8
+abreg1 REBASE=d9aa6c7ee57c7917375c756a52ed3c302a99c87c bash lab/regab.sh 1
+abjs1 EXTRA="rebase=d9aa6c7ee57c7917375c756a52ed3c302a99c87c" bash lab/jspawn.sh 30
