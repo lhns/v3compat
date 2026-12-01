@@ -71,16 +71,22 @@ gantt
     Exits while a vfork child runs :fork_vfork_window, 2026-11-28, 2026-12-01
     Exit synch loop limit :active, fork_exit_synch_limit, 2026-12-01, 2026-12-01
     One unreproduced regstress SIGSEGV :fork_regstress_segv, 2026-11-11, 2026-12-01
-    Bare DynamoRIO hangs in control runs :active, fork_bare_dr_hang, 2026-11-26, 2026-12-01
+    Bare DynamoRIO hangs in control runs :fork_bare_dr_hang, 2026-11-26, 2026-12-01
     Commit to our DynamoRIO fork :fork_commit_call, 2026-11-04, 2026-11-04
     Signal behaviour differing from native :active, fork_signal_deviations, 2026-11-19, 2026-12-01
     Vfork child state built before clone :crit, fork_vfork_state, 2026-12-01, 2026-12-01
     Exit offsets in one walk :fork_exit_shift, 2026-11-30, 2026-12-01
     Accept status 89 for outside kills :fork_vfork_89_limit, 2026-12-01, 2026-12-01
-    Delay kills of vfork children :active, fork_vfork_kill_gate, 2026-12-01, 2026-12-01
-    Ignored signals cut sleeps short :active, fork_sigchld_eintr, 2026-12-01, 2026-12-01
-    Vfork children that ignore signals :active, fork_vfork_child_blocked, 2026-12-01, 2026-12-01
-    Flushes wait for threads together :active, fork_flush_synch_batch, 2026-12-01, 2026-12-01
+    Delay kills of vfork children :fork_vfork_kill_gate, 2026-12-01, 2026-12-01
+    Ignored signals cut sleeps short :fork_sigchld_eintr, 2026-12-01, 2026-12-01
+    Vfork children that ignore signals :fork_vfork_child_blocked, 2026-12-01, 2026-12-01
+    Flushes wait for threads together :fork_flush_synch_batch, 2026-12-01, 2026-12-01
+    False 89 on concurrent vforks :active, fork_vfork_false_89, 2026-12-01, 2026-12-01
+    Status 0 without the client :fork_vfork_bare_status0, 2026-12-01, 2026-12-01
+    Wrong core thread in vfork cells :fork_vfork_core_thread, 2026-12-01, 2026-12-01
+    Park late threads with signals blocked :crit, fork_group_end_park, 2026-12-01, 2026-12-01
+    JVM crash under jspawn :active, fork_jvm_crash_jspawn, 2026-12-01, 2026-12-01
+    fmajit failures on bare DynamoRIO :active, fork_fmajit_bare, 2026-12-01, 2026-12-01
     section launch - launcher and exec
     Static launcher that follows exec :launch_static, 2026-11-04, 2026-11-04
     Refused exec fails with an errno :launch_exec_error_call, 2026-11-04, 2026-11-04
