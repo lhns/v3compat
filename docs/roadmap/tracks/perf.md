@@ -34,6 +34,7 @@ flowchart TB
     perf_module_ranges["✔ Module lookup<br/>without copies"]
     perf_allow_memo[/"✖ Allowlist result<br/>cached per shape"/]
     perf_fma_inline["✔ Inline scalar FMA"]
+    perf_traces_churn_amd[/"▶ Traces off slower<br/>under code churn"/]
     perf_startup_options ~~~ perf_inline_bmi
     perf_memo_classify ~~~ perf_inline_bmi
     perf_persist ~~~ perf_inline_bmi
@@ -63,6 +64,9 @@ flowchart TB
     perf_traces_ci ~~~ perf_module_ranges
     perf_profile_nt ~~~ perf_allow_memo
     perf_profile_nt ~~~ perf_fma_inline
+    perf_module_ranges ~~~ perf_traces_churn_amd
+    perf_allow_memo ~~~ perf_traces_churn_amd
+    perf_fma_inline ~~~ perf_traces_churn_amd
     perf_startup_options -.-> perf_traces_claim
     perf_inline_bmi --> perf_speed_inline
     perf_speed_inline -.-> perf_inline_scalar
@@ -86,7 +90,8 @@ flowchart TB
     perf_profile_nt --> perf_allow_memo
     perf_profile_nt --> perf_fma_inline
     perf_fma_scalar --> perf_fma_inline
-    linkStyle 29 stroke:#e69500,stroke-width:3px,stroke-dasharray:2 3
+    perf_traces_off --> perf_traces_churn_amd
+    linkStyle 32 stroke:#e69500,stroke-width:3px,stroke-dasharray:2 3
     classDef vsucc fill:#2e9e4f,stroke:#1b6b34,color:#fff
     classDef succ fill:#bfe8c8,stroke:#2e9e4f,color:#111
     classDef mixed fill:#ffd37a,stroke:#c98a00,color:#111
@@ -108,6 +113,7 @@ flowchart TB
     class perf_traces_claim finding
     class perf_phase2_gate waiting
     class perf_module_ranges succ
+    class perf_traces_churn_amd inprog
 ```
 <!-- END GENERATED: track-perf -->
 
@@ -144,6 +150,7 @@ flowchart TB
 | `perf-allow-memo` | Allowlist result cached per shape | experiment | none | abandoned | dead-end | 2026-11-30 | 2026-11-30 | perf-profile-nt |  |  |  | branch perf-allow-memo; branch lab-perf-allowmemo; docs/plan.md |
 | `perf-fma-inline` | Inline scalar FMA | feature | none | done | very-successful | 2026-11-30 | 2026-12-01 | perf-profile-nt, perf-fma-scalar |  |  | Bench 9.1-9.4 to 6.6-7.1 s | docs/plan.md; docs/adr/0007-hot-ops-inline-in-phase-1.md; branch lab-fma-ab; branch lab-fma-verify; branch lab-fma-sig-broken; branch lab-fma-stress |
 | `perf-jit-consistency` | JIT code-consistency policy | decision | owner | next | n/a |  |  | perf-profile-nt |  |  |  | docs/plan.md |
+| `perf-traces-churn-amd` | Traces off slower under code churn | experiment | gh-runners | in-progress | unrated | 2026-12-01 |  | perf-traces-off |  |  |  | session record |
 
 ### Details per node
 
@@ -177,6 +184,7 @@ flowchart TB
 | `perf-allow-memo` | Allowlist result cached per shape | building the shape costs about what the text did |  | Caching the audited-list answer per instruction shape gained about 1% of startup, too little to keep. |  |  |  |  |  |
 | `perf-fma-inline` | Inline scalar FMA | Bench total 9.1-9.4 to 6.6-7.1 s (6975P-C) | Bench 9.1-9.4 to 6.6-7.1 s | Scalar FMA (Java's Math.fma) is computed inline with native arithmetic where an exactness check proves the result, and falls back to the helper otherwise; Java's Bench loses a quarter of its time. | At most 16 inline sites per block. Zero mismatches against the helper in the verify build; the SIGFPE state test fails a broken layout. |  |  |  |  |
 | `perf-jit-consistency` | JIT code-consistency policy |  |  | javac rebuilds each JIT block about 96 times after writes to code pages; DynamoRIO's sandboxing options cut the rebuilds but cost more than they save, so a cheaper policy is a fork design question for the owner. |  |  |  |  |  |
+| `perf-traces-churn-amd` | Traces off slower under code churn |  |  | A stress test that maps and unmaps code under signals runs 1.3 to 3 times slower with traces off on AMD runners; the leading guess is that it churns code faster, so more flushes per second, not dearer flushes. |  |  |  |  |  |
 
 ### Folded items per node
 

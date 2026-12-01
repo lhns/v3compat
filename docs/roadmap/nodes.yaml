@@ -1021,7 +1021,7 @@ nodes:
   kind: "defect"
   state: "in-progress"
   outcome: "unrated"
-  evidence: ["docs/plan.md"]
+  evidence: ["lhns/dynamorio#36", "docs/plan.md"]
   verdict_quote: ""
   headline: ""
   depends_on: [lab-thread-exit-test]
@@ -1031,7 +1031,7 @@ nodes:
   end: ""
   folded: []
   overview: false
-  plain: "DynamoRIO without our client, and with an empty client, hangs in about 12-15% of control runs; v3compat's client never did."
+  plain: "DynamoRIO without our client, and with an empty client, hung at exit in about 1 of 8 runs while threads started: a thread killed in a safe read held the init lock. Fixed in the fork (#36: 63 of 480 hangs to 0); the pin that ships it is pending."
 
 - id: "launch-static"
   title: "Static launcher that follows exec"
@@ -2025,19 +2025,19 @@ nodes:
   title: "Signal behaviour differing from native"
   track: "fork"
   kind: "defect"
-  state: "parked"
+  state: "in-progress"
   outcome: "unrated"
-  evidence: ["session record"]
+  evidence: ["lhns/dynamorio#33", "lhns/dynamorio#34", "lhns/dynamorio#35", "docs/plan.md"]
   verdict_quote: ""
   headline: ""
   depends_on: [fork-vfork-kill]
   replaced_by: []
-  lane: "none"
+  lane: "agent"
   start: "2026-11-19"
   end: ""
   folded: []
   overview: false
-  plain: "A lab with realistic signals found differences from native: a vfork child dies of a signal it ignores before exec, Java crashed 3 times in 24 under SIGTERM storms, and any SIGKILLed child ends the process with status 89. Its Python spawn stall was the close_range fix."
+  plain: "A lab with realistic signals found differences from native: a vfork child dies of a signal it ignores before exec, Java crashed under SIGTERM storms, and a killed vfork child ends the process with status 89. The vfork window (#33) and in-process kills (#34) are fixed in the fork; ignored signals in vfork children, early wakes from SIGCHLD (#35) and the Java cases are being fixed."
   notes: "Found in a session lab, not written up in the plan yet."
 
 - id: "client-phase1-gate"
@@ -2178,16 +2178,16 @@ nodes:
   title: "Correct the changelog's cache line"
   track: "prod"
   kind: "fix"
-  state: "next"
+  state: "done"
   outcome: "unrated"
-  evidence: ["docs/handover.md", "CHANGELOG.md"]
+  evidence: ["CHANGELOG.md", "lhns/v3compat#96"]
   verdict_quote: ""
   headline: ""
   depends_on: [prod-release]
   replaced_by: []
   lane: "agent"
-  start: ""
-  end: ""
+  start: "2026-11-30"
+  end: "2026-11-30"
   folded: []
   overview: false
   plain: "CHANGELOG says the shipped launcher does not use the cache, but it reads V3COMPAT_CACHE; the line needs fixing whatever the canary decision."
@@ -2294,19 +2294,19 @@ nodes:
   title: "Vfork child state built before clone"
   track: "fork"
   kind: "fix"
-  state: "parked"
-  outcome: "unrated"
-  evidence: ["docs/plan.md"]
-  verdict_quote: ""
+  state: "abandoned"
+  outcome: "superseded"
+  evidence: ["lhns/dynamorio#34", "docs/plan.md"]
+  verdict_quote: "So the 89 from outside kills needs another mechanism"
   headline: ""
   depends_on: [prod-limits]
-  replaced_by: []
+  replaced_by: [fork-vfork-89-limit]
   lane: "agent"
-  start: ""
-  end: ""
+  start: "2026-12-01"
+  end: "2026-12-01"
   folded: []
   overview: false
-  plain: "A killed vfork child holding a DynamoRIO lock ends the process with status 89; letting the parent run on needs the child's thread state built before the clone, or robust locks."
+  plain: "Building the vfork child's state before the clone cannot close status 89: children killed from outside also die after their init holding DynamoRIO locks (heap, bb_building_lock and others). The owner accepted 89 for outside kills instead."
 
 - id: "emu-full-imm8"
   title: "Full imm8 check on pin changes"
@@ -2527,3 +2527,112 @@ nodes:
   folded: []
   overview: false
   plain: "javac rebuilds each JIT block about 96 times after writes to code pages; DynamoRIO's sandboxing options cut the rebuilds but cost more than they save, so a cheaper policy is a fork design question for the owner."
+
+- id: "fork-vfork-89-limit"
+  title: "Accept status 89 for outside kills"
+  track: "fork"
+  kind: "decision"
+  state: "done"
+  outcome: "n/a"
+  evidence: ["session record"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-signal-deviations]
+  replaced_by: []
+  lane: "owner"
+  start: "2026-12-01"
+  end: "2026-12-01"
+  folded: []
+  overview: false
+  plain: "The owner accepted exit status 89 as a documented limit when another process kills a vfork child while it holds a DynamoRIO lock; robust locks and running the child natively were rejected. Kills from inside the process are handled by the fork."
+  notes: "Pending two checks before the plan wording is final: a single SIGTERM or SIGINT from outside, and SIGKILL to the whole group (must give 137)."
+
+- id: "fork-vfork-kill-gate"
+  title: "Delay kills of vfork children"
+  track: "fork"
+  kind: "fix"
+  state: "in-progress"
+  outcome: "unrated"
+  evidence: ["lhns/dynamorio#34"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-vfork-window]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-01"
+  end: ""
+  folded: []
+  overview: false
+  plain: "When the program SIGKILLs its own vfork child, the kill now waits until the child holds no DynamoRIO lock: wrong statuses fell from 42 of 84 runs to 1 of 84. Merged in the fork; the pin that ships it is pending."
+
+- id: "fork-sigchld-eintr"
+  title: "Ignored signals cut sleeps short"
+  track: "fork"
+  kind: "fix"
+  state: "in-progress"
+  outcome: "unrated"
+  evidence: ["lhns/dynamorio#35"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-signal-deviations]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-01"
+  end: ""
+  folded: []
+  overview: false
+  plain: "Under DynamoRIO a signal the program ignores, such as a child's SIGCHLD, made a sleep or wait return early with EINTR, which never happens natively. The fix restarts a fixed list of such calls with the time left; the rest still return EINTR as before."
+
+- id: "fork-vfork-child-blocked"
+  title: "Vfork children that ignore signals"
+  track: "fork"
+  kind: "fix"
+  state: "in-progress"
+  outcome: "unrated"
+  evidence: ["session record"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-signal-deviations]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-01"
+  end: ""
+  folded: []
+  overview: false
+  plain: "A vfork child that ignores a signal died of it before its exec under DynamoRIO; blocking signals around the clone fixes that (702 of 800 children dead to 0), but the current version hangs under a storm of ignored signals and is held."
+
+- id: "fork-flush-synch-batch"
+  title: "Flushes wait for threads together"
+  track: "fork"
+  kind: "fix"
+  state: "in-progress"
+  outcome: "unrated"
+  evidence: ["session record"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-exit-shift]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-01"
+  end: ""
+  folded: []
+  overview: false
+  plain: "With eight threads changing JIT code under signals, a flush waited for each busy thread one after another and runs took minutes instead of seconds; asking them all first and then waiting makes 8 and 12 threads finish in about 4 s. Fork PR pending."
+
+- id: "perf-traces-churn-amd"
+  title: "Traces off slower under code churn"
+  track: "perf"
+  kind: "experiment"
+  state: "in-progress"
+  outcome: "unrated"
+  evidence: ["session record"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [perf-traces-off]
+  replaced_by: []
+  lane: "gh-runners"
+  start: "2026-12-01"
+  end: ""
+  folded: []
+  overview: false
+  plain: "A stress test that maps and unmaps code under signals runs 1.3 to 3 times slower with traces off on AMD runners; the leading guess is that it churns code faster, so more flushes per second, not dearer flushes."
