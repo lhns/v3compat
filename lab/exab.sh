@@ -9,6 +9,13 @@ R=${1:-4}; N=${2:-10}
 sudo apt-get install -y -qq elfutils >/dev/null 2>&1
 drdir() { echo $HOME/.cache/v3compat/dr-$(sed -n 's/^set(V3COMPAT_DR_COMMIT \([0-9a-f]*\))/\1/p' $1/cmake/FetchDynamoRIO.cmake); }
 declare -A RUN=([native]="" [base]="/tmp/base/build/inst/bin/v3compat-run --" [fix]="build/inst/bin/v3compat-run --")
+# EXAB_KIND=dr or null: base and fix run on DynamoRIO alone or with the empty client instead of the client.
+if [ -n "$EXAB_KIND" ]; then for v in base fix; do
+  [ $v = base ] && src=/tmp/base || src=.
+  DR=$(drdir $src); cmake -S lab/nullclient -B /tmp/null-$v -DDynamoRIO_DIR=$DR/cmake >/dev/null && cmake --build /tmp/null-$v >/dev/null || exit 1
+  c=""; [ $EXAB_KIND = null ] && c="-c /tmp/null-$v/libnull.so"
+  RUN[$v]="$DR/bin64/drrun -no_enable_reset -no_ignore_syscalls $c --"
+done; echo "runners: ${RUN[base]} | ${RUN[fix]}"; fi
 declare -A DBG=([native]=- [base]=$(drdir /tmp/base)/lib64/release/libdynamorio.so.debug [fix]=$(drdir .)/lib64/release/libdynamorio.so.debug)
 echo "base ${DBG[base]} fix ${DBG[fix]}"
 gcc -O2 -pthread lab/te_sig.c -o /tmp/te_sig && gcc -O2 -pthread lab/te_old.c -o /tmp/te_old || exit 1
