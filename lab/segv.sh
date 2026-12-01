@@ -30,3 +30,39 @@ dbg) b dbg "-DDEBUG=ON -DINTERNAL=ON" || { echo "RESULT build failed"; exit 1; }
 rel) b rel "-DDEBUG=OFF" || { echo "RESULT build failed"; exit 1; }
      run rel-dr $2 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- $RS 8 3 fmajit sig ;;
 esac
+# sym: symbolize the crash PCs seen (link addresses); bt: rerun until a crash pauses, then gdb backtraces of the
+# crashing thread (registers from the report) and of every thread.
+case $1 in
+sym) b rel "-DDEBUG=OFF" || exit 1; D=/tmp/dr-rel/lib64/release/libdynamorio.so.debug
+     for a in 0x7109610c 0x71082ff2; do echo "SYM $a:"; addr2line -f -i -e $D $a; done
+     gdb -batch -ex "disassemble 0x71096060,0x71096130" $D 2>/dev/null | tail -40
+     gdb -batch -ex "disassemble 0x71082fa0,0x71083000" $D 2>/dev/null | tail -30 ;;
+bt) b rel "-DDEBUG=OFF" || exit 1; D=/tmp/dr-rel/lib64/release/libdynamorio.so.debug; got=0
+    for i in $(seq ${2:-200}); do
+      /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -pause_on_error -- $RS 8 3 fmajit sig >/tmp/b.out 2>/tmp/b.err &
+      p=$!; t=0
+      while kill -0 $p 2>/dev/null && [ $t -lt 300 ]; do grep -q "Received SIG" /tmp/b.err && break; sleep 0.2; t=$((t+1)); done
+      if grep -q "Received SIG" /tmp/b.err; then
+        sleep 1; got=$((got+1)); echo "=== crash $got (run $i)"; grep -v "^WARNING: cannot" /tmp/b.err | head -12
+        pid=$(pgrep -n regstress); base=$(grep -oE 'Base: 0x[0-9a-f]+' /tmp/b.err | head -1 | cut -d' ' -f2)
+        pc=$(grep -oE 'at pc 0x[0-9a-f]+' /tmp/b.err | head -1 | cut -d' ' -f3); tid=$(grep -oE 'in thread [0-9]+' /tmp/b.err | head -1 | cut -d' ' -f3)
+        sp=$(grep -oE 'esp=0x[0-9a-f]+' /tmp/b.err | head -1 | cut -d= -f2); bp=$(grep -oE 'ebp=0x[0-9a-f]+' /tmp/b.err | head -1 | cut -d= -f2)
+        off=$(printf '%#x' $((base - 0x71000000)))
+        echo "pc offset $(printf '%#x' $((pc - base + 0x71000000)))"
+        n=$(sudo gdb -p $pid -batch -ex "info threads" 2>/dev/null | grep -n "LWP $tid" | head -1 | grep -oE '^\s*[0-9]+:\s*\*?\s*[0-9]+' | grep -oE '[0-9]+$')
+        sudo gdb -p $pid -batch -ex "add-symbol-file $D -o $off" -ex "thread find $tid" \
+          -ex "info threads" -ex "thread apply all bt 25" 2>&1 | grep -E '^(Thread|#|\*|  [0-9])' | sed -E 's/ at \/tmp\/src-rel\// at /' | head -300
+        # the crashing thread, unwound from the fault: rip/rsp/rbp from the report
+        sudo gdb -p $pid -batch -ex "add-symbol-file $D -o $off" -ex "info threads" -ex "python
+import gdb
+for t in gdb.selected_inferior().threads():
+    if t.ptid[1] == $tid: t.switch()
+" -ex "set \$rip=$pc" -ex "set \$rsp=$sp" -ex "set \$rbp=$bp" -ex "bt 30" -ex "info registers" 2>&1 | grep -E '^#|^r[a-z0-9]+ ' | sed -E 's/ at \/tmp\/src-rel\// at /'
+        kill -9 $p; wait $p 2>/dev/null
+        [ $got -ge 3 ] && break
+      else wait $p 2>/dev/null; fi
+    done
+    echo "RESULT segv bt: $got crashes caught" ;;
+client) # the client at high counts, messages on: immune or lucky?
+     V3COMPAT_DR_OPTS="-stderr_mask 15" run client-$3 $2 60 build/inst/bin/v3compat-run -- $RS 8 3 fmajit sig ;;
+esac

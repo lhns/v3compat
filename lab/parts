@@ -1,5 +1,8 @@
-# lab-fmasegv: regstress fmajit sig failing under DynamoRIO alone: debug asserts and release internal errors.
-dbg1 bash lab/segv.sh dbg 40
-dbg2 bash lab/segv.sh dbg 40
-rel1 bash lab/segv.sh rel 60
-rel2 bash lab/segv.sh rel 60
+# lab-fmasegv: symbolize, backtrace with -pause_on_error, and the client at high counts.
+sym bash lab/segv.sh sym
+bt1 bash lab/segv.sh bt 300
+bt2 bash lab/segv.sh bt 300
+cl1 bash lab/segv.sh client 500 a
+cl2 bash lab/segv.sh client 500 b
+cl3 bash lab/segv.sh client 500 c
+cl4 bash lab/segv.sh client 500 d
