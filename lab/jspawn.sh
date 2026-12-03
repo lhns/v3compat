@@ -4,12 +4,13 @@
 # (DynamoRIO with the empty client), dr (DynamoRIO alone), both with the launcher's DynamoRIO options. MODE: storm
 # (default: 200 SIGTERMs 0.5-3 s in; natively the JVM runs its shutdown and exits 143), nostorm (3 s of spawning, no
 # signal, 0), nostorm1 (the same from one thread), idle (threads sleep instead of spawning, storm, 143), trap (SIGTERM
-# handled, a SIGTERM every 2 ms from Spawn's "ready" for 10 s of spawning, 0), c (test/spawn_mt 4 3, the C control:
-# posix_spawn from 4 threads, no JVM, 0), cc (the same with code churn, spawn_mt 4 3 churn). OPT: fork or vfork
-# (Process.launchMechanism), xint (-Xint), tier1 (-XX:TieredStopAtLevel=1). RESULT sums the spawns Spawn reports
-# ("done N"). A run alive 90 s after the storm began is a hang. Kept for the first runs per arm: a hang's session, kernel and DR-aware stacks (lab/procdump.py),
-# a SIGQUIT thread dump, then gdb's thread states; a crash's hs_err, stderr and gdb on its core (the first core per
-# arm compressed).
+# handled, a SIGTERM every 2 ms from Spawn's "ready" for 10 s of spawning, 0), trapp (the same to the JVM only, not
+# its children), c (test/spawn_mt 4 3, the C control: posix_spawn from 4 threads, no JVM, 0), cc (the same with code
+# churn, spawn_mt 4 3 churn), ct (spawn_mt 4 10 trap under trap's storm). OPT: fork or vfork (Process.launchMechanism), xint (-Xint), tier1
+# (-XX:TieredStopAtLevel=1). RESULT sums the spawns and spawn errors Spawn reports ("done N errors E"). A run alive 90 s
+# after the storm began is a hang. Kept for the first runs per arm: a hang's session, kernel and DR-aware stacks
+# (lab/procdump.py), a SIGQUIT thread dump, then gdb's thread states; a crash's hs_err, stderr and gdb on its core (the
+# first core per arm compressed).
 grep -m1 "model name" /proc/cpuinfo
 N=${1:-30}; ARMS=${JS_ARMS:-native client null dr}; ROOT=$PWD
 sudo apt-get install -y -qq elfutils >/dev/null 2>&1
@@ -34,13 +35,14 @@ sudo sysctl -q kernel.core_pattern="$CD/core.%p"
 J="java -XX:UseAVX=2 -XX:+UnlockDiagnosticVMOptions -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=10000 -cp /tmp/jt"
 declare -A OPT=([fork]=-Djdk.lang.Process.launchMechanism=FORK [vfork]=-Djdk.lang.Process.launchMechanism=VFORK [xint]=-Xint [tier1]=-XX:TieredStopAtLevel=1)
 JAVA=$(readlink -f $(command -v java))
-declare -A bad runs hangs codes dumps cores spawns
+declare -A bad runs hangs codes dumps cores spawns errs
 for i in $(seq $N); do for arm in $ARMS; do
   k=$arm; runs[$k]=$(( ${runs[$k]:-0} + 1 ))
   IFS=. read -r r mode o <<< "$arm"; mode=${mode:-storm}
   case $mode in storm) args="4 30"; want=143;; nostorm) args="4 3"; want=0;; idle) args="4 30 idle"; want=143;;
-    nostorm1) args="1 3"; want=0;; trap) args="4 10 trap"; want=0;; c|cc) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
-  cmd="$J ${o:+${OPT[$o]}} Spawn $args"; case $mode in c) cmd="$ROOT/build/test/spawn_mt 4 3";; cc) cmd="$ROOT/build/test/spawn_mt 4 3 churn";; esac
+    nostorm1) args="1 3"; want=0;; trap|trapp) args="4 10 trap"; want=0;; c|cc|ct) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
+  cmd="$J ${o:+${OPT[$o]}} Spawn $args"; case $mode in c) cmd="$ROOT/build/test/spawn_mt 4 3";; cc) cmd="$ROOT/build/test/spawn_mt 4 3 churn";;
+    ct) cmd="$ROOT/build/test/spawn_mt 4 10 trap";; esac
   rm -f $CD/core.*; d=$(mktemp -d); cd $d
   setsid bash -c "ulimit -c unlimited; exec ${RUN[$r]} $cmd" >$d/out 2>$d/err </dev/null &
   pid=$!
@@ -48,8 +50,9 @@ for i in $(seq $N); do for arm in $ARMS; do
   case $mode in
   storm|idle) sleep $(awk "BEGIN{srand($RANDOM); printf \"%.2f\", 0.5 + rand() * 2.5}")
     for s in $(seq 200); do kill -TERM -- -$pid 2>/dev/null || break; sleep 0.001; done ;;
-  trap) e=$((SECONDS + 60)); until grep -q ready $d/out || ! kill -0 $pid 2>/dev/null || [ $SECONDS -ge $e ]; do sleep 0.1; done
-    e=$((SECONDS + 20)); while kill -0 $pid 2>/dev/null && [ $SECONDS -lt $e ]; do kill -TERM -- -$pid 2>/dev/null; sleep 0.002; done ;;
+  trap|trapp|ct) e=$((SECONDS + 60)); until grep -q ready $d/out || ! kill -0 $pid 2>/dev/null || [ $SECONDS -ge $e ]; do sleep 0.1; done
+    to=-$pid; [ $mode = trapp ] && to=$pid
+    e=$((SECONDS + 20)); while kill -0 $pid 2>/dev/null && [ $SECONDS -lt $e ]; do kill -TERM -- $to 2>/dev/null; sleep 0.002; done ;;
   esac
   t=0; while kill -0 $pid 2>/dev/null && [ $t -lt 450 ]; do sleep 0.2; t=$((t + 1)); done
   if kill -0 $pid 2>/dev/null; then
@@ -72,6 +75,7 @@ for i in $(seq $N); do for arm in $ARMS; do
     wait $pid; rc=$?
   fi
   n=$(sed -n 's/^done \([0-9]*\).*/\1/p; s/^spawned \([0-9]*\).*/\1/p' $d/out | head -1); spawns[$k]=$(( ${spawns[$k]:-0} + ${n:-0} ))
+  n=$(sed -n 's/^done [0-9]* errors \([0-9]*\).*/\1/p' $d/out | head -1); errs[$k]=$(( ${errs[$k]:-0} + ${n:-0} ))
   hs=$(ls $d/hs_err_pid*.log 2>/dev/null | head -1); c=$(ls $CD/core.* 2>/dev/null | head -1)
   if [ "$rc" != $want ] || [ -n "$hs" ]; then
     bad[$k]=$(( ${bad[$k]:-0} + 1 )); codes[$k]="${codes[$k]} $rc${hs:+/hs_err}${c:+/core}"
@@ -89,4 +93,4 @@ for i in $(seq $N); do for arm in $ARMS; do
   grep -a '^@@' $d/err | head -40 | sed "s/^/$arm.$i rc=$rc /" >> lab-out/at.txt
   pkill -9 -s $pid 2>/dev/null; sudo rm -f $CD/core.*; rm -rf $d
 done; done
-for k in "${!runs[@]}"; do echo "RESULT jspawn $k: ${bad[$k]:-0} of ${runs[$k]} bad (hang ${hangs[$k]:-0}; spawns ${spawns[$k]:-0}; codes:${codes[$k]})"; done | sort
+for k in "${!runs[@]}"; do echo "RESULT jspawn $k: ${bad[$k]:-0} of ${runs[$k]} bad (hang ${hangs[$k]:-0}; spawns ${spawns[$k]:-0}; spawn errors ${errs[$k]:-0}; codes:${codes[$k]})"; done | sort

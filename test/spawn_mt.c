@@ -1,9 +1,12 @@
-/* spawn_mt [threads] [seconds] [churn]: threads (4) keep starting /bin/true with posix_spawn (a vfork-like clone) for
- * seconds (3), as Java's process launcher does from several threads. Every child must exit 0. Prints "spawned N" and
- * "PASS". churn adds what a JIT does meanwhile: two threads keep running a code page that another keeps replacing
- * (mremap over it), so DynamoRIO keeps deleting shared fragments that threads are still in. */
+/* spawn_mt [threads] [seconds] [churn] [trap]: threads (4) keep starting /bin/true with posix_spawn (a vfork-like
+ * clone) for seconds (3), as Java's process launcher does from several threads. Every child must exit 0. Prints
+ * "spawned N" and "PASS". churn adds what a JIT does meanwhile: two threads keep running a code page that another keeps
+ * replacing (mremap over it), so DynamoRIO keeps deleting shared fragments that threads are still in. trap handles
+ * SIGTERM, for a storm of it to the process group: a child it kills (glibc's posix_spawn child resets the handler) is
+ * counted, not a failure. */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <signal.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <pthread.h>
@@ -16,7 +19,9 @@
 
 extern char **environ;
 static volatile int bad, stop;
-static volatile long spawned;
+static volatile long spawned, killed, hits;
+static int trap;
+static void on_term(int s) { (void)s; __atomic_add_fetch(&hits, 1, __ATOMIC_RELAXED); }
 
 static void *spawner(void *a) {
     (void)a;
@@ -36,6 +41,10 @@ static void *spawner(void *a) {
             break;
         }
         pid_t w = waitpid(pid, &st, 0);
+        if (trap && w == pid && WIFSIGNALED(st) && WTERMSIG(st) == SIGTERM) {
+            __atomic_add_fetch(&killed, 1, __ATOMIC_RELAXED);
+            continue;
+        }
         if (w != pid || !WIFEXITED(st) || WEXITSTATUS(st) != 0) {
             printf("FAIL child %d: waitpid %d (errno %d), status %#x\n", (int)pid, (int)w, w < 0 ? errno : 0, st);
             bad = 1;
@@ -84,7 +93,17 @@ static void *churner(void *a) {
 
 int main(int argc, char **argv) {
     int n = argc > 1 ? atoi(argv[1]) : 4, secs = argc > 2 ? atoi(argv[2]) : 3;
-    int churn = argc > 3 && !strcmp(argv[3], "churn"), m = 0;
+    int churn = 0, m = 0;
+    for (int i = 3; i < argc; i++) {
+        churn |= !strcmp(argv[i], "churn");
+        trap |= !strcmp(argv[i], "trap");
+    }
+    if (trap) {
+        struct sigaction sa = {0};
+        sa.sa_handler = on_term;
+        sa.sa_flags = SA_RESTART;
+        sigaction(SIGTERM, &sa, 0);
+    }
     pthread_t t[64], c[3];
     if (n > 64) n = 64;
     if (churn) {
@@ -97,11 +116,15 @@ int main(int argc, char **argv) {
     }
     for (int i = 0; i < n; i++)
         if (pthread_create(&t[i], 0, spawner, 0)) return 2;
-    sleep(secs);
+    printf("ready\n");
+    fflush(stdout);
+    /* sleep() returns early for each handled signal. */
+    for (time_t end = time(0) + secs; time(0) < end;) sleep(1);
     stop = 1;
     for (int i = 0; i < n; i++) pthread_join(t[i], 0);
     for (int i = 0; i < m; i++) pthread_join(c[i], 0);
     if (churn) printf("calls %ld replaced %ld\n", calls, replaced);
+    if (trap) printf("signals %ld killed %ld\n", hits, killed);
     printf("spawned %ld\n%s\n", spawned, bad ? "FAILED" : "PASS");
     return bad;
 }
