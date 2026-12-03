@@ -1,0 +1,86 @@
+#!/bin/bash
+# segv.sh MODE RUNS: regstress 8 3 fmajit sig failing under DynamoRIO alone and the empty client. Builds the fork at
+# $FORK (release and debug) and runs it there, keeping each failure's stderr. MODE dbg: debug build, DR alone and the
+# empty client; rel: release with -stderr_mask 15 (internal errors printed).
+cd "$(dirname "$0")/.." || exit 1
+grep -m1 "model name" /proc/cpuinfo
+FORK=${FORK:-b367b04d8d39198199b9d54b5b5cde36e033f32a}  # lab-vmpoison on the fork (head b4264d09 + poison)
+mkdir -p lab-out/keep
+b() { # b NAME CMAKEFLAGS
+  [ -x /tmp/dr-$1/bin64/drrun ] && return 0
+  rm -rf /tmp/src-$1; git clone -q https://github.com/lhns/dynamorio /tmp/src-$1 && git -C /tmp/src-$1 checkout -q $FORK || return 1
+  git -C /tmp/src-$1 submodule update -q --init --depth 1 third_party/elfutils || return 1
+  cmake -S /tmp/src-$1 -B /tmp/b-$1 -DCMAKE_ASM_COMPILER=as -DCMAKE_INSTALL_PREFIX=/tmp/dr-$1 -DBUILD_DOCS=OFF -DBUILD_TESTS=OFF \
+    -DBUILD_SAMPLES=OFF -DBUILD_CLIENTS=OFF $2 >/dev/null && cmake --build /tmp/b-$1 --target install -j$(nproc) >/dev/null
+}
+run() { # run NAME RUNS TIMEOUT cmd...
+  n=$1; N=$2; T=$3; shift 3; bad=0; codes=""
+  for i in $(seq $N); do
+    timeout -s KILL $T "$@" >/tmp/s.out 2>/tmp/s.err; rc=$?
+    if [ $rc != 0 ]; then bad=$((bad+1)); codes="$codes $rc"; cp /tmp/s.err lab-out/keep/$n.$i.err
+      [ $bad -le 3 ] && { echo "--- $n run $i rc=$rc"; grep -v "^WARNING: cannot find\|does not appear" /tmp/s.err | head -20; }; fi
+  done
+  echo "RESULT segv $n: $bad of $N bad (codes:$codes)"
+}
+RS=build/test/regstress
+case $1 in
+dbg) b dbg "-DDEBUG=ON -DINTERNAL=ON" || { echo "RESULT build failed"; exit 1; }
+     cmake -S lab/nullclient -B /tmp/null-dbg -DDynamoRIO_DIR=/tmp/dr-dbg/cmake >/dev/null && cmake --build /tmp/null-dbg >/dev/null
+     run dbg-dr $2 300 /tmp/dr-dbg/bin64/drrun -debug -no_enable_reset -no_ignore_syscalls -- $RS 8 3 fmajit sig
+     run dbg-null $2 300 /tmp/dr-dbg/bin64/drrun -debug -no_enable_reset -no_ignore_syscalls -c /tmp/null-dbg/libnull.so -- $RS 8 3 fmajit sig ;;
+rel) b rel "-DDEBUG=OFF" || { echo "RESULT build failed"; exit 1; }
+     run rel-dr $2 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- $RS 8 3 fmajit sig ;;
+esac
+# sym: symbolize the crash PCs seen (link addresses); bt: rerun until a crash pauses, then gdb backtraces of the
+# crashing thread (registers from the report) and of every thread.
+case $1 in
+sym) b rel "-DDEBUG=OFF" || exit 1; D=/tmp/dr-rel/lib64/release/libdynamorio.so.debug
+     for a in 0x7109610c 0x71082ff2; do echo "SYM $a:"; addr2line -f -i -e $D $a; done
+     gdb -batch -ex "disassemble 0x71096060,0x71096130" $D 2>/dev/null | tail -40
+     gdb -batch -ex "disassemble 0x71082fa0,0x71083000" $D 2>/dev/null | tail -30 ;;
+bt) b rel "-DDEBUG=OFF" || exit 1; D=/tmp/dr-rel/lib64/release/libdynamorio.so.debug; got=0
+    for i in $(seq ${2:-200}); do
+      /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -pause_on_error -- $RS 8 3 fmajit sig >/tmp/b.out 2>/tmp/b.err &
+      p=$!; t=0
+      while kill -0 $p 2>/dev/null && [ $t -lt 300 ]; do grep -q "Received SIG" /tmp/b.err && break; sleep 0.2; t=$((t+1)); done
+      if grep -q "Received SIG" /tmp/b.err; then
+        sleep 1; got=$((got+1)); echo "=== crash $got (run $i)"; grep -v "^WARNING: cannot\|does not appear" /tmp/b.err | head -12
+        pid=$(pgrep -n regstress); base=$(grep -oE 'Base: 0x[0-9a-f]+' /tmp/b.err | head -1 | cut -d' ' -f2)
+        pc=$(grep -oE 'at pc 0x[0-9a-f]+' /tmp/b.err | head -1 | cut -d' ' -f3); tid=$(grep -oE 'in thread [0-9]+' /tmp/b.err | head -1 | cut -d' ' -f3)
+        sp=$(grep -oE 'esp=0x[0-9a-f]+' /tmp/b.err | head -1 | cut -d= -f2); bp=$(grep -oE 'ebp=0x[0-9a-f]+' /tmp/b.err | head -1 | cut -d= -f2)
+        off=$(printf '%#x' $((base - 0x71000000)))
+        echo "pc offset $(printf '%#x' $((pc - base + 0x71000000)))"
+        n=$(sudo gdb -p $pid -batch -ex "info threads" 2>/dev/null | grep -n "LWP $tid" | head -1 | grep -oE '^\s*[0-9]+:\s*\*?\s*[0-9]+' | grep -oE '[0-9]+$')
+        sudo gdb -p $pid -batch -ex "add-symbol-file $D -o $off" -ex "thread find $tid" \
+          -ex "info threads" -ex "thread apply all bt 25" 2>&1 | grep -E '^(Thread|#|\*|  [0-9])' | sed -E 's/ at \/tmp\/src-rel\// at /' | head -300
+        # the crashing thread, unwound from the fault: rip/rsp/rbp from the report
+        sudo gdb -p $pid -batch -ex "add-symbol-file $D -o $off" -ex "info threads" -ex "python
+import gdb
+for t in gdb.selected_inferior().threads():
+    if t.ptid[1] == $tid: t.switch()
+" -ex "set \$rip=$pc" -ex "set \$rsp=$sp" -ex "set \$rbp=$bp" -ex "bt 30" -ex "info registers" 2>&1 | grep -E '^#|^r[a-z0-9]+ ' | sed -E 's/ at \/tmp\/src-rel\// at /'
+        kill -9 $p; wait $p 2>/dev/null
+        [ $got -ge 3 ] && break
+      else wait $p 2>/dev/null; fi
+    done
+    echo "RESULT segv bt: $got crashes caught" ;;
+client) # the client at high counts, messages on: immune or lucky? Built against the fork at $FORK (the pin lacks the
+     # flush-synch fix, so fmajit sig hangs there). $4: extra DR options, e.g. -enable_traces.
+     b rel "-DDEBUG=OFF" || exit 1
+     cmake -S . -B /tmp/bfx -DV3COMPAT_DR_ROOT=/tmp/dr-rel >/dev/null && cmake --build /tmp/bfx -j >/dev/null || { echo "RESULT client build failed"; exit 1; }
+     V3COMPAT_DR_OPTS="-stderr_mask 15 $4" run client-$3 $2 120 /tmp/bfx/inst/bin/v3compat-run -- /tmp/bfx/test/regstress 8 3 fmajit sig ;;
+vmp) # DynamoRIO alone, traces on: every failure's poison report and crash line.
+    b rel "-DDEBUG=OFF" || exit 1; bad=0
+    for i in $(seq $2); do
+      timeout -s KILL 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err; rc=$?
+      [ $rc = 0 ] && continue; bad=$((bad+1)); echo "--- run $i rc=$rc"; grep -E "VMPOISON|internal crash|Received SIG" /tmp/s.err | head -4
+    done
+    echo "RESULT segv vmp: $bad of $2 bad; poison reports: see VMPOISON lines" ;;
+tr) # DynamoRIO alone, traces on (default) and off, interleaved.
+    b rel "-DDEBUG=OFF" || exit 1; on=0; off=0
+    for i in $(seq $2); do
+      timeout -s KILL 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err || { on=$((on+1)); grep -m1 "internal crash" /tmp/s.err; }
+      timeout -s KILL 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -disable_traces -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err || { off=$((off+1)); grep -m1 "internal crash" /tmp/s.err; }
+    done
+    echo "RESULT segv traces-on: $on of $2 bad"; echo "RESULT segv traces-off: $off of $2 bad" ;;
+esac
