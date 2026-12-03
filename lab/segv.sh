@@ -4,11 +4,12 @@
 # empty client; rel: release with -stderr_mask 15 (internal errors printed).
 cd "$(dirname "$0")/.." || exit 1
 grep -m1 "model name" /proc/cpuinfo
-FORK=${FORK:-1f089b6f7b414b22cfcbef8241191061e3fa88eb}  # lab-vmpoison on the fork
+FORK=${FORK:-b367b04d8d39198199b9d54b5b5cde36e033f32a}  # lab-vmpoison on the fork (head b4264d09 + poison)
 mkdir -p lab-out/keep
 b() { # b NAME CMAKEFLAGS
   [ -x /tmp/dr-$1/bin64/drrun ] && return 0
   rm -rf /tmp/src-$1; git clone -q https://github.com/lhns/dynamorio /tmp/src-$1 && git -C /tmp/src-$1 checkout -q $FORK || return 1
+  git -C /tmp/src-$1 submodule update -q --init --depth 1 third_party/elfutils || return 1
   cmake -S /tmp/src-$1 -B /tmp/b-$1 -DCMAKE_ASM_COMPILER=as -DCMAKE_INSTALL_PREFIX=/tmp/dr-$1 -DBUILD_DOCS=OFF -DBUILD_TESTS=OFF \
     -DBUILD_SAMPLES=OFF -DBUILD_CLIENTS=OFF $2 >/dev/null && cmake --build /tmp/b-$1 --target install -j$(nproc) >/dev/null
 }

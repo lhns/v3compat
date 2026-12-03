@@ -1,6 +1,10 @@
-# lab-vmpoison: the fork's lab-vmpoison branch (freed multi_entry_t poisoned), DynamoRIO alone, traces on.
+# lab-vmpoison: the fork head b4264d09 plus poisoned multi entries. Traces on/off under DR alone, the poison
+# reports, backtraces, and the client (built against it) with traces off and on.
+tr1 bash lab/segv.sh tr 150
+tr2 bash lab/segv.sh tr 150
 vmp1 bash lab/segv.sh vmp 200
 vmp2 bash lab/segv.sh vmp 200
-vmp3 bash lab/segv.sh vmp 200
 bt1 bash lab/segv.sh bt 300
-bt2 bash lab/segv.sh bt 300
+cl1 bash lab/segv.sh client 300 a
+clt1 bash lab/segv.sh client 300 ta -enable_traces
+clt2 bash lab/segv.sh client 300 tb -enable_traces
