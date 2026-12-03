@@ -1,15 +1,19 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# jspawn baseline on main 5bcbe6d (pin b4264d09): native, client, empty client, DynamoRIO alone, 60 rounds a job.
-js1 bash lab/jspawn.sh 60
-js2 bash lab/jspawn.sh 60
-js3 bash lab/jspawn.sh 60
-js4 bash lab/jspawn.sh 60
-js5 bash lab/jspawn.sh 60
-js6 bash lab/jspawn.sh 60
-js7 bash lab/jspawn.sh 60
-js8 bash lab/jspawn.sh 60
-js9 bash lab/jspawn.sh 60
-js10 bash lab/jspawn.sh 60
-js11 bash lab/jspawn.sh 60
-js12 bash lab/jspawn.sh 60
+# jspawn arms on main 5bcbe6d (pin b4264d09): a storm for a whole run with SIGTERM handled (trap), and storm variants on DynamoRIO alone.
+tr1 JS_ARMS="native.trap dr.trap dr.trap.fork null.trap client.trap" bash lab/jspawn.sh 25
+tr2 JS_ARMS="native.trap dr.trap dr.trap.fork null.trap client.trap" bash lab/jspawn.sh 25
+tr3 JS_ARMS="native.trap dr.trap dr.trap.fork null.trap client.trap" bash lab/jspawn.sh 25
+tr4 JS_ARMS="native.trap dr.trap dr.trap.fork null.trap client.trap" bash lab/jspawn.sh 25
+tr5 JS_ARMS="native.trap dr.trap dr.trap.fork null.trap client.trap" bash lab/jspawn.sh 25
+tr6 JS_ARMS="native.trap dr.trap dr.trap.fork null.trap client.trap" bash lab/jspawn.sh 25
+sv1 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
+sv2 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
+sv3 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
+sv4 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
+sv5 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
+sv6 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
+sv7 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
+sv8 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
+sv9 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
+sv10 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40

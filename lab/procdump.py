@@ -20,7 +20,10 @@ def sym(a):
         if b <= a < e:
             fo = a - b + off
             va = next((fo - o + v for o, v, fs in load_segs(lib) if o <= fo < o + fs), fo)
-            dbg = lib + '.debug' if __import__('os').path.exists(lib + '.debug') else lib
+            os = __import__('os')
+            dbg = lib + '.debug' if os.path.exists(lib + '.debug') else lib
+            # The launcher's copy of libdynamorio.so has no .debug next to it: DRDBG names the build's.
+            if 'libdynamorio.so' in lib and os.path.exists(os.environ.get('DRDBG', '-')): dbg = os.environ['DRDBG']
             r = subprocess.run(['addr2line', '-f', '-e', dbg, hex(va)], capture_output=True, text=True).stdout.split('\n')
             return f'{lib.split("/")[-1]}+{va:#x} {r[0] if r else "?"}'
     return None
