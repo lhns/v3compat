@@ -5,9 +5,9 @@
 # (default: 200 SIGTERMs 0.5-3 s in; natively the JVM runs its shutdown and exits 143), nostorm (3 s of spawning, no
 # signal, 0), nostorm1 (the same from one thread), idle (threads sleep instead of spawning, storm, 143), trap (SIGTERM
 # handled, a SIGTERM every 2 ms from Spawn's "ready" for 10 s of spawning, 0), c (test/spawn_mt 4 3, the C control:
-# posix_spawn from 4 threads, no JVM, 0). OPT: fork or vfork (Process.launchMechanism), xint (-Xint), tier1
-# (-XX:TieredStopAtLevel=1). RESULT sums the spawns Spawn reports ("done N"). A run alive 90 s after the storm
-# began is a hang. Kept for the first runs per arm: a hang's session, kernel and DR-aware stacks (lab/procdump.py),
+# posix_spawn from 4 threads, no JVM, 0), cc (the same with code churn, spawn_mt 4 3 churn). OPT: fork or vfork
+# (Process.launchMechanism), xint (-Xint), tier1 (-XX:TieredStopAtLevel=1). RESULT sums the spawns Spawn reports
+# ("done N"). A run alive 90 s after the storm began is a hang. Kept for the first runs per arm: a hang's session, kernel and DR-aware stacks (lab/procdump.py),
 # a SIGQUIT thread dump, then gdb's thread states; a crash's hs_err, stderr and gdb on its core (the first core per
 # arm compressed).
 grep -m1 "model name" /proc/cpuinfo
@@ -18,12 +18,14 @@ case " $ARMS" in *" null"*) cmake -S lab/nullclient -B /tmp/null -DDynamoRIO_DIR
 DROPT="-no_enable_reset -disable_traces -no_ignore_syscalls"
 declare -A RUN=([native]="" [client]="$ROOT/build/inst/bin/v3compat-run --"
   [null]="$DR/bin64/drrun $DROPT -c /tmp/null/libnull.so --" [dr]="$DR/bin64/drrun $DROPT --")
-# JS_EXTRA: NAME=COMMIT ...: a runner NAME, DynamoRIO alone on that fork commit (built here through a worktree).
+# JS_EXTRA: NAME=COMMIT ...: a runner NAME, DynamoRIO alone on that fork commit (built here through a worktree), and
+# NAMEc, the client and launcher on it.
 for e in $JS_EXTRA; do
   x=${e%%=*}; c=${e#*=}
   git worktree add -q /tmp/$x HEAD && sed -i "s/^set(V3COMPAT_DR_COMMIT .*)/set(V3COMPAT_DR_COMMIT $c)/" /tmp/$x/cmake/FetchDynamoRIO.cmake
   cmake -S /tmp/$x -B /tmp/$x/build >/dev/null && cmake --build /tmp/$x/build -j >/dev/null || { echo "$x failed to build"; exit 1; }
   RUN[$x]="$HOME/.cache/v3compat/dr-$c/bin64/drrun $DROPT --"
+  RUN[${x}c]="/tmp/$x/build/inst/bin/v3compat-run --"
 done
 declare -A DBG=([native]=- [client]=$DR/lib64/release/libdynamorio.so.debug [null]=$DR/lib64/release/libdynamorio.so.debug
   [dr]=$DR/lib64/release/libdynamorio.so.debug)
@@ -37,8 +39,8 @@ for i in $(seq $N); do for arm in $ARMS; do
   k=$arm; runs[$k]=$(( ${runs[$k]:-0} + 1 ))
   IFS=. read -r r mode o <<< "$arm"; mode=${mode:-storm}
   case $mode in storm) args="4 30"; want=143;; nostorm) args="4 3"; want=0;; idle) args="4 30 idle"; want=143;;
-    nostorm1) args="1 3"; want=0;; trap) args="4 10 trap"; want=0;; c) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
-  cmd="$J ${o:+${OPT[$o]}} Spawn $args"; [ $mode = c ] && cmd="$ROOT/build/test/spawn_mt 4 3"
+    nostorm1) args="1 3"; want=0;; trap) args="4 10 trap"; want=0;; c|cc) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
+  cmd="$J ${o:+${OPT[$o]}} Spawn $args"; case $mode in c) cmd="$ROOT/build/test/spawn_mt 4 3";; cc) cmd="$ROOT/build/test/spawn_mt 4 3 churn";; esac
   rm -f $CD/core.*; d=$(mktemp -d); cd $d
   setsid bash -c "ulimit -c unlimited; exec ${RUN[$r]} $cmd" >$d/out 2>$d/err </dev/null &
   pid=$!

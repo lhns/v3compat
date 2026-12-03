@@ -1,7 +1,11 @@
-/* spawn_mt [threads] [seconds]: threads (4) keep starting /bin/true with posix_spawn (a vfork-like clone) for seconds
- * (3), as Java's process launcher does from several threads. Every child must exit 0. Prints "spawned N" and "PASS". */
+/* spawn_mt [threads] [seconds] [churn]: threads (4) keep starting /bin/true with posix_spawn (a vfork-like clone) for
+ * seconds (3), as Java's process launcher does from several threads. Every child must exit 0. Prints "spawned N" and
+ * "PASS". churn adds what a JIT does meanwhile: two threads keep running a code page that another keeps replacing
+ * (mremap over it), so DynamoRIO keeps deleting shared fragments that threads are still in. */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <string.h>
+#include <sys/mman.h>
 #include <pthread.h>
 #include <spawn.h>
 #include <stdio.h>
@@ -42,15 +46,62 @@ static void *spawner(void *a) {
     return 0;
 }
 
+/* The churned page: f() spins a while, then returns its version. */
+static unsigned char *page;
+static volatile long calls, replaced;
+static void code(unsigned char *p, unsigned v) {
+    /* mov ecx, 2000; L: dec ecx; jnz L; mov eax, v; ret */
+    unsigned char c[] = {0xb9, 0xd0, 0x07, 0, 0, 0xff, 0xc9, 0x75, 0xfc, 0xb8, 0, 0, 0, 0, 0xc3};
+    memcpy(c + 10, &v, 4);
+    memcpy(p, c, sizeof c);
+}
+static void *runner(void *a) {
+    (void)a;
+    while (!stop) {
+        unsigned v = ((unsigned (*)(void))page)();
+        if (v == 0 || v > (unsigned)replaced + 2) {
+            printf("FAIL churned code returned %u, at most %ld written\n", v, replaced + 2);
+            bad = 1;
+            break;
+        }
+        __atomic_add_fetch(&calls, 1, __ATOMIC_RELAXED);
+    }
+    return 0;
+}
+static void *churner(void *a) {
+    (void)a;
+    for (unsigned v = 2; !stop; v++) {
+        unsigned char *p = mmap(0, 4096, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (p == MAP_FAILED) { bad = 1; break; }
+        code(p, v);
+        /* The page is replaced whole: a runner never sees it partly written or unmapped. */
+        if (mremap(p, 4096, 4096, MREMAP_MAYMOVE | MREMAP_FIXED, page) == MAP_FAILED) { bad = 1; break; }
+        replaced = v - 1;
+        usleep(200);
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
     int n = argc > 1 ? atoi(argv[1]) : 4, secs = argc > 2 ? atoi(argv[2]) : 3;
-    pthread_t t[64];
+    int churn = argc > 3 && !strcmp(argv[3], "churn"), m = 0;
+    pthread_t t[64], c[3];
     if (n > 64) n = 64;
+    if (churn) {
+        page = mmap(0, 4096, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (page == MAP_FAILED) return 2;
+        code(page, 1);
+        for (; m < 2; m++)
+            if (pthread_create(&c[m], 0, runner, 0)) return 2;
+        if (pthread_create(&c[m++], 0, churner, 0)) return 2;
+    }
     for (int i = 0; i < n; i++)
         if (pthread_create(&t[i], 0, spawner, 0)) return 2;
     sleep(secs);
     stop = 1;
     for (int i = 0; i < n; i++) pthread_join(t[i], 0);
+    for (int i = 0; i < m; i++) pthread_join(c[i], 0);
+    if (churn) printf("calls %ld replaced %ld\n", calls, replaced);
     printf("spawned %ld\n%s\n", spawned, bad ? "FAILED" : "PASS");
     return bad;
 }

@@ -1,19 +1,16 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# Java spawning without signals (nostorm) on main 5bcbe6d (pin b4264d09), per arm; trap with its storm from Spawn's ready; the lab-only fork print branch.
-ns1 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
-ns2 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
-ns3 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
-ns4 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
-ns5 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
-ns6 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
-ns7 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
-ns8 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
-ns9 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
-ns10 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
-tp1 JS_ARMS="native.trap dr.trap dr.trap.fork" bash lab/jspawn.sh 20
-tp2 JS_ARMS="native.trap dr.trap dr.trap.fork" bash lab/jspawn.sh 20
-dg1 JS_EXTRA=diag=a4c5f81c42f5a3febf464f709200e506278bf6b3 JS_ARMS="diag.nostorm dr.nostorm" bash lab/jspawn.sh 50
-dg2 JS_EXTRA=diag=a4c5f81c42f5a3febf464f709200e506278bf6b3 JS_ARMS="diag.nostorm dr.nostorm" bash lab/jspawn.sh 50
-dg3 JS_EXTRA=diag=a4c5f81c42f5a3febf464f709200e506278bf6b3 JS_ARMS="diag.nostorm dr.nostorm" bash lab/jspawn.sh 50
-dg4 JS_EXTRA=diag=a4c5f81c42f5a3febf464f709200e506278bf6b3 JS_ARMS="diag.nostorm dr.nostorm" bash lab/jspawn.sh 50
+# The fork fix (lhns/dynamorio fix-vfork-execve-flushtime 525ff29b) against its base d4c96bd9, interleaved: Java without
+# signals, the trap storm, the C reproducer with code churn; the client on both; the lab-only print of skipped decrements.
+fx1 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=525ff29b196ea99515209874b019462fb5ef5128" JS_ARMS="base.nostorm fix.nostorm base.trap fix.trap base.trap.fork fix.trap.fork base.cc fix.cc" bash lab/jspawn.sh 20
+fx2 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=525ff29b196ea99515209874b019462fb5ef5128" JS_ARMS="base.nostorm fix.nostorm base.trap fix.trap base.trap.fork fix.trap.fork base.cc fix.cc" bash lab/jspawn.sh 20
+fx3 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=525ff29b196ea99515209874b019462fb5ef5128" JS_ARMS="base.nostorm fix.nostorm base.trap fix.trap base.trap.fork fix.trap.fork base.cc fix.cc" bash lab/jspawn.sh 20
+fx4 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=525ff29b196ea99515209874b019462fb5ef5128" JS_ARMS="base.nostorm fix.nostorm base.trap fix.trap base.trap.fork fix.trap.fork base.cc fix.cc" bash lab/jspawn.sh 20
+fx5 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=525ff29b196ea99515209874b019462fb5ef5128" JS_ARMS="base.nostorm fix.nostorm base.trap fix.trap base.trap.fork fix.trap.fork base.cc fix.cc" bash lab/jspawn.sh 20
+fx6 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=525ff29b196ea99515209874b019462fb5ef5128" JS_ARMS="base.nostorm fix.nostorm base.trap fix.trap base.trap.fork fix.trap.fork base.cc fix.cc" bash lab/jspawn.sh 20
+fx7 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=525ff29b196ea99515209874b019462fb5ef5128" JS_ARMS="base.nostorm fix.nostorm base.trap fix.trap base.trap.fork fix.trap.fork base.cc fix.cc" bash lab/jspawn.sh 20
+fx8 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=525ff29b196ea99515209874b019462fb5ef5128" JS_ARMS="base.nostorm fix.nostorm base.trap fix.trap base.trap.fork fix.trap.fork base.cc fix.cc" bash lab/jspawn.sh 20
+cl1 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=525ff29b196ea99515209874b019462fb5ef5128" JS_ARMS="basec.trap fixc.trap basec.nostorm fixc.nostorm" bash lab/jspawn.sh 20
+cl2 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=525ff29b196ea99515209874b019462fb5ef5128" JS_ARMS="basec.trap fixc.trap basec.nostorm fixc.nostorm" bash lab/jspawn.sh 20
+xd1 JS_EXTRA="xdiag=d51c941a6c5a55cc505a18610acdc11e6ac9cfc3" JS_ARMS="xdiag.nostorm xdiag.nostorm1 xdiag.nostorm.xint xdiag.cc" bash lab/jspawn.sh 20
+xd2 JS_EXTRA="xdiag=d51c941a6c5a55cc505a18610acdc11e6ac9cfc3" JS_ARMS="xdiag.nostorm xdiag.nostorm1 xdiag.nostorm.xint xdiag.cc" bash lab/jspawn.sh 20
