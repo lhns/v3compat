@@ -1244,7 +1244,10 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   **[measured]** (run 46645037081): #33's claimant re-raises the signal from DynamoRIO's syscall.
 - **signalfd and a signal the kernel keeps pending** (`fork-signal-deviations`): DynamoRIO emulates signalfd from its
   own queue, so a blocked signal the app ignores (kept pending in the kernel since #38) and a blocked SIGCHLD at its
-  default do not reach a signalfd; `test/sig_ign.c signalfd` checks both, natively only.
+  default do not reach a signalfd, and its pipe takes a signal on arrival, so one nobody reads no longer runs the
+  handler at the unblock. `test/sig_ign.c signalfd` fixes the pass criterion, natively only: under DynamoRIO
+  (b4264d09) 10 of its checks fail (blocked-, read-, unread-dfl-, other-thread- and siginfo-). The fix is a kernel
+  signalfd in the fork (decided; after the vkill gate).
 - **One `regstress sig jit` SIGSEGV** under the client in CI on the rebased fork (0.28 s in, no core), not reproduced:
   0 of 1,000 on it and 0 of 1,000 on `8029afd`, on EPYC 7763, 9V45, 9V74 and Xeon 8573C, 6973P **[measured]**.
 - **The exit synch's loop limit** (being fixed, `fork-exit-synch-limit`). `synch_with_all_threads()` gives up after
