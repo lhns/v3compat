@@ -89,8 +89,9 @@ for i in $(seq $N); do for arm in $ARMS; do
       if [ -z "${cores[$k]}" ]; then cores[$k]=1; zstd -q -T0 -3 $c -o lab-out/err/$arm.$i.core.zst; fi
     fi
   fi
-  # Lab-only fork prints (@@ lines), from every run: the first 40 of each.
+  # Lab-only fork prints (@@ lines), from every run: the first 40 of each, and of a bad run its @@V and @@S lines too.
   grep -a '^@@' $d/err | head -40 | sed "s/^/$arm.$i rc=$rc /" >> lab-out/at.txt
+  [ "$rc" != "$want" ] && grep -a '^@@[VS]' $d/err | tail -200 | sed "s/^/$arm.$i rc=$rc tail /" >> lab-out/at.txt
   pkill -9 -s $pid 2>/dev/null; sudo rm -f $CD/core.*; rm -rf $d
 done; done
 for k in "${!runs[@]}"; do echo "RESULT jspawn $k: ${bad[$k]:-0} of ${runs[$k]} bad (hang ${hangs[$k]:-0}; spawns ${spawns[$k]:-0}; spawn errors ${errs[$k]:-0}; codes:${codes[$k]})"; done | sort
