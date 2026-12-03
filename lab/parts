@@ -10,3 +10,5 @@ bt1 bash lab/segv.sh bt 300 2
 cl1 bash lab/segv.sh client 300 a
 clt1 bash lab/segv.sh client 300 ta -enable_traces
 clt2 bash lab/segv.sh client 300 tb -enable_traces
+# The client with traces on against the plain pin (no lab patch): the client-exposure answer without the poison build.
+clp1 FORK=b4264d096fad6dc18edf47041dbc46a233ca58ea bash lab/segv.sh client 300 tp -enable_traces
