@@ -4,7 +4,7 @@
 # empty client; rel: release with -stderr_mask 15 (internal errors printed).
 cd "$(dirname "$0")/.." || exit 1
 grep -m1 "model name" /proc/cpuinfo
-FORK=${FORK:-fcf363f87f2c80d64f4f7218106731c0be62c590}
+FORK=${FORK:-1f089b6f7b414b22cfcbef8241191061e3fa88eb}  # lab-vmpoison on the fork
 mkdir -p lab-out/keep
 b() { # b NAME CMAKEFLAGS
   [ -x /tmp/dr-$1/bin64/drrun ] && return 0
@@ -43,7 +43,7 @@ bt) b rel "-DDEBUG=OFF" || exit 1; D=/tmp/dr-rel/lib64/release/libdynamorio.so.d
       p=$!; t=0
       while kill -0 $p 2>/dev/null && [ $t -lt 300 ]; do grep -q "Received SIG" /tmp/b.err && break; sleep 0.2; t=$((t+1)); done
       if grep -q "Received SIG" /tmp/b.err; then
-        sleep 1; got=$((got+1)); echo "=== crash $got (run $i)"; grep -v "^WARNING: cannot" /tmp/b.err | head -12
+        sleep 1; got=$((got+1)); echo "=== crash $got (run $i)"; grep -v "^WARNING: cannot\|does not appear" /tmp/b.err | head -12
         pid=$(pgrep -n regstress); base=$(grep -oE 'Base: 0x[0-9a-f]+' /tmp/b.err | head -1 | cut -d' ' -f2)
         pc=$(grep -oE 'at pc 0x[0-9a-f]+' /tmp/b.err | head -1 | cut -d' ' -f3); tid=$(grep -oE 'in thread [0-9]+' /tmp/b.err | head -1 | cut -d' ' -f3)
         sp=$(grep -oE 'esp=0x[0-9a-f]+' /tmp/b.err | head -1 | cut -d= -f2); bp=$(grep -oE 'ebp=0x[0-9a-f]+' /tmp/b.err | head -1 | cut -d= -f2)
@@ -68,6 +68,13 @@ client) # the client at high counts, messages on: immune or lucky? Built against
      b rel "-DDEBUG=OFF" || exit 1
      cmake -S . -B /tmp/bfx -DV3COMPAT_DR_ROOT=/tmp/dr-rel >/dev/null && cmake --build /tmp/bfx -j >/dev/null || { echo "RESULT client build failed"; exit 1; }
      V3COMPAT_DR_OPTS="-stderr_mask 15 $4" run client-$3 $2 120 /tmp/bfx/inst/bin/v3compat-run -- /tmp/bfx/test/regstress 8 3 fmajit sig ;;
+vmp) # DynamoRIO alone, traces on: every failure's poison report and crash line.
+    b rel "-DDEBUG=OFF" || exit 1; bad=0
+    for i in $(seq $2); do
+      timeout -s KILL 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err; rc=$?
+      [ $rc = 0 ] && continue; bad=$((bad+1)); echo "--- run $i rc=$rc"; grep -E "VMPOISON|internal crash|Received SIG" /tmp/s.err | head -4
+    done
+    echo "RESULT segv vmp: $bad of $2 bad; poison reports: see VMPOISON lines" ;;
 tr) # DynamoRIO alone, traces on (default) and off, interleaved.
     b rel "-DDEBUG=OFF" || exit 1; on=0; off=0
     for i in $(seq $2); do
