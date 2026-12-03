@@ -1,19 +1,19 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# jspawn arms on main 5bcbe6d (pin b4264d09): a storm for a whole run with SIGTERM handled (trap), and storm variants on DynamoRIO alone.
-tr1 JS_ARMS="native.trap dr.trap dr.trap.fork null.trap client.trap" bash lab/jspawn.sh 25
-tr2 JS_ARMS="native.trap dr.trap dr.trap.fork null.trap client.trap" bash lab/jspawn.sh 25
-tr3 JS_ARMS="native.trap dr.trap dr.trap.fork null.trap client.trap" bash lab/jspawn.sh 25
-tr4 JS_ARMS="native.trap dr.trap dr.trap.fork null.trap client.trap" bash lab/jspawn.sh 25
-tr5 JS_ARMS="native.trap dr.trap dr.trap.fork null.trap client.trap" bash lab/jspawn.sh 25
-tr6 JS_ARMS="native.trap dr.trap dr.trap.fork null.trap client.trap" bash lab/jspawn.sh 25
-sv1 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
-sv2 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
-sv3 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
-sv4 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
-sv5 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
-sv6 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
-sv7 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
-sv8 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
-sv9 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
-sv10 JS_ARMS="native dr dr.storm.fork dr.storm.vfork dr.storm.xint dr.idle dr.nostorm" bash lab/jspawn.sh 40
+# Java spawning without signals (nostorm) on main 5bcbe6d (pin b4264d09), per arm; trap with its storm from Spawn's ready; the lab-only fork print branch.
+ns1 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
+ns2 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
+ns3 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
+ns4 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
+ns5 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
+ns6 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
+ns7 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
+ns8 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
+ns9 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
+ns10 JS_ARMS="dr.nostorm client.nostorm null.nostorm dr.nostorm.fork dr.nostorm.vfork dr.nostorm.xint dr.nostorm.tier1 dr.nostorm1 dr.c" bash lab/jspawn.sh 40
+tp1 JS_ARMS="native.trap dr.trap dr.trap.fork" bash lab/jspawn.sh 20
+tp2 JS_ARMS="native.trap dr.trap dr.trap.fork" bash lab/jspawn.sh 20
+dg1 JS_EXTRA=diag=a4c5f81c42f5a3febf464f709200e506278bf6b3 JS_ARMS="diag.nostorm dr.nostorm" bash lab/jspawn.sh 50
+dg2 JS_EXTRA=diag=a4c5f81c42f5a3febf464f709200e506278bf6b3 JS_ARMS="diag.nostorm dr.nostorm" bash lab/jspawn.sh 50
+dg3 JS_EXTRA=diag=a4c5f81c42f5a3febf464f709200e506278bf6b3 JS_ARMS="diag.nostorm dr.nostorm" bash lab/jspawn.sh 50
+dg4 JS_EXTRA=diag=a4c5f81c42f5a3febf464f709200e506278bf6b3 JS_ARMS="diag.nostorm dr.nostorm" bash lab/jspawn.sh 50
