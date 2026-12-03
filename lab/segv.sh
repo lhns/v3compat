@@ -2,16 +2,17 @@
 # segv.sh MODE RUNS: regstress 8 3 fmajit sig failing under DynamoRIO alone and the empty client. Builds the fork at
 # $FORK (release and debug) and runs it there, keeping each failure's stderr. MODE dbg: debug build, DR alone and the
 # empty client; rel: release with -stderr_mask 15 (internal errors printed).
-cd "$(dirname "$0")/.." || exit 1
+cd "$(dirname "$0")/.." || { echo "RESULT broken: no repo root"; exit 1; }
 grep -m1 "model name" /proc/cpuinfo
 FORK=${FORK:-b367b04d8d39198199b9d54b5b5cde36e033f32a}  # lab-vmpoison on the fork (head b4264d09 + poison)
 mkdir -p lab-out/keep
-b() { # b NAME CMAKEFLAGS
+b() { # b NAME CMAKEFLAGS. A failure prints a RESULT line: lab.yml pipes through grep, so an exit code alone shows green.
   [ -x /tmp/dr-$1/bin64/drrun ] && return 0
-  rm -rf /tmp/src-$1; git clone -q https://github.com/lhns/dynamorio /tmp/src-$1 && git -C /tmp/src-$1 checkout -q $FORK || return 1
-  git -C /tmp/src-$1 submodule update -q --init --depth 1 third_party/elfutils || return 1
-  cmake -S /tmp/src-$1 -B /tmp/b-$1 -DCMAKE_ASM_COMPILER=as -DCMAKE_INSTALL_PREFIX=/tmp/dr-$1 -DBUILD_DOCS=OFF -DBUILD_TESTS=OFF \
-    -DBUILD_SAMPLES=OFF -DBUILD_CLIENTS=OFF $2 >/dev/null && cmake --build /tmp/b-$1 --target install -j$(nproc) >/dev/null
+  { rm -rf /tmp/src-$1; git clone -q https://github.com/lhns/dynamorio /tmp/src-$1 && git -C /tmp/src-$1 checkout -q $FORK &&
+    git -C /tmp/src-$1 submodule update -q --init --depth 1 third_party/elfutils &&
+    cmake -S /tmp/src-$1 -B /tmp/b-$1 -DCMAKE_ASM_COMPILER=as -DCMAKE_INSTALL_PREFIX=/tmp/dr-$1 -DBUILD_DOCS=OFF -DBUILD_TESTS=OFF       -DBUILD_SAMPLES=OFF -DBUILD_CLIENTS=OFF $2 && cmake --build /tmp/b-$1 --target install -j$(nproc); } >/tmp/b-$1.log 2>&1 &&
+    [ -x /tmp/dr-$1/bin64/drrun ] && return 0
+  tail -20 /tmp/b-$1.log; echo "RESULT broken: DynamoRIO $1 build of $FORK failed"; return 1
 }
 run() { # run NAME RUNS TIMEOUT cmd...
   n=$1; N=$2; T=$3; shift 3; bad=0; codes=""
@@ -24,11 +25,12 @@ run() { # run NAME RUNS TIMEOUT cmd...
 }
 RS=build/test/regstress
 case $1 in
-dbg) b dbg "-DDEBUG=ON -DINTERNAL=ON" || { echo "RESULT build failed"; exit 1; }
-     cmake -S lab/nullclient -B /tmp/null-dbg -DDynamoRIO_DIR=/tmp/dr-dbg/cmake >/dev/null && cmake --build /tmp/null-dbg >/dev/null
+dbg) b dbg "-DDEBUG=ON -DINTERNAL=ON" || exit 1
+     cmake -S lab/nullclient -B /tmp/null-dbg -DDynamoRIO_DIR=/tmp/dr-dbg/cmake >/dev/null && cmake --build /tmp/null-dbg >/dev/null ||
+       { echo "RESULT broken: null client build failed"; exit 1; }
      run dbg-dr $2 300 /tmp/dr-dbg/bin64/drrun -debug -no_enable_reset -no_ignore_syscalls -- $RS 8 3 fmajit sig
      run dbg-null $2 300 /tmp/dr-dbg/bin64/drrun -debug -no_enable_reset -no_ignore_syscalls -c /tmp/null-dbg/libnull.so -- $RS 8 3 fmajit sig ;;
-rel) b rel "-DDEBUG=OFF" || { echo "RESULT build failed"; exit 1; }
+rel) b rel "-DDEBUG=OFF" || exit 1
      run rel-dr $2 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- $RS 8 3 fmajit sig ;;
 esac
 # sym: symbolize the crash PCs seen (link addresses); bt: rerun until a crash pauses, then gdb backtraces of the
@@ -67,7 +69,8 @@ for t in gdb.selected_inferior().threads():
 client) # the client at high counts, messages on: immune or lucky? Built against the fork at $FORK (the pin lacks the
      # flush-synch fix, so fmajit sig hangs there). $4: extra DR options, e.g. -enable_traces.
      b rel "-DDEBUG=OFF" || exit 1
-     cmake -S . -B /tmp/bfx -DV3COMPAT_DR_ROOT=/tmp/dr-rel >/dev/null && cmake --build /tmp/bfx -j >/dev/null || { echo "RESULT client build failed"; exit 1; }
+     { cmake -S . -B /tmp/bfx -DV3COMPAT_DR_ROOT=/tmp/dr-rel && cmake --build /tmp/bfx -j; } >/tmp/bfx.log 2>&1 && [ -x /tmp/bfx/inst/bin/v3compat-run ] ||
+       { tail -20 /tmp/bfx.log; echo "RESULT broken: client build against $FORK failed"; exit 1; }
      V3COMPAT_DR_OPTS="-stderr_mask 15 $4" run client-$3 $2 120 /tmp/bfx/inst/bin/v3compat-run -- /tmp/bfx/test/regstress 8 3 fmajit sig ;;
 vmp) # DynamoRIO alone, traces on: every failure's poison report and crash line.
     b rel "-DDEBUG=OFF" || exit 1; bad=0
