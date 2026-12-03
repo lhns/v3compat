@@ -23,7 +23,9 @@
 
 struct args { uint64_t flags, pidfd, child_tid, parent_tid, exit_signal, stack, stack_size, tls; };
 
-static volatile int in_vfork, child_tid, handled, stop_req, stop_ack, use_handler;
+/* stop_req and stop_ack hold the run's number (from 1), not a flag: a flag the parent clears and the next child sets
+ * again can be missed by the sender, which then waits for a clear while the child waits for an ack (a hang). */
+static volatile int in_vfork, child_tid, handled, run_no, stop_req, stop_ack, use_handler;
 static char *const targv[] = {"true", 0};
 static char *const tenv[] = {0};
 
@@ -35,8 +37,8 @@ static __attribute__((noreturn)) void child(void) {
     long r;
     for (volatile int i = 0; i < 20000; i++) {}
     if (use_handler) {
-        __atomic_store_n(&stop_req, 1, __ATOMIC_RELEASE);
-        while (!__atomic_load_n(&stop_ack, __ATOMIC_ACQUIRE)) __builtin_ia32_pause();
+        __atomic_store_n(&stop_req, run_no, __ATOMIC_RELEASE);
+        while (__atomic_load_n(&stop_ack, __ATOMIC_ACQUIRE) != run_no) __builtin_ia32_pause();
         /* Standard signals do not queue: wait until none is pending, so each one sent is handled before the exec. */
         for (long i = 0; i < 50000000; i++) {
             unsigned long pend = 0;
@@ -80,11 +82,14 @@ static pid_t sys_vfork(void) {
 static void *sender(void *a) {
     (void)a;
     for (;;) {
+        /* No sends while a stop is requested. The parent clears the child's id before the request, so read the
+         * request first: an id read after it is never the exec'ed child's. */
+        int r = __atomic_load_n(&stop_req, __ATOMIC_ACQUIRE);
         int t = __atomic_load_n(&child_tid, __ATOMIC_ACQUIRE);
         if (t < 0) return 0;
-        if (__atomic_load_n(&stop_req, __ATOMIC_ACQUIRE)) {
-            __atomic_store_n(&stop_ack, 1, __ATOMIC_RELEASE);
-            while (__atomic_load_n(&stop_req, __ATOMIC_ACQUIRE)) __builtin_ia32_pause();
+        if (r) {
+            __atomic_store_n(&stop_ack, r, __ATOMIC_RELEASE);
+            __builtin_ia32_pause();
             continue;
         }
         if (t > 0) kill(t, SIGTERM);
@@ -106,7 +111,8 @@ int main(int argc, char **argv) {
     if (sigaction(SIGTERM, &sa, 0)) return 2;
     if (pthread_create(&s, 0, sender, 0)) return 2;
     for (int i = 0; i < runs; i++) {
-        handled = stop_ack = 0;
+        handled = 0;
+        run_no = i + 1;
         if (by_vfork) __atomic_store_n(&in_vfork, 1, __ATOMIC_RELEASE);
         pid_t c = by_vfork ? sys_vfork() : clone3_vfork();
         __atomic_store_n(&in_vfork, 0, __ATOMIC_RELEASE);
