@@ -4,7 +4,7 @@
 # empty client; rel: release with -stderr_mask 15 (internal errors printed).
 cd "$(dirname "$0")/.." || { echo "RESULT broken: no repo root"; exit 1; }
 grep -m1 "model name" /proc/cpuinfo
-FORK=${FORK:-1eeb1ac7f3514f5708834934ccf0110a742c8bee}  # lab-vmpoison on the fork: b4264d09 + -lab_poison 1|2
+FORK=${FORK:-e6c45a8db01ddd5bfd8e16b2bc6fea913498e971}  # lab-vmpoison on the fork: b4264d09 + -lab_poison 1|2
 mkdir -p lab-out/keep
 b() { # b NAME CMAKEFLAGS. A failure prints a RESULT line: lab.yml pipes through grep, so an exit code alone shows green.
   [ -x /tmp/dr-$1/bin64/drrun ] && return 0
