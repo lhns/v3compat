@@ -32,9 +32,11 @@ symarg() { # pid: gdb's add-symbol-file for libdynamorio's debug file at its loa
   lib=$(awk '/libdynamorio.so/ {print $6; exit}' /proc/$1/maps 2>/dev/null)
   [ -n "$base" ] && [ -f "$lib.debug" ] && echo "-ex \"add-symbol-file $lib.debug -o $(printf '0x%x' $((0x$base - 0x71000000)))\""
 }
-gdbdump() { # pid cmds...: gdb with DynamoRIO's symbols, the lock table, then cmds
-  local p=$1 s; shift; s=$(symarg $p)
-  eval timeout 90 gdb -q -batch -p $p $s -x $LOCKS "$@" 2>&1 | grep -vE '^(\[New LWP|Reading symbols|warning:)' | head -3000
+gdbdump() { # pid cmds...: gdb with DynamoRIO's symbols, the lock table (one -ex each: a missing symbol skips only
+  # its line), then cmds
+  local p=$1 s l=""; shift; s=$(symarg $p)
+  while read -r c; do l="$l -ex '$c'"; done < $LOCKS
+  eval timeout 90 gdb -q -batch -p $p $s $l "$@" 2>&1 | grep -vE '^(\[New LWP|Reading symbols|warning:)' | head -3000
 }
 # Name the rwlocks once on a live run: their addresses and low 20 bits.
 ( TE_STAMP= exec ${RUN[dr]} /tmp/te_sig 64 5000 post segv >/dev/null 2>&1 ) & lp=$!
