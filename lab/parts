@@ -1,13 +1,5 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# The fork fix (fix-vfork-execve-flushtime bf38f840, its per-thread field initialized) against its base d4c96bd9,
-# interleaved: Java without signals, the C reproducer with code churn, both under the client too. The trap storm's
-# crash (on both): to the JVM only, the C version, the VFORK launch.
-fb1 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=bf38f84004f91f0af986e16e5a3e6b340c15b41f" JS_ARMS="base.nostorm fix.nostorm base.cc fix.cc basec.cc fixc.cc" bash lab/jspawn.sh 20
-fb2 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=bf38f84004f91f0af986e16e5a3e6b340c15b41f" JS_ARMS="base.nostorm fix.nostorm base.cc fix.cc basec.cc fixc.cc" bash lab/jspawn.sh 20
-fb3 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=bf38f84004f91f0af986e16e5a3e6b340c15b41f" JS_ARMS="base.nostorm fix.nostorm base.cc fix.cc basec.cc fixc.cc" bash lab/jspawn.sh 20
-fb4 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=bf38f84004f91f0af986e16e5a3e6b340c15b41f" JS_ARMS="base.nostorm fix.nostorm base.cc fix.cc basec.cc fixc.cc" bash lab/jspawn.sh 20
-fb5 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=bf38f84004f91f0af986e16e5a3e6b340c15b41f" JS_ARMS="base.nostorm fix.nostorm base.cc fix.cc basec.cc fixc.cc" bash lab/jspawn.sh 20
-fb6 JS_EXTRA="base=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=bf38f84004f91f0af986e16e5a3e6b340c15b41f" JS_ARMS="base.nostorm fix.nostorm base.cc fix.cc basec.cc fixc.cc" bash lab/jspawn.sh 20
-tr1 JS_EXTRA="fix=bf38f84004f91f0af986e16e5a3e6b340c15b41f" JS_ARMS="native.ct fix.ct fix.trap fix.trapp fix.trap.vfork" bash lab/jspawn.sh 10
-tr2 JS_EXTRA="fix=bf38f84004f91f0af986e16e5a3e6b340c15b41f" JS_ARMS="native.ct fix.ct fix.trap fix.trapp fix.trap.vfork" bash lab/jspawn.sh 10
+# The fix with a lab-only print (fork lab-jspawn-xdiag 65ef16da): decrements a hidden vfork child would have made.
+xd1 JS_EXTRA="xdiag=65ef16daaf7226ce7400288024eb4e90742af5dc" JS_ARMS="xdiag.nostorm xdiag.cc xdiag.nostorm.xint" bash lab/jspawn.sh 10
+xd2 JS_EXTRA="xdiag=65ef16daaf7226ce7400288024eb4e90742af5dc" JS_ARMS="xdiag.nostorm xdiag.cc xdiag.nostorm.xint" bash lab/jspawn.sh 10
