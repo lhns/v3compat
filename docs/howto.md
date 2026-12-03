@@ -142,7 +142,11 @@ A rating needs a verdict quoted from a PR, the plan, the changelog or an ADR; `c
   `regc` under the client and `regd` on DynamoRIO alone (modes `jit`: code generated and unmapped, `sig`: async
   signals, `idle`), `sig` (8 threads, signals and code churn), `short` (many 1-second runs, for start and exit
   races), `xlsig` (SIGSTKFLT sent with `kill` at emulated instructions), `duck` (duckdb's mixed query against native
-  hashes). The torn exit lab (`segv`) is `regstress jit` on 9V45 only.
+  hashes). `fmajit` (in `regc` only, 8 threads; DynamoRIO alone fails it in about 1 run in 10, docs/plan.md) runs the scalar FMA sites in code each thread remaps every 64
+  iterations: it passes with the flush fix (3.4-3.9 s at 8 threads, 3.5-4.3 s at 12), but it is a throughput test, as
+  block builds share one lock: many more threads, or costlier blocks, slow it down again.
+  `vkill` runs `vfork_kill` with kills from a thread of the process, strictly: each status 89 counts (#34's residual).
+  The torn exit lab (`segv`) is `regstress jit` on 9V45 only.
 - **DynamoRIO:** a *fragment* is translated code in the code cache: a *basic block* (bb), or a *trace* stitched from hot
   bbs. A *flush* removes fragments for a code range (a JIT writing code, an `munmap`); they are freed once every thread
   has passed a *synch point* (a safe spot outside the cache). A *cache reset* throws away the whole cache and relocates

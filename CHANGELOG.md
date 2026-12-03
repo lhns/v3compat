@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Fork pin `b4264d09` (lhns/dynamorio#33 to #41): exits and faults while a `vfork` child runs end as natively; a
+  SIGKILL the program sends its own `vfork` child no longer ends the process with 89; signals the program ignores are
+  dropped by the kernel (no EINTR, kept ignored across `execve`, no livelock under a storm of them); a child's SIGCHLD no
+  longer cuts a sleep or wait short; DynamoRIO alone and the empty client no longer hang at exit; flushes under code
+  churn no longer take minutes; a process dying of a signal no longer ends with status 0; threads that `vfork`
+  concurrently (`posix_spawn` from several threads, Java's process launcher) no longer end with a false 89, failed
+  children or a spurious `posix_spawn` error.
+- Exit status 89: another process killed a `vfork` child with SIGKILL while it held a DynamoRIO lock; nothing can then
+  run safely, so the process ends (a documented limit, owner 2026-12-01). A single SIGTERM or SIGINT from outside, and
+  a SIGKILL to the whole process group, end as natively.
+
 ## 0.1.0
 
 First release. The version comes from the tag (`v0.1.0`, passed to CMake as `V3COMPAT_VERSION`); it is not stored in the

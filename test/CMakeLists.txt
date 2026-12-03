@@ -85,6 +85,7 @@ shape(clone3 clone3.c)
 shape(vfork_sig vfork_sig.c)
 shape(vfork_exit vfork_exit.c)
 shape(vfork_kill vfork_kill.c)
+shape(vfork_sigign vfork_sigign.c)
 add_executable(selfprobe_nopie selfprobe.c)
 target_link_options(selfprobe_nopie PRIVATE -no-pie)
 target_compile_options(selfprobe_nopie PRIVATE -fno-pie)
@@ -299,6 +300,17 @@ foreach(k dyn static spie)
 endforeach()
 v3test(vfork-sig-native stdout-has PASS exit 0 -- $<TARGET_FILE:vfork_sig_static>)
 
+# A vfork child sent a signal it ignores or handles before its exec must not die of it.
+foreach(k dyn static spie)
+  foreach(m ign handler)
+    foreach(how clone3 vfork)
+      v3test(vfork-sigign-${m}-${how}-${k} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:vfork_sigign_${k}> 30 ${m} ${how})
+      set_tests_properties(vfork-sigign-${m}-${how}-${k} PROPERTIES TIMEOUT 60)
+    endforeach()
+  endforeach()
+endforeach()
+v3test(vfork-sigign-native stdout-has PASS exit 0 -- $<TARGET_FILE:vfork_sigign_static> 30 ign vfork)
+
 # A process ending while a thread waits in vfork must not wait for the child.
 foreach(k dyn static spie)
   v3test(vfork-exit-${k} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:vfork_exit_${k}> 3)
@@ -307,10 +319,23 @@ endforeach()
 v3test(vfork-exit-native stdout-has PASS exit 0 -- $<TARGET_FILE:vfork_exit_static> 3)
 add_test(NAME vfork-exit-load COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/vfork_exit_load.sh" ${RUN} $<TARGET_FILE:vfork_exit_dyn> 60)
 set_tests_properties(vfork-exit-load PROPERTIES TIMEOUT 200)
-# vfork children SIGKILLed at any point, in their thread init too: the parent goes on, or ends cleanly if one
-# died holding a DynamoRIO lock, never hangs or crashes.
+# vfork children SIGKILLed at any point, in their thread init too: the parent goes on. Killed from another process,
+# one that died holding a DynamoRIO lock may end the process cleanly (status 89), never hang or crash it.
 add_test(NAME vfork-kill COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/vfork_kill.sh" ${RUN} $<TARGET_FILE:vfork_kill_dyn> 50)
 set_tests_properties(vfork-kill PROPERTIES TIMEOUT 60)
+# A process ending, by a fault or an exit, while a vfork child shares its memory: native's status, the child unharmed.
+add_executable(group_end group_end.c)
+target_link_libraries(group_end PRIVATE pthread)
+add_test(NAME vfork-group-end COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/vfork_group_end.sh" ${RUN} $<TARGET_FILE:group_end> 5)
+add_test(NAME vfork-group-end-native COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/vfork_group_end.sh" env $<TARGET_FILE:group_end> 5)
+set_tests_properties(vfork-group-end vfork-group-end-native PROPERTIES TIMEOUT 200 RESOURCE_LOCK group_end)
+# Threads starting programs with posix_spawn at once, as Java does: every child exits 0 and posix_spawn never fails
+# (a peer's vfork freed a child still in its exec; a restarted wait4 ran again for a reaped child).
+add_executable(spawn_mt spawn_mt.c)
+target_link_libraries(spawn_mt PRIVATE pthread)
+v3test(spawn-mt stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:spawn_mt> 16 3)
+v3test(spawn-mt-native stdout-has PASS exit 0 -- $<TARGET_FILE:spawn_mt> 16 3)
+set_tests_properties(spawn-mt spawn-mt-native PROPERTIES TIMEOUT 60)
 # vfork-like syscalls that fail: the lock DynamoRIO takes for a vfork child must be given back without one.
 add_executable(vfork_fail vfork_fail.c)
 target_link_libraries(vfork_fail PRIVATE pthread)
@@ -338,6 +363,28 @@ foreach(m fork vfork)
   set_tests_properties(sigchld-exit-${m} PROPERTIES TIMEOUT 120)
 endforeach()
 v3test(sigchld-exit-native stdout-has PASS exit 0 -- $<TARGET_FILE:sigchld_exit> 300)
+
+# A signal the app ignores: the kernel drops it as natively (no EINTR, kept ignored across execve, kept pending while
+# blocked), and a storm of it does not starve the thread it is sent to (docs/plan.md).
+add_executable(sig_ign sig_ign.c)
+target_link_libraries(sig_ign PRIVATE pthread)
+v3test(sig-ign stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:sig_ign>)
+v3test(sig-ign-native stdout-has PASS exit 0 -- $<TARGET_FILE:sig_ign> signalfd)
+add_executable(ign_storm ign_storm.c)
+target_link_libraries(ign_storm PRIVATE pthread)
+v3test(ign-storm stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:ign_storm>)
+set_tests_properties(ign-storm PROPERTIES TIMEOUT 60)
+# A child's SIGCHLD at its default must not end a blocking syscall; one whose timeout a restart would not keep ends
+# within it (docs/plan.md).
+add_executable(sig_eintr sig_eintr.c)
+target_link_libraries(sig_eintr PRIVATE pthread)
+v3test(sig-eintr stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:sig_eintr>)
+v3test(sig-eintr-native stdout-has PASS exit 0 -- $<TARGET_FILE:sig_eintr>)
+# One SIGTERM or SIGINT from another process to a vfork child or to its process group, and SIGKILL to the group:
+# native's status, never 89.
+add_executable(vfork_outside vfork_outside.c)
+add_test(NAME vfork-outside COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/vfork_outside.sh" ${RUN} $<TARGET_FILE:vfork_outside> 3)
+set_tests_properties(vfork-outside PROPERTIES TIMEOUT 300)
 
 # close_range up to INT_MAX or ~0U (CPython's close_fds, closefrom()): DynamoRIO visited every fd in the range.
 add_executable(close_range close_range.c)
