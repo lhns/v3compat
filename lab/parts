@@ -1,9 +1,6 @@
-# One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
-# /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# #34's residual on the pin b4264d09: vfork children SIGKILLed by a thread of the process, strict (any 89 bad),
-# 3 x 100 runs of each of the three vkill variants. signalfd (test/sig_ign.c signalfd): which of native, the client,
-# DynamoRIO alone and the empty client lose a kernel-pending signal.
-vk1 bash lab/stress.sh vkill 100
-vk2 bash lab/stress.sh vkill 100
-vk3 bash lab/stress.sh vkill 100
-sfd bash lab/sfd.sh 20
+vd1 bash lab/stress.sh vk300 200
+vd2 bash lab/stress.sh vk300 200
+vd3 bash lab/stress.sh vk300 200
+vd4 bash lab/stress.sh vk300 200
+vd5 bash lab/stress.sh vk300 200
+vd6 bash lab/stress.sh vk300 200

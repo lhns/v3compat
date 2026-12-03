@@ -14,6 +14,7 @@ regd) for k in "jit" "sig" "sig jit"; do loop regd "$2" 60 $DRRUN -no_enable_res
 short) loop short $2 60 $RUN $RS 8 1 sig jit ;;
 # vfork children SIGKILLed by a thread of the process, strict: any status 89 counts (#34's residual, plan Open items).
 vkill) for k in "300" "300 zero" "5"; do loop vkill "$2" 60 $RUN build/test/vfork_kill_dyn $k; done ;;
+vk300) loop vkill "$2" 60 $RUN build/test/vfork_kill_dyn 300 ;;
 duck)
   img='duckdb/duckdb:2.0.0@sha256:453caf4f1c445ee8363acaa6cd383751396d2eae0d02f362ada64d87267a4221'
   docker pull -q "$img" >/dev/null; c=$(docker create "$img"); docker cp "$c:/duckdb" ./duckdb 2>/dev/null; docker rm "$c" >/dev/null
