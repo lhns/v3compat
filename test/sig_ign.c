@@ -5,6 +5,9 @@
  * - blocked-later: SIGUSR2 ignored and blocked, SIGCHLD at its default and blocked: raised, a handler set before
  *   the unblock runs. With the argument signalfd, first a signalfd must read it too: DynamoRIO's signalfd emulation
  *   does not see a signal the kernel keeps pending (docs/plan.md, Open items), so ctest leaves that check out.
+ *   With signalfd, read-*: a signal read from a signalfd is consumed, no handler runs for it once unblocked;
+ *   unread-*: one a signalfd could read but nobody does still runs the handler once unblocked, the fd open or
+ *   closed first; fd-open-*: an open signalfd changes neither eintr nor exec ignored (SIGTERM blocked there).
  * - exec: SIGTERM ignored across an execve of ourselves: the new image still ignores it. */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -64,6 +67,54 @@ static void blocked_later(int sig, void (*action)(int), const char *what) {
     signal(sig, SIG_DFL);
 }
 
+/* A signal read from a signalfd is consumed: a handler set before the unblock does not run for it. */
+static void read_consumes(int sig, void (*action)(int), const char *what) {
+    char name[64];
+    sigset_t s;
+    sigemptyset(&s);
+    sigaddset(&s, sig);
+    sigprocmask(SIG_BLOCK, &s, 0);
+    signal(sig, action);
+    raise(sig);
+    int fd = signalfd(-1, &s, SFD_NONBLOCK);
+    struct pollfd p = {fd, POLLIN, 0};
+    struct signalfd_siginfo si;
+    int got = fd >= 0 && poll(&p, 1, 1000) == 1 && read(fd, &si, sizeof si) == sizeof si && (int)si.ssi_signo == sig;
+    caught = 0;
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_handler = on_sig;
+    sigaction(sig, &sa, 0);
+    sigprocmask(SIG_UNBLOCK, &s, 0);
+    snprintf(name, sizeof name, "read-%s consumed", what);
+    check(name, got && caught == 0);
+    if (fd >= 0) close(fd);
+    signal(sig, SIG_DFL);
+}
+
+/* A signal a signalfd could read but nobody reads stays pending: the handler set before the unblock runs. */
+static void unread(int sig, void (*action)(int), const char *what, int close_first) {
+    char name[64];
+    sigset_t s;
+    sigemptyset(&s);
+    sigaddset(&s, sig);
+    sigprocmask(SIG_BLOCK, &s, 0);
+    signal(sig, action);
+    int fd = signalfd(-1, &s, SFD_NONBLOCK);
+    raise(sig);
+    if (close_first && fd >= 0) close(fd);
+    caught = 0;
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_handler = on_sig;
+    sigaction(sig, &sa, 0);
+    sigprocmask(SIG_UNBLOCK, &s, 0);
+    snprintf(name, sizeof name, "unread-%s%s handler", what, close_first ? " closed" : "");
+    check(name, fd >= 0 && caught == sig);
+    if (!close_first && fd >= 0) close(fd);
+    signal(sig, SIG_DFL);
+}
+
 int main(int argc, char **argv) {
     with_signalfd = argc > 1 && !strcmp(argv[1], "signalfd");
     if (argc > 1 && !strcmp(argv[1], "exec-child")) {
@@ -109,6 +160,37 @@ int main(int argc, char **argv) {
      * before the unblock runs. SIGCHLD at its default, the same way. */
     blocked_later(SIGUSR2, SIG_IGN, "ign");
     blocked_later(SIGCHLD, SIG_DFL, "dfl-sigchld");
+    if (with_signalfd) {
+        read_consumes(SIGUSR2, SIG_IGN, "ign");
+        read_consumes(SIGCHLD, SIG_DFL, "dfl-sigchld");
+    }
+
+    if (with_signalfd) {
+        unread(SIGUSR2, SIG_IGN, "ign", 0);
+        unread(SIGUSR2, SIG_IGN, "ign", 1);
+        unread(SIGCHLD, SIG_DFL, "dfl-sigchld", 0);
+        unread(SIGCHLD, SIG_DFL, "dfl-sigchld", 1);
+        /* fd-open eintr: SIGTERM ignored, unblocked, a signalfd on it open. */
+        sigset_t ts;
+        sigemptyset(&ts);
+        sigaddset(&ts, SIGTERM);
+        int fd = signalfd(-1, &ts, SFD_NONBLOCK);
+        stop = 0;
+        if (pthread_create(&t, 0, storm, &self)) return 2;
+        r = nanosleep(&d, 0);
+        check("fd-open eintr nanosleep", fd >= 0 && r == 0);
+        stop = 1;
+        pthread_join(t, 0);
+        /* fd-open exec: SIGTERM ignored and blocked, the signalfd open: the new image still ignores it. */
+        sigprocmask(SIG_BLOCK, &ts, 0);
+        fflush(stdout);
+        c = fork();
+        if (c == 0) { execl("/proc/self/exe", argv[0], "exec-child", (char *)0); _exit(127); }
+        r = waitpid(c, &st, 0);
+        check("fd-open exec ignored", r == c && WIFEXITED(st) && WEXITSTATUS(st) == 0);
+        sigprocmask(SIG_UNBLOCK, &ts, 0);
+        if (fd >= 0) close(fd);
+    }
 
     /* sigchld */
     signal(SIGCHLD, SIG_IGN);
