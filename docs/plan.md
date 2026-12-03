@@ -546,6 +546,39 @@ wrong statuses left are main's sleep returning early, before the fault (status 3
 of a sleep around a child's SIGCHLD, fixed since (#35, below). DynamoRIO's suite the same failures apart from known flakes (run
 46555716565).
 
+**Status 0 after a fault while threads start, fixed in the fork** (branch `fix-kill-exit-status`,
+[lhns/dynamorio#39](https://github.com/lhns/dynamorio/pull/39), merged as `b178dd10`). A thread dying of a core-dumping
+signal ended the process with `kill` to the whole process, then `exit_group(0)` should `kill` return. The kernel only
+queues a process-directed signal for whichever thread dequeues it; it does not end the group at once, so `kill` could
+return and the `exit_group(0)` win: status 0 for a process that died of SIGSEGV **[source]**. On Linux the signal now
+goes to the dying thread with `tkill`: unblocked and at its default action, it is taken as the syscall returns. Should
+it still not land, the exit on x64 is 128+sig, as `os_end_process_if_claimed` already does (32-bit x86 and other arches
+keep 0 there; v3compat ships x86-64 only). Seen since #32 on DynamoRIO with the empty client and since #33 under the
+client; `lab-exit-final` (run 46554032214) missed it, at 0 of 480 under the client on `45bfae0f` and `67401937`.
+`raise(SIGSEGV)` 150 ms in while 64 threads start (`te_sig 64 300 pre ksegv`), all arms interleaved in each job (lab
+`lab-ksegv`, run 46773639447; EPYC 7763, 9V45 x2, 9V74, Xeon 8573C, 6975P-C x3), status 0 under the client / the empty
+client **[measured]**:
+
+| arm | cores off, 330 runs | cores on, 80 runs |
+|---|---|---|
+| native | 0 | 0 |
+| `45bfae0f` (before #32) | 0 / 0 | 0 / 0 |
+| `67401937` (#32) | 0 / 5 | 0 / 1 |
+| `2d2b4bf3` (#31) | 0 / 1 | 0 / 1 |
+| `d9aa6c7e` (#33, the old pin) | 6 / 12 | 4 / 4 |
+| `fcf363f8` | 3 / 3 | 1 / 1 |
+| `b178dd10` (the fix) | 0 / 0 | 0 / 0 |
+
+Every other run ended with 139, apart from the empty client's hangs on `67401937`-`d9aa6c7e` (the exit without an exit
+event, fixed by #36 above; 0 on `fcf363f8` and the fix). The ctest `exit-fault-ksegv-pre` is this case and could fail
+about once in 70 runs on the old pin. It also ended the status 0 in the vfork "pre" cells on DynamoRIO alone and the
+empty client (`fork-vfork-bare-status0`): `exab` with a vfork child alive, 40 runs a cell (run 47136976558; EPYC 9V45,
+Xeon 6975P-C), status 0 in 5 and 10 of 160 runs on `d9aa6c7e`, 0 and 0 on `b4264d09` **[measured]**. DynamoRIO's suite,
+`fcf363f8` against the fix, release and debug on two runners each (run 46773699271): the same failures after reruns,
+except `client.attach-memory-dump-syscall-test` and `api.detach_signal`, each failing once on the fix side and 20 of 20
+passes on both sides in repeats; known flakes over 20 repeats, base against fix: `tool.drcachesim.windows-simple` 7 and
+12, `tool.drcacheoff.synch_attach` 5 and 3.
+
 **A vfork child SIGKILLed by the app, made safe in the fork** (lhns/dynamorio#34, `70686797`). Before a SIGKILL the app
 sends with `kill`, `tkill` or `tgkill` to a vfork child it watches, DynamoRIO now waits until the child holds none of
 its locks; from then on the child takes no new lock but waits for its death, and a child already in DynamoRIO's exit is
@@ -610,6 +643,39 @@ a thread faults with a vfork child alive: main woke early 31 times in 60 runs on
 suite the same failures apart from known flakes, `linux.syscall_pwait` included, which a first version broke (run
 46595996389).
 
+**Threads that vfork concurrently, fixed in the fork** (branch `fix-vfork-watch-stale`, lhns/dynamorio#40, `5c0922ad`).
+`cleanup_after_vfork_execve()` freed every vfork child marked as in `execve`, assuming no peer vfork could run
+meanwhile, but vfork suspends only the parent thread: another thread's vfork freed a child whose exec was still running,
+its dstack and DynamoRIO's copy of its environment **[source]**. A new child then got the same dstack and its locks
+counted for the old child's watch slot, found by stack pointer (a lab-only trace, run 46690682816: the old parent ended
+the process with 89 for a child that held nothing), and the old child's exec read freed memory (children exiting 255,
+hangs, an internal crash). A child is now left alone while its parent waits in vfork (`vfork_dstack_watched()`), so a
+watched dstack is never freed or reused; when all 8 watch slots are taken, nothing is freed while an unwatched child
+runs. `test/spawn_mt.c` (threads starting `/bin/true` with `posix_spawn` for 3 s, every child must exit 0), 15 runs an
+arm and cell on three jobs (lab `lab-jspawn89`, run 46772036992; EPYC 7763 x2, Xeon 6975P-C), bad runs of 45 at 4, 8 and
+16 threads **[measured]**: `d9aa6c7e` 33, 32, 16; `fcf363f8` 45, 43, 45 (mostly 89, also 255, 137 and a crash); the fix
+on each merge commit from `d9aa6c7e` to `fcf363f8` no 89, hang or crash at any thread count, natively 0. What remained
+on `fcf363f8` was #35's, below; before #35 the app's `waitpid` failing with EINTR. Java spawning from 4 threads under a
+SIGTERM storm (`jspawn`): 89 in 2 of 60 runs on `fcf363f8`, none with the fix. DynamoRIO's suite the same failures apart
+from known flakes (run 47108885445; `tool.drcachesim.TLB-threads` and `client.attach_test` repeated 30 times a side on
+four runners, run 47117360846: 7 and 10 of 120, 18 and 10).
+
+**A syscall #35 restarted, run again later from a pending signal, fixed in the fork** (branch `fix-eintr-stale-restart`,
+lhns/dynamorio#41, `b4264d09`). A signal arriving with the thread at a syscall in DynamoRIO's gencode makes
+`record_pending_signal()` fake the EINTR and queue the signal with the context to restart the syscall from (i#1145). #35
+restarts the syscall itself, but the pending signal kept that context: handled later at its default action, it put the
+thread back into the old syscall with the registers of then, wherever the thread had got to **[source]**. Threads
+looping on `posix_spawn` and `waitpid` under SIGCHLDs ran a `wait4` again for a reaped child, and its ECHILD came back
+through a stack slot that by then was `posix_spawn`'s: -1 with errno 10, after the pid of a child that ran fine was
+stored (glibc stores it only on success). A lab-only print showed the pending SIGCHLD's context at glibc's `wait4` while
+the thread was elsewhere (fork branch `diag-eintr-log2`). A restart now clears that context on the thread's pending
+signals; #35 restarts only when the app gets none of them. `spawn_mt` at 16 threads (lab `lab-eintr-diag`, runs
+47112975093 and 47116913461; EPYC 7763, Xeon 6975P-C x2, 8573C, EPYC 9V74) **[measured]**: 42 of 120 runs bad with #40
+alone, 0 of 120 with the fix, natively 0; none when `wait4` and `waitid` are not restarted. DynamoRIO's suite the same
+failures apart from known flakes (run 47124558121). On the pin `b4264d09` against `d9aa6c7e` (lab `lab-pin103`, run
+47136976558; Xeon 6975P-C x2, EPYC 7763): `spawn_mt` 0 of 135 runs bad at 4, 8 and 16 threads against 85 of 135,
+natively 0; `jspawn` 0 of 60 against one hang.
+
 **The exit without an exit event, fixed in the fork** (branch `fix-exit-synch-pr2`,
 [lhns/dynamorio#36](https://github.com/lhns/dynamorio/pull/36), merged as `2c382c17`). Without an exit event (DynamoRIO
 alone, an empty client) a release build set `dynamo_exited` unlocked, before any synch; the client's exit event made it
@@ -670,7 +736,7 @@ interleaved in each job (lab `lab-pin-final`, run 46678678059; EPYC 7763, 9V45, 
 - Exit status per fault kind (`exab`, 80 runs a cell under the client): with a vfork child alive 25 of 640 wrong on the
   old pin, 0 of 640; without one 0 and 4 of 960 (one each in `bus`, `ill`, `fpe` post and `ksegv` pre, the timing
   residual above). On DynamoRIO alone and the empty client (40 a cell): the old pin 68 of 800 wrong (hangs among
-  them), the new one 6, all `ksegv.pre.vfork` ending with status 0 (Open items).
+  them), the new one 6, all `ksegv.pre.vfork` ending with status 0 (fixed by #39, above).
 - `thread_exit` 64 and 1,000 threads on DynamoRIO alone and the empty client: 16 hangs of 288 runs on the old pin, 0;
   under the client 0 and 0 of 144.
 - With a vfork child alive: `te_sig` 4 of 80 wrong against 0, `group_end` 4 of 24 (a sleep woken early, 11 times) against
@@ -682,11 +748,18 @@ interleaved in each job (lab `lab-pin-final`, run 46678678059; EPYC 7763, 9V45, 
 - Regression set (`lab/regab.sh`, two jobs): the same as the old pin but `sigchld_exit` with fork children 2 of 40
   against 0 (3 of 100 each way over earlier rounds) and `segvpost` 0 of 40 against 2.
 - `jspawn` (Java spawning under a SIGTERM storm, 60 runs): the old pin 1 bad (89), the new one 5: three status 89 (the
-  false 89, Open items), a hang (the safepoint hang, Open items) and one JVM crash (SIGSEGV in C1 code with a wrong
+  false 89, fixed by #40), a hang (the safepoint hang, Open items) and one JVM crash (SIGSEGV in C1 code with a wrong
   register; seen before once in 60 runs with the vfork fixes combined, never on the old pin) **[measured]**.
 - Stress set, new pin only: duckdb 0 of 240, signal 0 of 1,300, short 0 of 4,500, reg/flags under the client 0 of
   1,360 with `fmajit sig`; on DynamoRIO alone 3 of 1,360 (two SIGSEGV and a hang, in the `fmajit sig` loop: not from #34-#38, Open items; `regd` no longer runs it).
 - DynamoRIO's suite the same failures apart from known flakes (run 46678869622).
+
+**The pin moved on to `b4264d09`** (#39 to #41) against `d9aa6c7e`, interleaved in each job (lab `lab-pin103`, run
+47136976558; Xeon 6975P-C x4, EPYC 7763 x2, 9V74, 9V45) **[measured]**: `exab` under the client, the `.pre.vfork` cells
+27 of 320 runs wrong against 0, the other cells 0 against 1 (`fpe.post` with the signal, the timing residual); on
+DynamoRIO alone and the empty client 67 and 71 runs wrong (status 0, 3 and hangs) against 4 and 6, all in `.post` cells
+(the timing residual, and one `segv.post` run killed after 60 s on DynamoRIO alone); `spawn_mt` 85 of 135 runs bad
+against 0; `jspawn` one hang in 60 runs against 0. Native 0 throughout.
 
 **Signals sent by `kill`, fixed in the fork** (branch `fix-kill-signal-hold`). DynamoRIO holds an asynchronous signal to
 the end of the fragment it interrupted, but not one it may not always delay (SIGXCPU, SIGSEGV, SIGABRT and others): sent by
@@ -1131,6 +1204,10 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   fix"). v3compat does not use static attach; ignore it on AVX-512 runners, compare base and fix.
 - **DynamoRIO's debug suite on EPYC 9V45**: debug builds print `<Unknown processor cache size>` and fail most tests on
   any commit. Use release there, or another runner, for the debug suite.
+- **`client.detach_test`** fails 20 of 20 on some debug runners on base and fix alike (EPYC 7763, run 47124558121;
+  earlier runs too).
+- **`tool.drcachesim.TLB-threads` and `linux.signal_pre_syscall`** flake on base and fix alike: `TLB-threads` 7 and 10
+  of 120 over four runners (run 47117360846), `signal_pre_syscall` 6 and 4, 6 and 7 of 20 (run 47124558121).
 - **`client.memory_dump_test`** (debug and release) fails or passes by the build directory's name: the dump's section-name
   hash is keyed on a buffer the maps iterator reuses, so `[vvar]` can take an earlier region's name. Compare base and
   fix built in the same directory name.
@@ -1148,34 +1225,19 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   clone cannot close it; robust locks and a native child until `exec` were not taken. A SIGKILL from a thread of the
   process is handled (#34, above), a SIGKILL to the whole process group ends it with 137 (0 of 75 otherwise), and since
   #38 a single SIGTERM or SIGINT from outside does not give 89 (0 of 240; 6 of 525 on the pin before) **[measured]**.
-- **Three defects not from #34-#38**, attributed over the fork's merge commits (`d9aa6c7e`, `2c382c17`, `543d9156`,
+- **Two defects not from #34-#38**, attributed over the fork's merge commits (`d9aa6c7e`, `2c382c17`, `543d9156`,
   `2b8d32f4`, `fcf363f8`, interleaved; runs 46714430966, 46716857720) **[measured]**:
   - A JVM crash under `jspawn` (Java spawning under a SIGTERM storm): 1 of 200 runs on the old pin, 4 of 1,000 on the
     other arms; one hs_err: SIGSEGV in C1 code, a register holding an unmapped address, not DynamoRIO's memory
     (`fork-jvm-crash-jspawn`). A crash in an earlier combined run (pc on a thread's stack in `Unsafe.park`) looked
-    different and is not pooled with it. The concurrent-vfork bug below may be behind it.
+    different and is not pooled with it. Concurrent vforks (#40, above) may have been behind it; on this pin 0 of 60
+    runs bad (run 47136976558), too few runs to close it.
   - `regstress 8 3 fmajit sig` on DynamoRIO alone and with the empty client: about 10% of runs on every arm (DynamoRIO
     alone 35-47 of 360, the empty client 10-32 of 360; status 255, SIGSEGV and runs past 60 s), 0 under the client. The
     cores: a SIGSEGV DynamoRIO sent itself (`si_code` 0), the pc on a `jmp` in anonymous memory, the code cache or
     gencode (`fork-fmajit-bare`). The stress set runs `fmajit` under the client only (`regc`).
-  - `ksegv.pre` without a vfork child: status 0 under the client in 1-5 of 100 runs on every arm, the old pin included
-    (`fork-vfork-bare-status0`, which is then not DynamoRIO-alone only). Possibly from the exit fix in `d9aa6c7e`
-    (#31, #33): lab `lab-exit-final` had `ksegv` pre 0 of 480 wrong on `45bfae0f` and `67401937`; being bisected.
-- **Threads that vfork concurrently: a false status 89, failed children and hangs** (`fork-vfork-false-89`, fork fix in
-  review: branch `fix-vfork-watch-stale`). `test/spawn_mt.c` (4 or 8 threads starting `/bin/true` with `posix_spawn`
-  for 3 s) fails 26 of 40 runs on the old pin and 39 of 40 on this one, mostly status 89, natively 0 **[measured]** (run
-  46701097526); Java spawning from 4 threads (`jspawn`) ends with 89 in 2-4 of 30 runs. `cleanup_after_vfork_execve()`
-  freed every vfork child marked as in `execve`, assuming no peer vfork could run meanwhile, but vfork suspends only the
-  parent thread: another thread's vfork freed a child whose exec was still running, its dstack and DynamoRIO's copy of
-  its environment **[source]**. A new child then got the same dstack and its locks counted for the old child's watch
-  slot (a lab-only trace, run 46690682816: the old parent ended the process for a child that held nothing), and the old
-  child's exec read freed memory. Possibly behind the JVM crash below.
 - **A SIGKILL from a thread of the process still gave 89 once** with #34 (1 of 84 runs bad, against 42 of 84 before),
   not reproduced in a ledger of 180 runs; the stress set's `vkill` counts it **[measured]**.
-- **Status 0 in the vfork "pre" cells on DynamoRIO alone and the empty client** (`fork-vfork-bare-status0`): a thread
-  faults while a vfork child is alive, natively 134 or 139; on DynamoRIO alone and with the empty client 2-6 of 30 runs
-  end with 0 (`ksegv.pre.vfork`, `abrt.pre.vfork`), on base and fix alike, never under the client (0 of 120)
-  **[measured]** (run 46645037081). Not attributed: the exit without an exit event, in the vfork window.
 - **The thread a core is dumped from in the vfork cells** (`fork-vfork-core-thread`): with a vfork child alive the
   status is native's but the core's thread is DynamoRIO's syscall (`dr:syscall_ready`, `dr:global_do_syscall_syscall`)
   in most runs, where natively it is the faulting thread (app code for SIGSEGV and SIGILL, libc for `abort`)

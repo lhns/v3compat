@@ -979,6 +979,23 @@ nodes:
   overview: false
   plain: "While a vfork child shared the memory, two threads ending the thread group could wait on each other, or leave the child stuck on a DynamoRIO lock; the group is now ended only once its other threads are gone. A sleep returning early around a child's SIGCHLD is a separate bug."
 
+- id: "fork-kill-exit-status"
+  title: "Status 0 after a fault"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#39", "branch fix-kill-exit-status", "branch lab-ksegv", "docs/plan.md"]
+  verdict_quote: "status 0 under the client / the empty client: d9aa6c7e 6 / 12 of 330, the fix 0 / 0 (run 46773639447)"
+  headline: "18 of 660 to 0"
+  depends_on: [fork-vfork-window]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-02"
+  end: "2026-12-03"
+  folded: ["Bisected over 45bfae0f, 67401937, 2d2b4bf3, d9aa6c7e, fcf363f8: from #32 without the client, #33 with it (2026-12-02, lab run 46773639447)"]
+  overview: false
+  plain: "A thread dying of a fault while threads started ended the process with status 0 in 1 to 4 of 100 runs: the signal sent to the whole process could lose to the exit after it. It now goes to the dying thread, and a lost race would exit 128+signal, never 0."
 - id: "fork-exit-synch-limit"
   title: "Exit synch loop limit"
   track: "fork"
@@ -2640,38 +2657,56 @@ nodes:
 - id: "fork-vfork-false-89"
   title: "Concurrent vforks break"
   track: "fork"
-  kind: "defect"
-  state: "in-progress"
-  outcome: "unrated"
-  evidence: ["docs/plan.md"]
-  verdict_quote: ""
-  headline: ""
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#40", "branch fix-vfork-watch-stale", "branch lab-jspawn89", "docs/plan.md"]
+  verdict_quote: "the fix on each merge commit from d9aa6c7e to fcf363f8 no 89, hang or crash at any thread count"
+  headline: "45 of 45 to 0 false 89s"
   depends_on: [fork-vfork-kill-gate]
   replaced_by: []
   lane: "agent"
   start: "2026-12-01"
-  end: ""
+  end: "2026-12-03"
   folded:
   - "First seen as status 89 under a SIGTERM storm from outside; no signal is needed (2026-12-01, session record)"
+  - "A first fix marked an older watch slot stale: no 89s, but the freed memory still read (2026-12-02, session record)"
   overview: false
-  plain: "Threads starting programs at the same moment, as Java does, could end the process with status 89 for a child that held nothing, or make a child fail or hang: a child whose exec was still running had its DynamoRIO memory freed by another thread's vfork. Fix in review."
-- id: "fork-vfork-bare-status0"
-  title: "Status 0 after a fault"
+  plain: "Threads starting programs at the same moment, as Java does, could end the process with status 89 for a child that held nothing, or make a child fail or hang: a child whose exec was still running had its DynamoRIO memory freed by another thread's vfork. That memory is now kept until the child's parent is back."
+- id: "fork-eintr-stale-restart"
+  title: "Restarted wait runs again"
   track: "fork"
-  kind: "defect"
-  state: "next"
-  outcome: "unrated"
-  evidence: ["docs/plan.md"]
-  verdict_quote: ""
-  headline: ""
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#41", "branch fix-eintr-stale-restart", "branch lab-eintr-diag", "docs/plan.md"]
+  verdict_quote: "42 of 120 runs bad with #40 alone, 0 of 120 with the fix"
+  headline: "42 of 120 to 0"
+  depends_on: [fork-sigchld-eintr, fork-vfork-false-89]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-03"
+  end: "2026-12-03"
+  folded: []
+  overview: false
+  plain: "With #35, a wait cut short by a child's SIGCHLD was restarted twice: once at once, and again later from the pending signal, with the registers of then. Threads starting programs in a loop then saw posix_spawn fail for a child that ran fine. The second restart is gone."
+- id: "fork-vfork-bare-status0"
+  title: "Status 0 in bare vfork cells"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#39", "branch lab-pin103", "docs/plan.md"]
+  verdict_quote: "status 0 in 5 and 10 of 160 runs on d9aa6c7e, 0 and 0 on b4264d09"
+  headline: "15 of 320 to 0"
   depends_on: [fork-bare-dr-hang]
   replaced_by: []
   lane: "agent"
   start: "2026-12-01"
-  end: ""
+  end: "2026-12-03"
   folded: []
   overview: false
-  plain: "A thread faulting while threads start ends the process with status 0 in 1 to 5 of 100 runs, with or without our client, on every fork version tested; possibly from the exit fix in the current pin, being bisected."
+  plain: "With a vfork child alive, a thread faulting on DynamoRIO alone or with the empty client ended the process with status 0 in 2 to 6 of 30 runs, never under our client. It was the race fixed in #39: none on the new pin."
 - id: "fork-vfork-core-thread"
   title: "Wrong core thread in vfork cells"
   track: "fork"

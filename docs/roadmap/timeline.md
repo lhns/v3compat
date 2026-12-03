@@ -4,7 +4,7 @@
 
 [Back to the page](../roadmap.md)
 
-Generated on 2026-12-02. Open bars end on that date.
+Generated on 2026-12-03. Open bars end on that date.
 
 <!-- BEGIN GENERATED: timeline -->
 ```mermaid
@@ -19,7 +19,7 @@ gantt
     Intel and AMD agree on NaNs :emu_intel_nan, 2026-11-10, 2026-11-10
     Check FP control state at faults :emu_mxcsr, 2026-11-26, 2026-11-26
     Retire leftover semantic test pieces :emu_suite_leftovers, 2026-11-27, 2026-11-27
-    Rewrite AVXEmu in Rust :emu_rust_rewrite, 2026-11-03, 2026-12-02
+    Rewrite AVXEmu in Rust :emu_rust_rewrite, 2026-11-03, 2026-12-03
     Full imm8 check on pin changes :emu_full_imm8, 2026-11-27, 2026-11-27
     section client - translator client
     Translator on DynamoRIO, not patching :client_design, 2026-11-03, 2026-11-03
@@ -69,11 +69,12 @@ gantt
     Keep SIGSEGV safe during exit :fork_exit_fix, 2026-11-27, 2026-11-27
     Default action after the exit, first en… :fork_exit_default_action, 2026-11-27, 2026-12-01
     Exits while a vfork child runs :fork_vfork_window, 2026-11-28, 2026-12-01
-    Exit synch loop limit :active, fork_exit_synch_limit, 2026-12-01, 2026-12-02
-    One unreproduced regstress SIGSEGV :fork_regstress_segv, 2026-11-11, 2026-12-02
+    Status 0 after a fault :fork_kill_exit_status, 2026-12-02, 2026-12-03
+    Exit synch loop limit :active, fork_exit_synch_limit, 2026-12-01, 2026-12-03
+    One unreproduced regstress SIGSEGV :fork_regstress_segv, 2026-11-11, 2026-12-03
     Bare DynamoRIO hangs in control runs :fork_bare_dr_hang, 2026-11-26, 2026-12-01
     Commit to our DynamoRIO fork :fork_commit_call, 2026-11-04, 2026-11-04
-    Signal behaviour differing from native :active, fork_signal_deviations, 2026-11-19, 2026-12-02
+    Signal behaviour differing from native :active, fork_signal_deviations, 2026-11-19, 2026-12-03
     Vfork child state built before clone :crit, fork_vfork_state, 2026-12-01, 2026-12-01
     Exit offsets in one walk :fork_exit_shift, 2026-11-30, 2026-12-01
     Accept status 89 for outside kills :fork_vfork_89_limit, 2026-12-01, 2026-12-01
@@ -81,12 +82,13 @@ gantt
     Ignored signals cut sleeps short :fork_sigchld_eintr, 2026-12-01, 2026-12-01
     Vfork children that ignore signals :fork_vfork_child_blocked, 2026-12-01, 2026-12-01
     Flushes wait for threads together :fork_flush_synch_batch, 2026-12-01, 2026-12-01
-    Concurrent vforks break :active, fork_vfork_false_89, 2026-12-01, 2026-12-02
-    Status 0 after a fault :fork_vfork_bare_status0, 2026-12-01, 2026-12-02
-    Wrong core thread in vfork cells :fork_vfork_core_thread, 2026-12-01, 2026-12-02
+    Concurrent vforks break :fork_vfork_false_89, 2026-12-01, 2026-12-03
+    Restarted wait runs again :fork_eintr_stale_restart, 2026-12-03, 2026-12-03
+    Status 0 in bare vfork cells :fork_vfork_bare_status0, 2026-12-01, 2026-12-03
+    Wrong core thread in vfork cells :fork_vfork_core_thread, 2026-12-01, 2026-12-03
     Park late threads with signals blocked :crit, fork_group_end_park, 2026-12-01, 2026-12-01
-    JVM crash under jspawn :active, fork_jvm_crash_jspawn, 2026-12-01, 2026-12-02
-    fmajit failures on bare DynamoRIO :active, fork_fmajit_bare, 2026-12-01, 2026-12-02
+    JVM crash under jspawn :active, fork_jvm_crash_jspawn, 2026-12-01, 2026-12-03
+    fmajit failures on bare DynamoRIO :active, fork_fmajit_bare, 2026-12-01, 2026-12-03
     section launch - launcher and exec
     Static launcher that follows exec :launch_static, 2026-11-04, 2026-11-04
     Refused exec fails with an errno :launch_exec_error_call, 2026-11-04, 2026-11-04
@@ -97,7 +99,7 @@ gantt
     Where the cache lives :cache_placement, 2026-11-17, 2026-11-17
     Cache fixes for debug builds :cache_debug_fix, 2026-11-20, 2026-11-20
     Canary with or without the cache :cache_canary_call, 2026-11-27, 2026-11-27
-    Cache training Job on the node :active, cache_training_job, 2026-11-26, 2026-12-02
+    Cache training Job on the node :active, cache_training_job, 2026-11-26, 2026-12-03
     section perf - performance
     DynamoRIO options for startup :perf_startup_options, 2026-11-05, 2026-11-05
     Memoise classification by bytes :crit, perf_memo_classify, 2026-11-05, 2026-11-05
@@ -116,10 +118,10 @@ gantt
     Native kernel for packed FMA :perf_fma_packed, 2026-11-26, 2026-11-26
     Count the remaining helper calls :perf_helper_count, 2026-11-25, 2026-11-26
     Work the performance list now :perf_list_approved, 2026-11-25, 2026-11-25
-    Traces-off cost claim contradicted :active, perf_traces_claim, 2026-11-26, 2026-12-02
+    Traces-off cost claim contradicted :active, perf_traces_claim, 2026-11-26, 2026-12-03
     Traces on or off by default :perf_traces_default, 2026-11-27, 2026-11-27
     Cheaper decoding for the client :crit, perf_fast_decode, 2026-11-12, 2026-11-12
-    Phase 2 - fast on Ivy Bridge :active, perf_phase2_gate, 2026-11-26, 2026-12-02
+    Phase 2 - fast on Ivy Bridge :active, perf_phase2_gate, 2026-11-26, 2026-12-03
     Traces off by default :perf_traces_off, 2026-11-27, 2026-11-27
     CI with traces on :perf_traces_ci, 2026-11-30, 2026-11-30
     Where time goes with traces off :perf_profile_nt, 2026-11-30, 2026-11-30
@@ -137,7 +139,7 @@ gantt
     Accept three production limits :prod_limits, 2026-11-21, 2026-11-21
     No release until crashes fixed :prod_stability_gate, 2026-11-21, 2026-11-22
     Release 0.1.0 :prod_release, 2026-11-25, 2026-11-25
-    Cluster canary (k0s-flux 1835) :active, prod_canary, 2026-11-26, 2026-12-02
+    Cluster canary (k0s-flux 1835) :active, prod_canary, 2026-11-26, 2026-12-03
     Correct the changelog's cache line :prod_changelog_cache, 2026-11-30, 2026-11-30
     section lab - labs and measurement
     Phase 0 - is DynamoRIO enough :lab_phase0, 2026-11-03, 2026-11-04

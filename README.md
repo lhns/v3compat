@@ -67,7 +67,7 @@ checks that every ELF in it needs nothing outside the bundle.
   not help (10 to 100 the same, higher is slower). The allowlist check is about 5% of startup and memoising it gained
   nothing. `-persist` does not work with the client: the client's `libdrmgr.so` fails to load
   (`undefined symbol __memcpy_chk`), and a persisted cache would need a client that registers persistence callbacks.
-- The exit status and signals are the program's own, but for status 89: another process killed one of the program's `vfork` children with SIGKILL while it held a DynamoRIO lock, and the process ends instead of running on (a documented limit). Threads that `vfork` concurrently, as `posix_spawn` from several threads does, can also end it with a false 89 until the fix in review ships (see the plan). A program that would change privileges when exec'd (setuid, setgid, file capabilities) is refused: its `execve` fails with `EPERM` and a message on stderr, or the launcher exits 87 if it was the program named on the command line (see the plan).
+- The exit status and signals are the program's own, but for status 89: another process killed one of the program's `vfork` children with SIGKILL while it held a DynamoRIO lock, and the process ends instead of running on (a documented limit). A program that would change privileges when exec'd (setuid, setgid, file capabilities) is refused: its `execve` fails with `EPERM` and a message on stderr, or the launcher exits 87 if it was the program named on the command line (see the plan).
 
 ### Semantic suite (opt-in)
 
