@@ -28,6 +28,14 @@ for e in $JS_EXTRA; do
   RUN[$x]="$HOME/.cache/v3compat/dr-$c/bin64/drrun $DROPT --"
   RUN[${x}c]="/tmp/$x/build/inst/bin/v3compat-run --"
 done
+# JS_DEBUG: NAME=COMMIT ...: a runner NAME, DynamoRIO alone on a debug build of that fork commit (asserts and lock
+# ranks checked); a run that prints a debug check failure is bad ("assert").
+for e in $JS_DEBUG; do
+  x=${e%%=*}; c=${e#*=}
+  git clone -q --filter=blob:none https://github.com/lhns/dynamorio /tmp/src-$x && git -C /tmp/src-$x checkout -q $c && git -C /tmp/src-$x submodule update -q --init --depth 1
+  cmake -S /tmp/src-$x -B /tmp/dbg-$x -DDEBUG=ON -DBUILD_TESTS=OFF -DBUILD_DOCS=OFF -DBUILD_SAMPLES=OFF -DBUILD_CLIENTS=OFF >/dev/null && cmake --build /tmp/dbg-$x -j >/dev/null || { echo "$x failed to build"; exit 1; }
+  RUN[$x]="/tmp/dbg-$x/bin64/drrun -debug $DROPT --"
+done
 declare -A DBG=([native]=- [client]=$DR/lib64/release/libdynamorio.so.debug [null]=$DR/lib64/release/libdynamorio.so.debug
   [dr]=$DR/lib64/release/libdynamorio.so.debug)
 CD=/tmp/jscore; mkdir -p $CD /tmp/jt lab-out/hang lab-out/err && javac -d /tmp/jt lab/Spawn.java || exit 1
@@ -54,7 +62,7 @@ for i in $(seq $N); do for arm in $ARMS; do
     to=-$pid; [ $mode = trapp ] && to=$pid
     e=$((SECONDS + 20)); while kill -0 $pid 2>/dev/null && [ $SECONDS -lt $e ]; do kill -TERM -- $to 2>/dev/null; sleep 0.002; done ;;
   esac
-  t=0; while kill -0 $pid 2>/dev/null && [ $t -lt 450 ]; do sleep 0.2; t=$((t + 1)); done
+  t=0; while kill -0 $pid 2>/dev/null && [ $t -lt ${JS_HANG:-450} ]; do sleep 0.2; t=$((t + 1)); done
   if kill -0 $pid 2>/dev/null; then
     rc=hang; hangs[$k]=$(( ${hangs[$k]:-0} + 1 )); n=${dumps[$k]:-0}
     if [ $n -lt 3 ]; then
@@ -74,6 +82,7 @@ for i in $(seq $N); do for arm in $ARMS; do
   else
     wait $pid; rc=$?
   fi
+  grep -aq "debug check failure" $d/err && rc=assert
   n=$(sed -n 's/^done \([0-9]*\).*/\1/p; s/^spawned \([0-9]*\).*/\1/p' $d/out | head -1); spawns[$k]=$(( ${spawns[$k]:-0} + ${n:-0} ))
   n=$(sed -n 's/^done [0-9]* errors \([0-9]*\).*/\1/p' $d/out | head -1); errs[$k]=$(( ${errs[$k]:-0} + ${n:-0} ))
   hs=$(ls $d/hs_err_pid*.log 2>/dev/null | head -1); c=$(ls $CD/core.* 2>/dev/null | head -1)
