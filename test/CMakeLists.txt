@@ -329,6 +329,13 @@ target_link_libraries(group_end PRIVATE pthread)
 add_test(NAME vfork-group-end COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/vfork_group_end.sh" ${RUN} $<TARGET_FILE:group_end> 5)
 add_test(NAME vfork-group-end-native COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/vfork_group_end.sh" env $<TARGET_FILE:group_end> 5)
 set_tests_properties(vfork-group-end vfork-group-end-native PROPERTIES TIMEOUT 200 RESOURCE_LOCK group_end)
+# Threads starting programs with posix_spawn at once, as Java does: every child exits 0 and posix_spawn never fails
+# (a peer's vfork freed a child still in its exec; a restarted wait4 ran again for a reaped child).
+add_executable(spawn_mt spawn_mt.c)
+target_link_libraries(spawn_mt PRIVATE pthread)
+v3test(spawn-mt stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:spawn_mt> 16 3)
+v3test(spawn-mt-native stdout-has PASS exit 0 -- $<TARGET_FILE:spawn_mt> 16 3)
+set_tests_properties(spawn-mt spawn-mt-native PROPERTIES TIMEOUT 60)
 # vfork-like syscalls that fail: the lock DynamoRIO takes for a vfork child must be given back without one.
 add_executable(vfork_fail vfork_fail.c)
 target_link_libraries(vfork_fail PRIVATE pthread)
