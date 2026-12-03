@@ -1,9 +1,9 @@
-# lab-vmp3: fork lab-vmpoison2 (lab-vmpoison + VMPDIAG): for each poisoned multi_entry_t met in add_fragment, who
-# aborted the thread's trace from another thread (caller, target could-be-linking) and its nolinking entries since
-# its emit began.
-d1 FORK=4ef0bf83be4d0ebfeaf6f3acb9eab9defb384b92 bash lab/segv.sh vmp 200 1
-d2 FORK=4ef0bf83be4d0ebfeaf6f3acb9eab9defb384b92 bash lab/segv.sh vmp 200 1
-d3 FORK=4ef0bf83be4d0ebfeaf6f3acb9eab9defb384b92 bash lab/segv.sh vmp 200 1
-d4 FORK=4ef0bf83be4d0ebfeaf6f3acb9eab9defb384b92 bash lab/segv.sh vmp 200 1
-d5 FORK=4ef0bf83be4d0ebfeaf6f3acb9eab9defb384b92 bash lab/segv.sh vmp 200 1
-d6 FORK=4ef0bf83be4d0ebfeaf6f3acb9eab9defb384b92 bash lab/segv.sh vmp 200 1
+# lab-vmp3: fork lab-vmpoison2 at 00109eef: VMPCROSS (a destroy walk reaching another thread's entry) with the
+# block's earlier frees (VMPRING), plus VMPDIAG3 (entry owner, the freer's last trace_abort, the fragment
+# being added).
+d1 FORK=00109eeffa2c593e2e98e842425b67aae81c5e3b bash lab/segv.sh vmp 200 1
+d2 FORK=00109eeffa2c593e2e98e842425b67aae81c5e3b bash lab/segv.sh vmp 200 1
+d3 FORK=00109eeffa2c593e2e98e842425b67aae81c5e3b bash lab/segv.sh vmp 200 1
+d4 FORK=00109eeffa2c593e2e98e842425b67aae81c5e3b bash lab/segv.sh vmp 200 1
+d5 FORK=00109eeffa2c593e2e98e842425b67aae81c5e3b bash lab/segv.sh vmp 200 1
+d6 FORK=00109eeffa2c593e2e98e842425b67aae81c5e3b bash lab/segv.sh vmp 200 1
