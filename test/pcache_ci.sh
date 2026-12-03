@@ -15,7 +15,9 @@ mkdir -p $C/ct && chmod 1777 $C $C/ct
 ctest_arm() {
   local name=$1; shift
   env "$@" ctest --test-dir $B --output-on-failure > $C/$name.txt 2>&1 && return 0
-  grep -F -A8 "***Failed" $C/$name.txt | head -40
+  # Every kind of failure, timeouts and crashes too, then ctest's own list of them.
+  grep -E -A8 '\*\*\*(Failed|Timeout|Exception)|Subprocess (aborted|killed)' $C/$name.txt | head -60
+  sed -n '/The following tests FAILED/,$p' $C/$name.txt
   fail "ctest $name"
 }
 echo "== ctest, training, then verify mode"
