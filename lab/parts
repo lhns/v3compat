@@ -1,14 +1,9 @@
-# lab-vmp2: fork lab-vmpoison (b4264d09 + -lab_poison). Traces on/off; poison arms 1 (multi_entry_t) and 2 (all
-# fixed heap blocks of 40+ bytes); a backtrace under arm 2; the client against that fork, traces off and on.
-tr1 bash lab/segv.sh tr 150
-tr2 bash lab/segv.sh tr 150
-vmp1 bash lab/segv.sh vmp 200 1
-vmp2 bash lab/segv.sh vmp 200 1
-hp1 bash lab/segv.sh vmp 200 2
-hp2 bash lab/segv.sh vmp 200 2
-bt1 bash lab/segv.sh bt 300 2
-cl1 bash lab/segv.sh client 300 a
-clt1 bash lab/segv.sh client 300 ta -enable_traces
-clt2 bash lab/segv.sh client 300 tb -enable_traces
-# The client with traces on against the plain pin (no lab patch): the client-exposure answer without the poison build.
-clp1 FORK=b4264d096fad6dc18edf47041dbc46a233ca58ea bash lab/segv.sh client 300 tp -enable_traces
+# lab-vmp3: fork lab-vmpoison2 (lab-vmpoison + VMPDIAG): for each poisoned multi_entry_t met in add_fragment, who
+# aborted the thread's trace from another thread (caller, target could-be-linking) and its nolinking entries since
+# its emit began.
+d1 FORK=4ef0bf83be4d0ebfeaf6f3acb9eab9defb384b92 bash lab/segv.sh vmp 200 1
+d2 FORK=4ef0bf83be4d0ebfeaf6f3acb9eab9defb384b92 bash lab/segv.sh vmp 200 1
+d3 FORK=4ef0bf83be4d0ebfeaf6f3acb9eab9defb384b92 bash lab/segv.sh vmp 200 1
+d4 FORK=4ef0bf83be4d0ebfeaf6f3acb9eab9defb384b92 bash lab/segv.sh vmp 200 1
+d5 FORK=4ef0bf83be4d0ebfeaf6f3acb9eab9defb384b92 bash lab/segv.sh vmp 200 1
+d6 FORK=4ef0bf83be4d0ebfeaf6f3acb9eab9defb384b92 bash lab/segv.sh vmp 200 1
