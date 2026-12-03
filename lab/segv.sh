@@ -4,7 +4,7 @@
 # empty client; rel: release with -stderr_mask 15 (internal errors printed).
 cd "$(dirname "$0")/.." || { echo "RESULT broken: no repo root"; exit 1; }
 grep -m1 "model name" /proc/cpuinfo
-FORK=${FORK:-b367b04d8d39198199b9d54b5b5cde36e033f32a}  # lab-vmpoison on the fork (head b4264d09 + poison)
+FORK=${FORK:-1eeb1ac7f3514f5708834934ccf0110a742c8bee}  # lab-vmpoison on the fork: b4264d09 + -lab_poison 1|2
 mkdir -p lab-out/keep
 b() { # b NAME CMAKEFLAGS. A failure prints a RESULT line: lab.yml pipes through grep, so an exit code alone shows green.
   [ -x /tmp/dr-$1/bin64/drrun ] && return 0
@@ -42,9 +42,9 @@ sym) b rel "-DDEBUG=OFF" || exit 1; D=/tmp/dr-rel/lib64/release/libdynamorio.so.
      gdb -batch -ex "disassemble 0x71082fa0,0x71083000" $D 2>/dev/null | tail -30 ;;
 bt) b rel "-DDEBUG=OFF" || exit 1; D=/tmp/dr-rel/lib64/release/libdynamorio.so.debug; got=0
     for i in $(seq ${2:-200}); do
-      /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -pause_on_error -- $RS 8 3 fmajit sig >/tmp/b.out 2>/tmp/b.err &
+      /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -pause_on_error ${3:+-lab_poison $3} -- $RS 8 3 fmajit sig >/tmp/b.out 2>/tmp/b.err &
       p=$!; t=0
-      while kill -0 $p 2>/dev/null && [ $t -lt 300 ]; do grep -q "Received SIG" /tmp/b.err && break; sleep 0.2; t=$((t+1)); done
+      while kill -0 $p 2>/dev/null && [ $t -lt 300 ]; do grep -qE "Received SIG|POISON" /tmp/b.err && break; sleep 0.2; t=$((t+1)); done
       if grep -q "Received SIG" /tmp/b.err; then
         sleep 1; got=$((got+1)); echo "=== crash $got (run $i)"; grep -v "^WARNING: cannot\|does not appear" /tmp/b.err | head -12
         pid=$(pgrep -n regstress); base=$(grep -oE 'Base: 0x[0-9a-f]+' /tmp/b.err | head -1 | cut -d' ' -f2)
@@ -72,13 +72,15 @@ client) # the client at high counts, messages on: immune or lucky? Built against
      { cmake -S . -B /tmp/bfx -DV3COMPAT_DR_ROOT=/tmp/dr-rel && cmake --build /tmp/bfx -j; } >/tmp/bfx.log 2>&1 && [ -x /tmp/bfx/inst/bin/v3compat-run ] ||
        { tail -20 /tmp/bfx.log; echo "RESULT broken: client build against $FORK failed"; exit 1; }
      V3COMPAT_DR_OPTS="-stderr_mask 15 $4" run client-$3 $2 120 /tmp/bfx/inst/bin/v3compat-run -- /tmp/bfx/test/regstress 8 3 fmajit sig ;;
-vmp) # DynamoRIO alone, traces on: every failure's poison report and crash line.
-    b rel "-DDEBUG=OFF" || exit 1; bad=0
+vmp) # vmp RUNS ARM: DynamoRIO alone, traces on, -lab_poison ARM (1 multi entries, 2 fixed heap blocks): every
+    # failure's poison report and crash line.
+    b rel "-DDEBUG=OFF" || exit 1; bad=0; hits=0
     for i in $(seq $2); do
-      timeout -s KILL 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err; rc=$?
-      [ $rc = 0 ] && continue; bad=$((bad+1)); echo "--- run $i rc=$rc"; grep -E "VMPOISON|internal crash|Received SIG" /tmp/s.err | head -4
+      timeout -s KILL 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -lab_poison $3 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err; rc=$?
+      [ $rc = 0 ] && continue; bad=$((bad+1)); grep -qE "VMPOISON|HPOISON" /tmp/s.err && hits=$((hits+1))
+      echo "--- run $i rc=$rc"; grep -E "VMPOISON|HPOISON|internal crash|Received SIG" /tmp/s.err | head -4
     done
-    echo "RESULT segv vmp: $bad of $2 bad; poison reports: see VMPOISON lines" ;;
+    echo "RESULT segv vmp arm $3: $bad of $2 bad, $hits with a poison report" ;;
 tr) # DynamoRIO alone, traces on (default) and off, interleaved.
     b rel "-DDEBUG=OFF" || exit 1; on=0; off=0
     for i in $(seq $2); do
