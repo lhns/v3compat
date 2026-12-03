@@ -10,7 +10,7 @@ b() { # b NAME CMAKEFLAGS
   [ -x /tmp/dr-$1/bin64/drrun ] && return 0
   rm -rf /tmp/src-$1; git clone -q https://github.com/lhns/dynamorio /tmp/src-$1 && git -C /tmp/src-$1 checkout -q $FORK || return 1
   cmake -S /tmp/src-$1 -B /tmp/b-$1 -DCMAKE_ASM_COMPILER=as -DCMAKE_INSTALL_PREFIX=/tmp/dr-$1 -DBUILD_DOCS=OFF -DBUILD_TESTS=OFF \
-    -DBUILD_SAMPLES=OFF -DBUILD_CLIENTS=OFF -DBUILD_EXT=OFF $2 >/dev/null && cmake --build /tmp/b-$1 --target install -j$(nproc) >/dev/null
+    -DBUILD_SAMPLES=OFF -DBUILD_CLIENTS=OFF $2 >/dev/null && cmake --build /tmp/b-$1 --target install -j$(nproc) >/dev/null
 }
 run() { # run NAME RUNS TIMEOUT cmd...
   n=$1; N=$2; T=$3; shift 3; bad=0; codes=""
@@ -63,6 +63,16 @@ for t in gdb.selected_inferior().threads():
       else wait $p 2>/dev/null; fi
     done
     echo "RESULT segv bt: $got crashes caught" ;;
-client) # the client at high counts, messages on: immune or lucky?
-     V3COMPAT_DR_OPTS="-stderr_mask 15" run client-$3 $2 60 build/inst/bin/v3compat-run -- $RS 8 3 fmajit sig ;;
+client) # the client at high counts, messages on: immune or lucky? Built against the fork at $FORK (the pin lacks the
+     # flush-synch fix, so fmajit sig hangs there). $4: extra DR options, e.g. -enable_traces.
+     b rel "-DDEBUG=OFF" || exit 1
+     cmake -S . -B /tmp/bfx -DV3COMPAT_DR_ROOT=/tmp/dr-rel >/dev/null && cmake --build /tmp/bfx -j >/dev/null || { echo "RESULT client build failed"; exit 1; }
+     V3COMPAT_DR_OPTS="-stderr_mask 15 $4" run client-$3 $2 120 /tmp/bfx/inst/bin/v3compat-run -- /tmp/bfx/test/regstress 8 3 fmajit sig ;;
+tr) # DynamoRIO alone, traces on (default) and off, interleaved.
+    b rel "-DDEBUG=OFF" || exit 1; on=0; off=0
+    for i in $(seq $2); do
+      timeout -s KILL 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err || { on=$((on+1)); grep -m1 "internal crash" /tmp/s.err; }
+      timeout -s KILL 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -disable_traces -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err || { off=$((off+1)); grep -m1 "internal crash" /tmp/s.err; }
+    done
+    echo "RESULT segv traces-on: $on of $2 bad"; echo "RESULT segv traces-off: $off of $2 bad" ;;
 esac
