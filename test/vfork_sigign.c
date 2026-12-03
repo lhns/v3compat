@@ -4,7 +4,9 @@
  * memory) and returns. With ign the sends go on past the exec (an ignored signal stays ignored there too); with handler
  * the child stops them and lets the last one sent arrive first, as exec resets a handled signal. Same output
  * natively and translated: "PASS" as the last line. With vfork the children come from SYS_vfork (glibc's vfork()) rather
- * than clone3, and the signals go to the test's own process group. */
+ * than clone3, and the signals go to the test's own process group. With handler the sender pauses between sends
+ * (SEND_GAP): handled one by one under a translator, an unpaced storm all but stopped the child (up to 40 s a run
+ * on CI against 0.6 s paced); the children must still handle at least 2 signals a run on average. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <pthread.h>
@@ -25,11 +27,18 @@ struct args { uint64_t flags, pidfd, child_tid, parent_tid, exit_signal, stack, 
 
 /* stop_req and stop_ack hold the run's number (from 1), not a flag: a flag the parent clears and the next child sets
  * again can be missed by the sender, which then waits for a clear while the child waits for an ack (a hang). */
-static volatile int in_vfork, child_tid, handled, run_no, stop_req, stop_ack, use_handler;
+#define SEND_GAP 500 /* pauses between two sends, with handler */
+static volatile int in_vfork, child_tid, handled, run_no, stop_req, stop_ack, use_handler, main_tid;
 static char *const targv[] = {"true", 0};
 static char *const tenv[] = {0};
 
-static void on_term(int s) { (void)s; handled++; }
+/* Counts the signals the child handles: with vfork the parent gets them too (sent to the process group). */
+static void on_term(int s) {
+    long t;
+    (void)s;
+    __asm__ volatile("syscall" : "=a"(t) : "a"(SYS_gettid) : "rcx", "r11", "memory");
+    if (t != main_tid) handled++;
+}
 
 /* Raw syscalls only, as it shares the parent's memory. A short spin first, so signals land in the child's own code
  * as well as in its start. */
@@ -94,7 +103,9 @@ static void *sender(void *a) {
         }
         if (t > 0) kill(t, SIGTERM);
         else if (__atomic_load_n(&in_vfork, __ATOMIC_ACQUIRE)) kill(0, SIGTERM);
-        else __builtin_ia32_pause();
+        else { __builtin_ia32_pause(); continue; }
+        if (use_handler)
+            for (int i = SEND_GAP; i > 0; i--) __builtin_ia32_pause();
     }
 }
 
@@ -105,6 +116,8 @@ int main(int argc, char **argv) {
     pthread_t s;
     use_handler = argc > 2 && !strcmp(argv[2], "handler");
     int by_vfork = argc > 3 && !strcmp(argv[3], "vfork");
+    main_tid = (int)syscall(SYS_gettid);
+    int fewest = -1, total = 0;
     if (by_vfork && setpgid(0, 0)) return 2;
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = use_handler ? on_term : SIG_IGN;
@@ -120,6 +133,8 @@ int main(int argc, char **argv) {
         __atomic_store_n(&child_tid, 0, __ATOMIC_RELEASE);
         __atomic_store_n(&stop_req, 0, __ATOMIC_RELEASE);
         if (waitpid(c, &st, 0) != c) { printf("FAIL wait: %s\n", strerror(errno)); return 1; }
+        if (fewest < 0 || handled < fewest) fewest = handled;
+        total += handled;
         if (WIFEXITED(st) && WEXITSTATUS(st) == 0) by_exec++;
         else {
             by_sig++;
@@ -133,6 +148,13 @@ int main(int argc, char **argv) {
     pthread_join(s, 0);
     printf("died: %d with status 40, %d of SIGTERM, %d otherwise\n", aborted, termed, by_sig - aborted - termed);
     printf("ok %d exec'ed, %d died\n", by_exec, by_sig);
+    if (use_handler) {
+        printf("handled by a child: fewest %d, %d in all\n", fewest, total);
+        if (total < 2 * runs) {
+            printf("FAIL fewer than 2 signals a run handled\n");
+            bad = 1;
+        }
+    }
     printf("%s\n", bad ? "FAILED" : "PASS");
     return bad;
 }
