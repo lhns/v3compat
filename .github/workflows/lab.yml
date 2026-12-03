@@ -48,6 +48,8 @@ jobs:
           docker pull -q "$img"; c=$(docker create "$img"); docker cp "$c:/duckdb" ./duckdb; docker rm "$c"
       - name: Run
         timeout-minutes: 280
+        # shell: bash adds pipefail, so a lab script's exit status fails the job; the default shell drops it.
+        shell: bash
         run: |
           export PATH="$JAVA_HOME_21_X64/bin:$PATH"
           mkdir -p lab-out
