@@ -1,6 +1,6 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# Rerun of fx1/fx2 with the right base hash. #46 with the frame-keeping and ordering commits (58275f18af5f09e4a9e1a5bb58316e0bddae48e9) against 35f3b146. n: not following children.
-# sr: test/sig_restart (now with chld-storm, chld-one, chld-io-eintr); ct/cp: spawn_mt under the trap storm.
-fx1 JS_EXTRA="base=35f3b146c23d4d4f60f6cbf2e36cc555bddd4db0 new=58275f18af5f09e4a9e1a5bb58316e0bddae48e9" JS_ARMS="native.sr base.sr new.sr basen.sr newn.sr native.ct basen.ct newn.ct native.cp new.cp newn.cp" bash lab/jspawn.sh 6
-fx2 JS_EXTRA="base=35f3b146c23d4d4f60f6cbf2e36cc555bddd4db0 new=58275f18af5f09e4a9e1a5bb58316e0bddae48e9" JS_ARMS="native.sr base.sr new.sr basen.sr newn.sr native.ct basen.ct newn.ct native.cp new.cp newn.cp" bash lab/jspawn.sh 6
+# #50 with the check at cache entry (f7e19c468c049e6871a0785bd2d09a66bb4fa3ab): a SIGUSR1 storm with SIGSTOP/SIGCONT, then 10 SIGUSR2 that must run
+# (stc), and sig_nested (nst); release (new, newn) and debug (dnew: the check asserts) against base 3acfae00.
+nc1 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=f7e19c468c049e6871a0785bd2d09a66bb4fa3ab" JS_DEBUG="dnew=f7e19c468c049e6871a0785bd2d09a66bb4fa3ab" JS_ARMS="native.stc base.stc new.stc newn.stc dnew.stc native.nst base.nst new.nst dnew.nst" bash lab/jspawn.sh 5
+nc2 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=f7e19c468c049e6871a0785bd2d09a66bb4fa3ab" JS_DEBUG="dnew=f7e19c468c049e6871a0785bd2d09a66bb4fa3ab" JS_ARMS="native.stc base.stc new.stc newn.stc dnew.stc native.nst base.nst new.nst dnew.nst" bash lab/jspawn.sh 5

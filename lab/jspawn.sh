@@ -9,7 +9,7 @@
 # churn, spawn_mt 4 3 churn), ct (spawn_mt 4 10 trap under trap's storm), cp (the same with pipe: each child's pipe
 # read to EOF, as Java's launcher does), ch (spawn_mt 0 3 churn: the code churn, no spawning), sr
 # (test/sig_restart 20: what an interrupted read returns, restarted or EINTR), sc (test/sig_chld: SIGCHLD's
-# flags), si (test/sig_ign). OPT: fork or vfork (Process.launchMechanism), xint (-Xint), tier1
+# flags), si (test/sig_ign), stc (test/sig_stopcont), nst (test/sig_nested 50). OPT: fork or vfork (Process.launchMechanism), xint (-Xint), tier1
 # (-XX:TieredStopAtLevel=1). RESULT sums the spawns and spawn errors Spawn reports ("done N errors E"). A run alive 90 s
 # after the storm began is a hang. Kept for the first runs per arm: a hang's session, kernel and DR-aware stacks
 # (lab/procdump.py), a SIGQUIT thread dump, then gdb's thread states; a crash's hs_err, stderr and gdb on its core (the
@@ -52,11 +52,12 @@ for i in $(seq $N); do for arm in $ARMS; do
   k=$arm; runs[$k]=$(( ${runs[$k]:-0} + 1 ))
   IFS=. read -r r mode o <<< "$arm"; mode=${mode:-storm}
   case $mode in storm) args="4 30"; want=143;; nostorm) args="4 3"; want=0;; idle) args="4 30 idle"; want=143;;
-    nostorm1) args="1 3"; want=0;; trap|trapp) args="4 10 trap"; want=0;; c|cc|ct|cp|ch|sr|sc|si) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
+    nostorm1) args="1 3"; want=0;; trap|trapp) args="4 10 trap"; want=0;; c|cc|ct|cp|ch|sr|sc|si|stc|nst) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
   cmd="$J ${o:+${OPT[$o]}} Spawn $args"; case $mode in c) cmd="$ROOT/build/test/spawn_mt 4 3";; cc) cmd="$ROOT/build/test/spawn_mt 4 3 churn";;
     ct) cmd="$ROOT/build/test/spawn_mt 4 10 trap";; cp) cmd="$ROOT/build/test/spawn_mt 4 10 trap pipe";;
     ch) cmd="$ROOT/build/test/spawn_mt 0 3 churn";; sr) cmd="$ROOT/build/test/sig_restart 20";;
-    sc) cmd="$ROOT/build/test/sig_chld";; si) cmd="$ROOT/build/test/sig_ign";; esac
+    sc) cmd="$ROOT/build/test/sig_chld";; si) cmd="$ROOT/build/test/sig_ign";;
+    stc) cmd="$ROOT/build/test/sig_stopcont";; nst) cmd="$ROOT/build/test/sig_nested 50";; esac
   rm -f $CD/core.*; d=$(mktemp -d); cd $d
   setsid bash -c "ulimit -c unlimited; exec ${RUN[$r]} $cmd" >$d/out 2>$d/err </dev/null &
   pid=$!
