@@ -1,4 +1,4 @@
-/* sig_pile SIG N: N real-time signals SIG queued at once to one thread. A child process stops this process, queues N
+/* sig_pile SIG N [hold]: N real-time signals SIG queued at once to one thread. A child process stops this process, queues N
  * SIG to a spinning thread with rt_tgsigqueueinfo and continues it, so all N are pending when the thread next runs.
  * Natively the handler (SIG blocked while it runs) takes them one after another. Under DynamoRIO the suspend signal
  * (48) is unmasked and SA_NODEFER in DynamoRIO's handler, so the kernel may push all N frames at once on its
@@ -71,5 +71,10 @@ int main(int argc, char **argv) {
     sleep_ms(100);
     int c = __atomic_load_n(&count, __ATOMIC_SEQ_CST);
     printf("count %d of %d\n", c, n);
+    /* hold: stay alive when some never arrived, so the lab dumps the threads' state. */
+    if (c != n && argc > 3 && !strcmp(argv[3], "hold")) {
+        printf("stuck\n");
+        for (;;) pause();
+    }
     _exit(c != n);
 }

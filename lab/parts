@@ -1,14 +1,8 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# fix-reroute-once (d562740a) against rebase-master-20261110 (0ea1ad04); k53 = fix-kernel-hold (e1025362). sp1 suspend_sig handler 48
-# paced, spl the same with a 200 us linger in the handler (widens the reroute), ro reroute_once, ron reroute_once with the
-# first signal sent before the threads start (C), pl/plc 32 queued signals 48/40 at one thread (B).
-r1 JS_EXTRA="head=0ea1ad04f84f7637926606bae5a5b449710023cf fix=d562740a66cebfb70c9e10abbca749544bf565c6" JS_DROPT=-rstats_to_stderr JS_HANG=150 JS_ARMS="native.sp1 head.sp1 fix.sp1 head.spl fix.spl head.ro fix.ro" bash lab/jspawn.sh 80
-r2 JS_EXTRA="head=0ea1ad04f84f7637926606bae5a5b449710023cf fix=d562740a66cebfb70c9e10abbca749544bf565c6" JS_DROPT=-rstats_to_stderr JS_HANG=150 JS_ARMS="native.sp1 head.sp1 fix.sp1 head.spl fix.spl head.ro fix.ro" bash lab/jspawn.sh 80
-r3 JS_EXTRA="head=0ea1ad04f84f7637926606bae5a5b449710023cf fix=d562740a66cebfb70c9e10abbca749544bf565c6" JS_DROPT=-rstats_to_stderr JS_HANG=150 JS_ARMS="native.sp1 head.sp1 fix.sp1 head.spl fix.spl head.ro fix.ro" bash lab/jspawn.sh 80
-r4 JS_EXTRA="head=0ea1ad04f84f7637926606bae5a5b449710023cf fix=d562740a66cebfb70c9e10abbca749544bf565c6" JS_DROPT=-rstats_to_stderr JS_HANG=150 JS_ARMS="native.sp1 head.sp1 fix.sp1 head.spl fix.spl head.ro fix.ro" bash lab/jspawn.sh 80
-r5 JS_EXTRA="head=0ea1ad04f84f7637926606bae5a5b449710023cf fix=d562740a66cebfb70c9e10abbca749544bf565c6" JS_DROPT=-rstats_to_stderr JS_HANG=150 JS_ARMS="native.sp1 head.sp1 fix.sp1 head.spl fix.spl head.ro fix.ro" bash lab/jspawn.sh 80
-c1 JS_EXTRA="head=0ea1ad04f84f7637926606bae5a5b449710023cf fix=d562740a66cebfb70c9e10abbca749544bf565c6" JS_DROPT=-rstats_to_stderr JS_HANG=150 JS_ARMS="headc.sp1 fixc.sp1 headc.spl fixc.spl headc.ro fixc.ro" bash lab/jspawn.sh 50
-p1 JS_EXTRA="head=0ea1ad04f84f7637926606bae5a5b449710023cf fix=d562740a66cebfb70c9e10abbca749544bf565c6" JS_DROPT=-rstats_to_stderr JS_HANG=150 JS_ARMS="native.pl head.pl fix.pl native.plc fix.plc" bash lab/jspawn.sh 20
-k1 JS_EXTRA="head=0ea1ad04f84f7637926606bae5a5b449710023cf fix=d562740a66cebfb70c9e10abbca749544bf565c6 k53=e1025362114cb1ecb079396ed05513ca35629b0d" JS_DROPT=-rstats_to_stderr JS_HANG=150 JS_ARMS="native.ron head.ron fix.ron k53.ron" bash lab/jspawn.sh 60
-k2 JS_EXTRA="head=0ea1ad04f84f7637926606bae5a5b449710023cf fix=d562740a66cebfb70c9e10abbca749544bf565c6 k53=e1025362114cb1ecb079396ed05513ca35629b0d" JS_DROPT=-rstats_to_stderr JS_HANG=150 JS_ARMS="native.ron head.ron fix.ron k53.ron" bash lab/jspawn.sh 60
+# 200 queued signals 48 (pl2) and 40 (plc2) at one thread, on fix-reroute-once (d562740a) and rebase-master-20261110 (0ea1ad04);
+# a run where some never arrive stays alive ("stuck") and is dumped as a hang.
+q1 JS_EXTRA="head=0ea1ad04f84f7637926606bae5a5b449710023cf fix=d562740a66cebfb70c9e10abbca749544bf565c6" JS_HANG=75 JS_ARMS="fix.pl2 fix.plc2 head.pl2 native.pl2" bash lab/jspawn.sh 60
+q2 JS_EXTRA="head=0ea1ad04f84f7637926606bae5a5b449710023cf fix=d562740a66cebfb70c9e10abbca749544bf565c6" JS_HANG=75 JS_ARMS="fix.pl2 fix.plc2 head.pl2 native.pl2" bash lab/jspawn.sh 60
+q3 JS_EXTRA="head=0ea1ad04f84f7637926606bae5a5b449710023cf fix=d562740a66cebfb70c9e10abbca749544bf565c6" JS_HANG=75 JS_ARMS="fix.pl2 fix.plc2 head.pl2 native.pl2" bash lab/jspawn.sh 60
+q4 JS_EXTRA="head=0ea1ad04f84f7637926606bae5a5b449710023cf fix=d562740a66cebfb70c9e10abbca749544bf565c6" JS_HANG=75 JS_ARMS="fix.pl2 fix.plc2 head.pl2 native.pl2" bash lab/jspawn.sh 60
