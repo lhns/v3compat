@@ -53,17 +53,17 @@ runone() { # runone T CMD...: run CMD, stderr to /tmp/s.err; past T seconds a ha
   "$@" >/dev/null 2>/tmp/s.err & p=$!
   while kill -0 $p 2>/dev/null && [ $t -lt $((T * 2)) ]; do grep -q "Received SIG" /tmp/s.err && { sleep 1; break; }; sleep 0.5; t=$((t + 1)); done
   if kill -0 $p 2>/dev/null; then
-    local ap=$(pgrep -n -f "regstress 8 3"); [ -n "$ap" ] && { gdbdr "$GDBD" -p $ap; crashbt "$GDBD" $ap; } > /tmp/hang.bt
-    pkill -9 -f "regstress 8 3"; kill -9 $p 2>/dev/null; wait $p 2>/dev/null; return 137
+    local ap=$(pgrep -n -f "${HANGPAT:-regstress 8 3}"); [ -n "$ap" ] && { gdbdr "$GDBD" -p $ap; crashbt "$GDBD" $ap; } > /tmp/hang.bt
+    pkill -9 -f "${HANGPAT:-regstress 8 3}"; kill -9 $p 2>/dev/null; wait $p 2>/dev/null; return 137
   fi
   wait $p
 }
 fail() { # fail ARM RUN RC: one line naming the arm, exit code and kind, then the report's lines (symbolized) and
   # the stderr's tail; the whole stderr is kept in lab-out/keep.
-  local a=$1 i=$2 rc=$3 kind=other D=/tmp/dr-$1/lib64/release/libdynamorio.so.debug
+  local a=$1 i=$2 rc=$3 kind=other D=/tmp/dr-$1/lib64/release/libdynamorio.so.debug; [ -f $D ] || D=/tmp/dr-$1/lib64/debug/libdynamorio.so.debug
   grep -q "internal crash" /tmp/s.err && kind=dr-crash || { [ $rc = 137 ] && kind=kill; [ $rc = 139 ] && kind=sigsegv; }
   echo "FAIL $a run $i rc=$rc kind=$kind"; cp /tmp/s.err lab-out/keep/$a.$i.err
-  grep -v "^WARNING: cannot find\|does not appear" /tmp/s.err | grep -E "internal crash|Received SIG|Base:|pc 0x|esp=|VMP|POISON" | head -24 | sed 's/^/  | /'
+  grep -v "^WARNING: cannot find\|does not appear" /tmp/s.err | grep -E "internal crash|Received SIG|Base:|pc 0x|esp=|VMP|POISON|ASSERT|rank" | head -24 | sed 's/^/  | /'
   base=$(grep -oE 'Base: 0x[0-9a-f]+' /tmp/s.err | head -1 | cut -d' ' -f2); pc=$(grep -ioE 'at PC 0x[0-9a-f]+' /tmp/s.err | head -1 | cut -d' ' -f3)
   [ -n "$base" ] && [ -n "$pc" ] && [ -f $D ] && { o=$(printf '%#x' $((pc - base + 0x71000000))); echo "  | sym $o: $(addr2line -f -i -e $D $o | tr '
 ' ' ')"; }
@@ -151,11 +151,27 @@ arms) # arms RUNS SHA...: DynamoRIO alone, traces on, each fork commit built and
      cores_on; declare -A bad
      for i in $(seq $n); do
        for a in $names; do
-         GDBD=/tmp/dr-$a/lib64/release/libdynamorio.so.debug runone 60 /tmp/dr-$a/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -pause_on_error -- $RS 8 3 fmajit sig; rc=$?
+         GDBD=/tmp/dr-$a/lib64/release/libdynamorio.so.debug runone 60 /tmp/dr-$a/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -pause_on_error -- build/test/${PROG:-regstress 8 3 fmajit sig}; rc=$?
          [ $rc = 0 ] || { bad[$a]=$((${bad[$a]:-0}+1)); fail $a $i $rc; }
        done
      done
      k=0; for s in "$@"; do echo "RESULT segv arm$k ${s:0:8}: ${bad[arm$k]:-0} of $n bad"; k=$((k+1)); done ;;
+darms) # darms RUNS SHA...: as arms on debug builds (-loglevel 1): each run's count of late-trace squashes
+     # (num_flush_late_trace_squash, from the global log's stats) and any assert, e.g. a lock rank violation.
+     n=$2; shift 2; k=0; names=""
+     for s in "$@"; do FORK=$s b darm$k "-DDEBUG=ON -DINTERNAL=ON" || exit 1; names="$names darm$k"; k=$((k+1)); done
+     cores_on; declare -A bad sq sqruns
+     for i in $(seq $n); do
+       for a in $names; do
+         rm -rf /tmp/lg; mkdir -p /tmp/lg
+         GDBD=/tmp/dr-$a/lib64/debug/libdynamorio.so.debug runone 300 /tmp/dr-$a/bin64/drrun -debug -loglevel 1 -logdir /tmp/lg -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- build/test/${PROG:-regstress 8 3 fmajit sig}; rc=$?
+         c=$(grep -ho "grown-in trace *: *[0-9]*" /tmp/lg/*/global*.log 2>/dev/null | grep -o "[0-9]*$" | awk '{t+=$1} END {print t+0}')
+         sq[$a]=$((${sq[$a]:-0}+c)); [ "$c" -gt 0 ] && sqruns[$a]=$((${sqruns[$a]:-0}+1))
+         [ $rc = 0 ] || { bad[$a]=$((${bad[$a]:-0}+1)); fail $a $i $rc; }
+       done
+     done
+     k=0; for s in "$@"; do a=darm$k; echo "RESULT segv debug $a ${s:0:8}: ${bad[$a]:-0} of $n bad; late squashes ${sq[$a]:-0} in ${sqruns[$a]:-0} runs"; k=$((k+1)); done
+     ls /tmp/lg/*/ 2>/dev/null | head -3; grep -h -m3 "Flush walks" /tmp/lg/*/global*.log 2>/dev/null ;;
 carms) # carms RUNS SHA...: as arms, but the client built against each arm, traces on (-enable_traces),
      # 120 s per run (137: a hang killed).
      n=$2; shift 2; k=0; names=""
@@ -166,10 +182,10 @@ carms) # carms RUNS SHA...: as arms, but the client built against each arm, trac
          { grep -m5 -B2 -A5 -E 'error:|make.*Error' /tmp/bfx.log; echo "RESULT broken: client build against $s failed"; exit 1; }
        names="$names arm$k"; k=$((k+1))
      done
-     declare -A bad codes
+     cores_on; declare -A bad codes
      for i in $(seq $n); do
        for a in $names; do
-         V3COMPAT_DR_OPTS="-stderr_mask 15 -enable_traces" timeout -s KILL 120 /tmp/bfx-$a/inst/bin/v3compat-run -- /tmp/bfx-$a/test/regstress 8 3 fmajit sig >/dev/null 2>/tmp/s.err; rc=$?
+         V3COMPAT_DR_OPTS="-stderr_mask 15 -enable_traces -pause_on_error" GDBD=/tmp/dr-$a/lib64/release/libdynamorio.so.debug runone 120 /tmp/bfx-$a/inst/bin/v3compat-run -- /tmp/bfx-$a/test/${PROG:-regstress 8 3 fmajit sig}; rc=$?
          [ $rc = 0 ] || { bad[$a]=$((${bad[$a]:-0}+1)); codes[$a]="${codes[$a]} $rc"; fail $a $i $rc; }
        done
      done
