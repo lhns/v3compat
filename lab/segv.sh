@@ -164,8 +164,9 @@ darms) # darms RUNS SHA...: as arms on debug builds (-loglevel 1): each run's co
      for i in $(seq $n); do
        for a in $names; do
          rm -rf /tmp/lg; mkdir -p /tmp/lg
-         GDBD=/tmp/dr-$a/lib64/debug/libdynamorio.so.debug runone 300 /tmp/dr-$a/bin64/drrun -debug -loglevel 1 -logdir /tmp/lg -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- build/test/${PROG:-regstress 8 3 fmajit sig}; rc=$?
+         GDBD=/tmp/dr-$a/lib64/debug/libdynamorio.so.debug runone 300 /tmp/dr-$a/bin64/drrun -debug -loglevel ${DLOG:-1} -logdir /tmp/lg -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- build/test/${PROG:-regstress 8 3 fmajit sig}; rc=$?
          c=$(grep -rhoa "grown-in trace *: *[0-9]*" /tmp/lg 2>/dev/null | grep -o "[0-9]*$" | awk '{t+=$1} END {print t+0}')
+         c=$((c + $(grep -c LATESQUASH /tmp/s.err)))
          sq[$a]=$((${sq[$a]:-0}+c)); [ "$c" -gt 0 ] && sqruns[$a]=$((${sqruns[$a]:-0}+1))
          [ $rc = 0 ] || { bad[$a]=$((${bad[$a]:-0}+1)); fail $a $i $rc; }
        done

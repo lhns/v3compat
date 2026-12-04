@@ -1,5 +1,7 @@
-# lab-tlock2: debug builds only, the squash lock-order fix against its base: late-trace squashes counted from the logs' stats, and any assert.
-d1 bash lab/segv.sh darms 100 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
-d2 bash lab/segv.sh darms 100 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
-d3 bash lab/segv.sh darms 100 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
-d4 bash lab/segv.sh darms 100 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
+# lab-tlock2 round 2: debug, loglevel 0, base and fix each with a LAB ONLY stderr line per late-trace squash (lab-sq-base, lab-sq-fix): does a debug run reach the squash, and does base fail the lock rank there.
+d1 DLOG=0 bash lab/segv.sh darms 150 552cb6e895716b453a0475ac942d358807de8cc9 2798f2e92cecb9181982379cd5dfb442c2f325ac
+d2 DLOG=0 bash lab/segv.sh darms 150 552cb6e895716b453a0475ac942d358807de8cc9 2798f2e92cecb9181982379cd5dfb442c2f325ac
+d3 DLOG=0 bash lab/segv.sh darms 150 552cb6e895716b453a0475ac942d358807de8cc9 2798f2e92cecb9181982379cd5dfb442c2f325ac
+d4 DLOG=0 bash lab/segv.sh darms 150 552cb6e895716b453a0475ac942d358807de8cc9 2798f2e92cecb9181982379cd5dfb442c2f325ac
+d5 DLOG=0 PROG='regstress 12 3 fmajit sig' bash lab/segv.sh darms 150 552cb6e895716b453a0475ac942d358807de8cc9 2798f2e92cecb9181982379cd5dfb442c2f325ac
+d6 DLOG=0 PROG='regstress 12 3 fmajit sig' bash lab/segv.sh darms 150 552cb6e895716b453a0475ac942d358807de8cc9 2798f2e92cecb9181982379cd5dfb442c2f325ac
