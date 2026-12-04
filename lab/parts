@@ -1,10 +1,10 @@
-# lab-tres round 2: the one crash on 075f3a0d (r2 run 378: vm_list_overlaps meets a trace list entry whose also is 0x1e).
-# p*: 075f3a0d + poisoned multi entries (lab-vmpoison3): VMPTLIST names a list entry freed or reused, with its recent frees; each case-9381 fallback prints VMPSTALE, VMPSYNCH and every thread's trace state (VMPMD), counted in passing runs too.
+# lab-tres round 3: backtraces for each failure class on 075f3a0d. h*: the head (arms); p*: the head + poisoned entries and VMPTLIST (lab-vmpoison3).
+# Every failure: cores kept (gdb, all threads, DR symbols), a DR crash paused (-pause_on_error) and its thread unwound, a hang's live backtraces.
+h1 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
+h2 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
+h3 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
+h4 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
 p1 FORK=aefbe435f3591052ac75576b82e46497f075da6e bash lab/segv.sh vmp 800 1
 p2 FORK=aefbe435f3591052ac75576b82e46497f075da6e bash lab/segv.sh vmp 800 1
 p3 FORK=aefbe435f3591052ac75576b82e46497f075da6e bash lab/segv.sh vmp 800 1
 p4 FORK=aefbe435f3591052ac75576b82e46497f075da6e bash lab/segv.sh vmp 800 1
-p5 FORK=aefbe435f3591052ac75576b82e46497f075da6e bash lab/segv.sh vmp 800 1
-p6 FORK=aefbe435f3591052ac75576b82e46497f075da6e bash lab/segv.sh vmp 800 1
-p7 FORK=aefbe435f3591052ac75576b82e46497f075da6e bash lab/segv.sh vmp 800 1
-p8 FORK=aefbe435f3591052ac75576b82e46497f075da6e bash lab/segv.sh vmp 800 1

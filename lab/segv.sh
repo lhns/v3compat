@@ -23,6 +23,41 @@ run() { # run NAME RUNS TIMEOUT cmd...
   done
   echo "RESULT segv $n: $bad of $N bad (codes:$codes)"
 }
+# Cores of failed runs go to /tmp/cores; gdbdr prints every thread's backtrace and the registers, with DynamoRIO's
+# symbols loaded at its mapped base (link base 0x71000000), from a core or a live (hung) process.
+cores_on() { command -v gdb >/dev/null || sudo apt-get install -y -qq gdb >/dev/null 2>&1; ulimit -c unlimited; sudo mkdir -p /tmp/cores && sudo chmod 1777 /tmp/cores &&
+  sudo sysctl -q -w kernel.core_pattern=/tmp/cores/core.%p && rm -f /tmp/cores/core.*; }
+gdbdr() { # gdbdr DEBUGFILE TARGET...: TARGET is "EXE CORE" or "-p PID"
+  local D=$1 base off; shift
+  base=$(sudo timeout -k 10 120 gdb -batch -ex "info proc mappings" "$@" 2>/dev/null | awk '/libdynamorio/ {print $1; exit}')
+  [ -n "$base" ] && off=$(printf '%#x' $((base - 0x71000000))) && echo "  # libdynamorio at $base"
+  sudo timeout -k 10 120 gdb -batch ${off:+-ex "add-symbol-file $D -o $off"} -ex "info threads" -ex "thread apply all bt 30"     -ex "info registers" "$@" 2>&1 | grep -E '^(Thread|#|\*|  [0-9]|r[a-z0-9]+ +0x|eflags)' | sed -E 's/ at \/tmp\/src-[a-z0-9]+\// at /'
+}
+crashbt() { # crashbt DEBUGFILE PID: a DynamoRIO crash paused by -pause_on_error: the crashing thread unwound from the
+  # report's registers.
+  local D=$1 ap=$2 base pc tid sp bp off
+  base=$(grep -oE 'Base: 0x[0-9a-f]+' /tmp/s.err | head -1 | cut -d' ' -f2); pc=$(grep -oE 'at pc 0x[0-9a-f]+' /tmp/s.err | head -1 | cut -d' ' -f3)
+  tid=$(grep -oE 'in thread [0-9]+' /tmp/s.err | head -1 | cut -d' ' -f3)
+  sp=$(grep -oE 'esp=0x[0-9a-f]+' /tmp/s.err | head -1 | cut -d= -f2); bp=$(grep -oE 'ebp=0x[0-9a-f]+' /tmp/s.err | head -1 | cut -d= -f2)
+  [ -n "$base" ] && [ -n "$tid" ] && [ -n "$sp" ] || return 0
+  off=$(printf '%#x' $((base - 0x71000000))); echo "CRASHING THREAD $tid pc $pc"
+  sudo timeout -k 10 120 gdb -p $ap -batch -ex "add-symbol-file $D -o $off" -ex "python
+import gdb
+for t in gdb.selected_inferior().threads():
+    if t.ptid[1] == $tid: t.switch()
+" -ex "set \$rip=$pc" -ex "set \$rsp=$sp" -ex "set \$rbp=$bp" -ex "bt 30" 2>&1 | grep -E '^#' | sed -E 's/ at \/tmp\/src-[a-z0-9]+\// at /'
+}
+runone() { # runone T CMD...: run CMD, stderr to /tmp/s.err; past T seconds a hang: backtraces of the live process, then
+  # SIGKILL (status 137); the backtraces are in /tmp/hang.bt.
+  local T=$1 p t=0; shift; rm -f /tmp/hang.bt
+  "$@" >/dev/null 2>/tmp/s.err & p=$!
+  while kill -0 $p 2>/dev/null && [ $t -lt $((T * 2)) ]; do grep -q "Received SIG" /tmp/s.err && { sleep 1; break; }; sleep 0.5; t=$((t + 1)); done
+  if kill -0 $p 2>/dev/null; then
+    local ap=$(pgrep -n -f "regstress 8 3"); [ -n "$ap" ] && { gdbdr "$GDBD" -p $ap; crashbt "$GDBD" $ap; } > /tmp/hang.bt
+    pkill -9 -f "regstress 8 3"; kill -9 $p 2>/dev/null; wait $p 2>/dev/null; return 137
+  fi
+  wait $p
+}
 fail() { # fail ARM RUN RC: one line naming the arm, exit code and kind, then the report's lines (symbolized) and
   # the stderr's tail; the whole stderr is kept in lab-out/keep.
   local a=$1 i=$2 rc=$3 kind=other D=/tmp/dr-$1/lib64/release/libdynamorio.so.debug
@@ -33,6 +68,10 @@ fail() { # fail ARM RUN RC: one line naming the arm, exit code and kind, then th
   [ -n "$base" ] && [ -n "$pc" ] && [ -f $D ] && { o=$(printf '%#x' $((pc - base + 0x71000000))); echo "  | sym $o: $(addr2line -f -i -e $D $o | tr '
 ' ' ')"; }
   tail -4 /tmp/s.err | sed 's/^/  ~ /'
+  local c=$(ls -t /tmp/cores/core.* 2>/dev/null | head -1)
+  if [ -n "$c" ]; then echo "  # core $c"; gdbdr $D $RS $c > lab-out/keep/$a.$i.bt; head -400 lab-out/keep/$a.$i.bt | sed 's/^/  @ /'
+  elif [ -s /tmp/hang.bt ]; then echo "  # hang, live process"; cp /tmp/hang.bt lab-out/keep/$a.$i.bt; head -400 /tmp/hang.bt | sed 's/^/  @ /'; fi
+  sudo rm -f /tmp/cores/core.* /tmp/hang.bt
 }
 RS=build/test/regstress
 case $1 in
@@ -85,9 +124,9 @@ client) # the client at high counts, messages on: immune or lucky? Built against
      V3COMPAT_DR_OPTS="-stderr_mask 15 $4" run client-$3 $2 120 /tmp/bfx/inst/bin/v3compat-run -- /tmp/bfx/test/regstress 8 3 fmajit sig ;;
 vmp) # vmp RUNS ARM: DynamoRIO alone, traces on, -lab_poison ARM (1 multi entries, 2 fixed heap blocks): every
     # failure's poison report and crash line.
-    b rel "-DDEBUG=OFF" || exit 1; bad=0; hits=0; stale=0
+    b rel "-DDEBUG=OFF" || exit 1; cores_on; bad=0; hits=0; stale=0
     for i in $(seq $2); do
-      timeout -s KILL 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -lab_poison $3 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err; rc=$?
+      GDBD=/tmp/dr-rel/lib64/release/libdynamorio.so.debug runone 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -pause_on_error -lab_poison $3 -- $RS 8 3 fmajit sig; rc=$?
       if grep -q VMPSTALE /tmp/s.err; then stale=$((stale+1)); [ $stale -le 25 ] && { echo "STALE run $i rc=$rc"; grep -E "VMPSTALE|VMPSYNCH|VMPMD" /tmp/s.err | head -14 | sed 's/^/  s /'; }; fi
       [ $rc = 0 ] && continue; bad=$((bad+1)); grep -qE "VMPOISON|HPOISON|VMPTLIST" /tmp/s.err && hits=$((hits+1))
       fail rel $i $rc
@@ -97,10 +136,10 @@ arms) # arms RUNS SHA...: DynamoRIO alone, traces on, each fork commit built and
      # every arm sees the same CPU: crash counts for a base and candidate fixes.
      n=$2; shift 2; k=0; names=""
      for s in "$@"; do FORK=$s b arm$k "-DDEBUG=OFF" || exit 1; names="$names arm$k"; k=$((k+1)); done
-     declare -A bad
+     cores_on; declare -A bad
      for i in $(seq $n); do
        for a in $names; do
-         timeout -s KILL 60 /tmp/dr-$a/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err; rc=$?
+         GDBD=/tmp/dr-$a/lib64/release/libdynamorio.so.debug runone 60 /tmp/dr-$a/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -pause_on_error -- $RS 8 3 fmajit sig; rc=$?
          [ $rc = 0 ] || { bad[$a]=$((${bad[$a]:-0}+1)); fail $a $i $rc; }
        done
      done
