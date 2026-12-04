@@ -1433,7 +1433,7 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   undecremented, so its fragments are never freed. A leak, not a crash; failed execs are routine (PATH searches).
 - **A signal the app blocks is still taken by DynamoRIO's handler** instead of staying queued in the kernel, so
   `sigwaitinfo`, `sigpending` and signalfd can miss it (a `sigwaitinfo` hang). Planned fix: the kernel holds every
-  asynchronous signal the app blocks, generalising #38 (which does it for the signals the app ignores) and ADR 0012.
+  asynchronous signal the app blocks, generalising #38 (which does it for the signals the app ignores); a planned ADR widens ADR 0012 (proposed).
 - **A signal the app sends itself dumps its core from DynamoRIO's syscall** (`fork-sent-signal-core-thread`): `abort`
   and `raise(SIGSEGV)` end with the right status, with or without a vfork child, but the core is from DynamoRIO's
   `tkill` after the exit where natively it is libc's `raise` (lab `lab-coreab`, run 47233693616). `kill`, `tkill` and
