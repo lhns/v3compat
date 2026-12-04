@@ -29,7 +29,7 @@ cores_on() { command -v gdb >/dev/null || sudo apt-get install -y -qq gdb >/dev/
   sudo sysctl -q -w kernel.core_pattern=/tmp/cores/core.%p && rm -f /tmp/cores/core.*; }
 gdbdr() { # gdbdr DEBUGFILE TARGET...: TARGET is "EXE CORE" or "-p PID"
   local D=$1 base off; shift
-  base=$(sudo timeout -k 10 120 gdb -batch -ex "info proc mappings" "$@" 2>/dev/null | awk '/libdynamorio/ {print $1; exit}')
+  base=$(sudo timeout -k 10 120 gdb -batch -ex "info proc mappings" "$@" 2>/dev/null | awk '$1 ~ /^0x/ && /libdynamorio/ {print $1; exit}')
   [ -n "$base" ] && off=$(printf '%#x' $((base - 0x71000000))) && echo "  # libdynamorio at $base"
   sudo timeout -k 10 120 gdb -batch ${off:+-ex "add-symbol-file $D -o $off"} -ex "info threads" -ex "thread apply all bt 30"     -ex "info registers" "$@" 2>&1 | grep -E '^(Thread|#|\*|  [0-9]|r[a-z0-9]+ +0x|eflags)' | sed -E 's/ at \/tmp\/src-[a-z0-9]+\// at /'
 }
