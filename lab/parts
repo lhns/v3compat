@@ -1,11 +1,10 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# st: spawns under the trap storm, natively, on DynamoRIO (both: #43 and #46 on 2d7042e2) and on it not following children.
-st1 JS_EXTRA="both=42110ede9cf023c20016da1d268b0c84190ded4f" JS_ARMS="native.cp both.cp bothn.cp native.trap both.trap bothn.trap" bash lab/jspawn.sh 6
-st2 JS_EXTRA="both=42110ede9cf023c20016da1d268b0c84190ded4f" JS_ARMS="native.cp both.cp bothn.cp native.trap both.trap bothn.trap" bash lab/jspawn.sh 6
-# dd: debug builds on 2d7042e2, #43 alone (a) against #43 and #46 (b), Java's trap storm: does dispatch.c:788 fire without #46?
-dd1 JS_HANG=1500 JS_DEBUG="dbga=75d94a6e08b9fd26c6454cb60817b5509826cb2b dbgb=42110ede9cf023c20016da1d268b0c84190ded4f" JS_ARMS="dbga.trap dbgb.trap" bash lab/jspawn.sh 20
-dd2 JS_HANG=1500 JS_DEBUG="dbga=75d94a6e08b9fd26c6454cb60817b5509826cb2b dbgb=42110ede9cf023c20016da1d268b0c84190ded4f" JS_ARMS="dbga.trap dbgb.trap" bash lab/jspawn.sh 20
-dd3 JS_HANG=1500 JS_DEBUG="dbga=75d94a6e08b9fd26c6454cb60817b5509826cb2b dbgb=42110ede9cf023c20016da1d268b0c84190ded4f" JS_ARMS="dbga.trap dbgb.trap" bash lab/jspawn.sh 20
-dd4 JS_HANG=1500 JS_DEBUG="dbga=75d94a6e08b9fd26c6454cb60817b5509826cb2b dbgb=42110ede9cf023c20016da1d268b0c84190ded4f" JS_ARMS="dbga.trap dbgb.trap" bash lab/jspawn.sh 20
-dd5 JS_HANG=1500 JS_DEBUG="dbga=75d94a6e08b9fd26c6454cb60817b5509826cb2b dbgb=42110ede9cf023c20016da1d268b0c84190ded4f" JS_ARMS="dbga.trap dbgb.trap" bash lab/jspawn.sh 20
+# The restart-frame carry. base: 2d7042e2; old: #43 + #46 before the carry (42110ede); new: #43 + #46 with it (313e9239).
+# n: not following children. sr: test/sig_restart; ct/cp: spawn_mt under the trap storm; nostorm: Java's spawn rate.
+cr1 JS_EXTRA="base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 old=42110ede9cf023c20016da1d268b0c84190ded4f new=313e923912081c00fabf04a3a06b7d54525aeece" JS_ARMS="native.sr basen.sr oldn.sr newn.sr native.ct basen.ct oldn.ct newn.ct native.cp oldn.cp newn.cp" bash lab/jspawn.sh 6
+cr2 JS_EXTRA="base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 old=42110ede9cf023c20016da1d268b0c84190ded4f new=313e923912081c00fabf04a3a06b7d54525aeece" JS_ARMS="native.sr basen.sr oldn.sr newn.sr native.ct basen.ct oldn.ct newn.ct native.cp oldn.cp newn.cp" bash lab/jspawn.sh 6
+cj1 JS_EXTRA="new=313e923912081c00fabf04a3a06b7d54525aeece" JS_ARMS="native.trap new.trap newc.trap newn.trap native.nostorm new.nostorm newn.nostorm" bash lab/jspawn.sh 6
+cj2 JS_EXTRA="new=313e923912081c00fabf04a3a06b7d54525aeece" JS_ARMS="native.trap new.trap newc.trap newn.trap native.nostorm new.nostorm newn.nostorm" bash lab/jspawn.sh 6
+cd1 JS_HANG=1500 JS_DEBUG="dbg=313e923912081c00fabf04a3a06b7d54525aeece" JS_ARMS="dbg.trap dbg.sr" bash lab/jspawn.sh 10
+cd2 JS_HANG=1500 JS_DEBUG="dbg=313e923912081c00fabf04a3a06b7d54525aeece" JS_ARMS="dbg.trap dbg.sr" bash lab/jspawn.sh 10
