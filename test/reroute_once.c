@@ -1,7 +1,7 @@
-/* reroute_once [SIG]: the main thread blocks SIG (default SIGUSR1) and sends it to the process 100 times, one at a
+/* reroute_once [SIG] [nowait]: the main thread blocks SIG (default SIGUSR1) and sends it to the process 100 times, one at a
  * time, while 4 threads have it unblocked: each must arrive once. Under DynamoRIO the kernel mostly picks the main
  * thread and DynamoRIO reroutes the signal (the fork's linux.signal_reroute_once). Prints "count N of 100"; exit 1
- * when N differs. */
+ * when N differs. With "nowait" the first goes before the threads have started (their mask still blocks it). */
 #define _GNU_SOURCE
 #include <pthread.h>
 #include <signal.h>
@@ -30,7 +30,8 @@ int main(int argc, char **argv) {
     sigaction(sig, &sa, 0);
     pthread_t t[NT];
     for (int i = 0; i < NT; i++) pthread_create(&t[i], 0, run, 0);
-    while (__atomic_load_n(&ready, __ATOMIC_SEQ_CST) < NT) sleep_ms(1);
+    if (!(argc > 2 && argv[2][0] == 'n'))
+        while (__atomic_load_n(&ready, __ATOMIC_SEQ_CST) < NT) sleep_ms(1);
     sigset_t set;
     sigemptyset(&set);
     sigaddset(&set, sig);
