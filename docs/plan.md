@@ -1081,7 +1081,7 @@ both pins (`28df87e7`: 15), 20 of 20 under the client, `wait` 10 to 13 of 20 on 
 `suspend-sig-ign`). Work per second, one job, base to fix (Xeon 6975P-C, 40 runs): client `sig jit` 3713 to 3574 signals,
 iterations 1223 to 1231; `jit` iterations 874 to 882; DynamoRIO alone 5808 to 5745 signals; the 1 s short loop 6544 to 6476
 signals; `bench/ab.sh 6` medians duckdb compute 0.81 to 0.815 s, varied 7.32 to 7.58 s (ranges overlap), Java 8.22 to 8.26 s,
-Node 2.88 to 2.90 s, digests equal native. The signal stress `sig` (130 runs) is in two jobs still running; the watchdog
+Node 2.88 to 2.90 s, digests equal native. The signal stress `sig` 0 of 130 on both arms in each of two jobs (EPYC 9V74, Xeon 6973P-C), and the watchdog
 version on `28df87e7` had run it three times, 0 of 130 on both arms each (EPYC 7763, Xeon 6975P-C, EPYC 9V45), no run
 stuck: the earlier hang was not seen again.
 
