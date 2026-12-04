@@ -1,9 +1,9 @@
-# regstress fmajit sig 139: protection history of the faulting page (fork diag-jit-segv on 3acfae00).
-j1 bash lab/jitsegv.sh 800 f42388e118b96a09d43b20f34ccc36d5c3b52cb9
-j2 bash lab/jitsegv.sh 800 f42388e118b96a09d43b20f34ccc36d5c3b52cb9
-j3 bash lab/jitsegv.sh 800 f42388e118b96a09d43b20f34ccc36d5c3b52cb9
-j4 bash lab/jitsegv.sh 800 f42388e118b96a09d43b20f34ccc36d5c3b52cb9
-j5 bash lab/jitsegv.sh 800 f42388e118b96a09d43b20f34ccc36d5c3b52cb9
-j6 bash lab/jitsegv.sh 800 f42388e118b96a09d43b20f34ccc36d5c3b52cb9
-j7 bash lab/jitsegv.sh 800 f42388e118b96a09d43b20f34ccc36d5c3b52cb9
-j8 bash lab/jitsegv.sh 800 f42388e118b96a09d43b20f34ccc36d5c3b52cb9
+# regstress fmajit sig 139: page history with mprotect results, 4 MB around the page (fork diag-jit-segv).
+j1 bash lab/jitsegv.sh 800 e19de57fa1f8344de08e4d34fb8b1989e792c65c
+j2 bash lab/jitsegv.sh 800 e19de57fa1f8344de08e4d34fb8b1989e792c65c
+j3 bash lab/jitsegv.sh 800 e19de57fa1f8344de08e4d34fb8b1989e792c65c
+j4 bash lab/jitsegv.sh 800 e19de57fa1f8344de08e4d34fb8b1989e792c65c
+j5 bash lab/jitsegv.sh 800 e19de57fa1f8344de08e4d34fb8b1989e792c65c
+j6 bash lab/jitsegv.sh 800 e19de57fa1f8344de08e4d34fb8b1989e792c65c
+j7 bash lab/jitsegv.sh 800 e19de57fa1f8344de08e4d34fb8b1989e792c65c
+j8 bash lab/jitsegv.sh 800 e19de57fa1f8344de08e4d34fb8b1989e792c65c
