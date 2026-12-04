@@ -1,6 +1,6 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# The exit-synch hang in the post cells: every post cell at 1 ms (30 ms was clean: run 47177811388) on DR alone, null client and client, hangs dumped at 50 s.
+# The 1 ms post-cell hang on the diag-posthang fork build (prints thread records, terminates, raw exits, claims, a stuck suspend).
 ph1 bash lab/posthang.sh 120 1
 ph2 bash lab/posthang.sh 120 1
 ph3 bash lab/posthang.sh 120 1
