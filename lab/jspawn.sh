@@ -69,15 +69,19 @@ for i in $(seq $N); do for arm in $ARMS; do
     sd7) cmd="$ROOT/build/test/sig_daemon signalfd proc 5";; sd8) cmd="$ROOT/build/test/sig_daemon signalfd thread 5";;
     sp1) cmd="$ROOT/build/test/suspend_sig handler 48";; sp2) cmd="$ROOT/build/test/suspend_sig handler 48 burst";;
     sp3) cmd="$ROOT/build/test/suspend_sig wait 48";; sp4) cmd="$ROOT/build/test/suspend_sig wait 48 burst";;
-    win) cmd="$ROOT/build/test/syswin 3000";;
+    win) cmd="$ROOT/build/test/syswin app /tmp/syswin.shm nodefer";;
     sif) cmd="$ROOT/build/test/sig_ign signalfd";; hld) cmd="$ROOT/build/test/sig_hold";; nsr) cmd="$ROOT/build/test/sig_nested_reroute";; esac
-  rm -f $CD/core.*; d=$(mktemp -d); cd $d
+  rm -f $CD/core.* /tmp/syswin.shm; d=$(mktemp -d); cd $d
   setsid bash -c "ulimit -c unlimited; exec ${RUN[$r]} $cmd" >$d/out 2>$d/err </dev/null &
   pid=$!
   cd $ROOT
   case $mode in
   storm|idle) sleep $(awk "BEGIN{srand($RANDOM); printf \"%.2f\", 0.5 + rand() * 2.5}")
     for s in $(seq 200); do kill -TERM -- -$pid 2>/dev/null || break; sleep 0.001; done ;;
+  win) # the sender runs natively (a sender under DynamoRIO is too slow to hit the window): 3 x 1500 signals, each sleeper's in a row
+    e=$((SECONDS + 60)); until [ -e /tmp/syswin.shm ] || ! kill -0 $pid 2>/dev/null || [ $SECONDS -ge $e ]; do sleep 0.1; done
+    apid=$(pgrep -s $pid -x syswin | head -1)
+    SW_D=${SW_D:-40} timeout 250 $ROOT/build/test/syswin send $apid /tmp/syswin.shm 1500 | sed "s/^/$arm.$i /" ;;
   trap|trapp|ct|cp) e=$((SECONDS + 60)); until grep -q ready $d/out || ! kill -0 $pid 2>/dev/null || [ $SECONDS -ge $e ]; do sleep 0.1; done
     to=-$pid; [ $mode = trapp ] && to=$pid
     e=$((SECONDS + 20)); while kill -0 $pid 2>/dev/null && [ $SECONDS -lt $e ]; do kill -TERM -- $to 2>/dev/null; sleep 0.002; done ;;
