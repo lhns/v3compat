@@ -1,5 +1,6 @@
 # lab-tres round 3: backtraces for each failure class on 075f3a0d. h*: the head (arms); p*: the head + poisoned entries and VMPTLIST (lab-vmpoison3).
 # Every failure: cores kept (gdb, all threads, DR symbols), a DR crash paused (-pause_on_error) and its thread unwound, a hang's live backtraces.
+s1 bash lab/segv.sh smoke 075f3a0d64ca458afe72b8e064db219e94b9592a
 h1 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
 h2 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
 h3 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a

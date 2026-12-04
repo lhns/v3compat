@@ -132,6 +132,18 @@ vmp) # vmp RUNS ARM: DynamoRIO alone, traces on, -lab_poison ARM (1 multi entrie
       fail rel $i $rc
     done
     echo "RESULT segv vmp arm $3: $bad of $2 bad, $hits with a poison report, $stale with a case-9381 fallback" ;;
+smoke) # smoke SHA: the failure harness itself: an app SIGSEGV under DynamoRIO (a core) and a hang (live backtraces).
+     FORK=$2 b arm0 "-DDEBUG=OFF" || exit 1; cores_on; RS=/bin/sleep
+     GDBD=/tmp/dr-arm0/lib64/release/libdynamorio.so.debug runone 60 /tmp/dr-arm0/bin64/drrun -stderr_mask 15 -- /bin/sh -c 'kill -SEGV $$'; rc=$?
+     RS=/bin/sh; fail arm0 1 $rc
+     cat > /tmp/hang.c <<'HC'
+#include <unistd.h>
+int main(void) { for (;;) pause(); }
+HC
+     gcc -o /tmp/regstress-hang /tmp/hang.c; ln -sf /tmp/regstress-hang "/tmp/regstress 8 3"
+     GDBD=/tmp/dr-arm0/lib64/release/libdynamorio.so.debug runone 5 /tmp/dr-arm0/bin64/drrun -stderr_mask 15 -- "/tmp/regstress 8 3"; rc=$?
+     RS="/tmp/regstress 8 3"; fail arm0 2 $rc
+     echo "RESULT smoke done" ;;
 arms) # arms RUNS SHA...: DynamoRIO alone, traces on, each fork commit built and run in turn per round, so
      # every arm sees the same CPU: crash counts for a base and candidate fixes.
      n=$2; shift 2; k=0; names=""
