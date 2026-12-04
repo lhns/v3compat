@@ -1,6 +1,7 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# #50 with the check at cache entry (f7e19c468c049e6871a0785bd2d09a66bb4fa3ab): a SIGUSR1 storm with SIGSTOP/SIGCONT, then 10 SIGUSR2 that must run
-# (stc), and sig_nested (nst); release (new, newn) and debug (dnew: the check asserts) against base 3acfae00.
-nc1 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=f7e19c468c049e6871a0785bd2d09a66bb4fa3ab" JS_DEBUG="dnew=f7e19c468c049e6871a0785bd2d09a66bb4fa3ab" JS_ARMS="native.stc base.stc new.stc newn.stc dnew.stc native.nst base.nst new.nst dnew.nst" bash lab/jspawn.sh 5
-nc2 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=f7e19c468c049e6871a0785bd2d09a66bb4fa3ab" JS_DEBUG="dnew=f7e19c468c049e6871a0785bd2d09a66bb4fa3ab" JS_ARMS="native.stc base.stc new.stc newn.stc dnew.stc native.nst base.nst new.nst dnew.nst" bash lab/jspawn.sh 5
+# Kernel-hold diagnostics: base 3acfae00, proto (the prototype alone), ahold (#50 + prototype).
+# suspend_sig_dbg handler/wait, burst and paced (count, missing, duplicated, max per value, late); sig_suspend
+# sigsuspend and ppoll with SIGUSR1 unblocked by the wait (expected to hang on the prototype); sig_daemon.
+hd1 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 proto=76ee23294e2cc99101574d0b22f12bee103c3959 ahold=dd003f7e9930c4da67bb3b495cad39492c08c85d" JS_ARMS="native.ssh base.ssh proto.ssh ahold.ssh native.sshp proto.sshp ahold.sshp native.ssw base.ssw proto.ssw ahold.ssw native.sswp proto.sswp ahold.sswp" bash lab/jspawn.sh 10
+hd2 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 proto=76ee23294e2cc99101574d0b22f12bee103c3959 ahold=dd003f7e9930c4da67bb3b495cad39492c08c85d" JS_ARMS="native.sus base.sus proto.sus ahold.sus native.sup base.sup proto.sup ahold.sup native.sdm base.sdm proto.sdm ahold.sdm" bash lab/jspawn.sh 10
