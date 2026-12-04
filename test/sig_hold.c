@@ -90,8 +90,7 @@ int main(int argc, char **argv) {
     /* exec in this process: USR1 pending and blocked across execve. */
     fflush(stdout);
     if (bad) {
-        printf("FAIL
-");
+        puts("FAIL");
         return 1;
     }
     execl("/proc/self/exe", argv[0], "exec-child", (char *)0);
