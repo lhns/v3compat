@@ -1,9 +1,9 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# dr_exit_process from a couldbelinking refusal while threads flush: fork head d4c96bd9 against the fix c0450dc0.
-rf1 bash lab/refab.sh 150 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=c0450dc0690e14116decccdab7441f0c9c7e68ad
-rf2 bash lab/refab.sh 150 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=c0450dc0690e14116decccdab7441f0c9c7e68ad
-rf3 bash lab/refab.sh 150 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=c0450dc0690e14116decccdab7441f0c9c7e68ad
-rf4 bash lab/refab.sh 150 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=c0450dc0690e14116decccdab7441f0c9c7e68ad
-rf5 bash lab/refab.sh 150 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=c0450dc0690e14116decccdab7441f0c9c7e68ad
-rf6 bash lab/refab.sh 150 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=c0450dc0690e14116decccdab7441f0c9c7e68ad
+# dr_exit_process from a couldbelinking refusal while threads flush: fork head d4c96bd9 against the fix (nolinking before the claim). No thread here exits the process, so the claim is never lost: that path (os_end_process_first) leaves couldbelinking itself.
+rf1 bash lab/refab.sh 150 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=f21b727b49eaa08064787a8983c911b5b4f320d8
+rf2 bash lab/refab.sh 150 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=f21b727b49eaa08064787a8983c911b5b4f320d8
+rf3 bash lab/refab.sh 150 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=f21b727b49eaa08064787a8983c911b5b4f320d8
+rf4 bash lab/refab.sh 150 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=f21b727b49eaa08064787a8983c911b5b4f320d8
+rf5 bash lab/refab.sh 150 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=f21b727b49eaa08064787a8983c911b5b4f320d8
+rf6 bash lab/refab.sh 150 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=f21b727b49eaa08064787a8983c911b5b4f320d8
