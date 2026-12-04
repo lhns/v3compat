@@ -45,11 +45,17 @@ for i in range(min(n, 256)):
         print('  ', what, ev(info + '->' + what))
     for s in ('receive_blocked', 'overflow_blocked', 'app_sigblocked', 'kernel_held'):
         print('  ', sets(s, info + '->' + s))
+    print('   at_syscall', ev(dc + '->upcontext.upcontext.at_syscall'), 'eintr_by_us', ev('((os_thread_data_t*)' + dc + '->os_field)->syscall_eintr_by_us'), 'processing_signal', ev('((os_thread_data_t*)' + dc + '->os_field)->processing_signal'), 'xip', ev(dc + '->upcontext.upcontext.mcontext.xip'), 'next_tag', ev(dc + '->next_tag'), 'asynch_target', ev(dc + '->asynch_target'))
+    for sig in (48,):
+        p = info + '->sigpending[%d]' % sig
+        if int(ev(p)) != 0:
+            print('   pending[48]: rip', ev('((sigpending_t*)%s)->rt_frame.uc.uc_mcontext.rip' % p), 'use_sigcontext', ev('((sigpending_t*)%s)->use_sigcontext' % p), 'unblocked_at_receipt', ev('((sigpending_t*)%s)->unblocked_at_receipt' % p), 'si_code', ev('((sigpending_t*)%s)->rt_frame.info.si_code' % p), 'rax', ev('((sigpending_t*)%s)->rt_frame.uc.uc_mcontext.rax' % p))
     print('   last_fragment', ev(dc + '->last_fragment'))
     print('   *last_fragment', ev('*' + dc + '->last_fragment'))
     print('   *last_exit', ev('*' + dc + '->last_exit'))
     for sig in range(1, 65):
-        c = {k: int(ev(info + '->lab_%s[%d]' % (k, sig))) for k in ('recv', 'drop_nested', 'drop_ign', 'rec', 'deliv', 'reroute', 'trans_requeue', 'trans_drop', 'ignored_dup')}
+        kinds = ('recv', 'drop_nested', 'drop_ign', 'rec', 'deliv', 'reroute', 'trans_requeue', 'trans_drop', 'ignored_dup')
+        c = {k: int(ev('lab_cnt[%d][%d][%d]' % (i, j, sig))) for j, k in enumerate(kinds)}
         p = ev(info + '->sigpending[%d]' % sig)
         pl = 0
         try:
