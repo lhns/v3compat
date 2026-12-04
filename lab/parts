@@ -1,5 +1,6 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# Debug builds: are the memcache/mremap asserts of spawn_mt churn #43's or older? ch: the churn without spawning.
+# dt1: spawns and spawn errors under the trap storm, natively and with both fixes. Debug builds: are the memcache/mremap asserts of spawn_mt churn #43's or older? ch: the churn without spawning.
 dc1 JS_HANG=1500 JS_DEBUG="based=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fixd=fd4a596858c5c3e01029fa034349bb5d1abc19cb" JS_ARMS="based.cc fixd.cc based.ch fixd.ch" bash lab/jspawn.sh 10
 dc2 JS_HANG=1500 JS_DEBUG="based=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fixd=fd4a596858c5c3e01029fa034349bb5d1abc19cb" JS_ARMS="based.cc fixd.cc based.ch fixd.ch" bash lab/jspawn.sh 10
+dt1 JS_EXTRA="both=c1f7fdfa38b3b24ba6406199c4324db825807144" JS_ARMS="native.trap both.trap native.cp both.cp" bash lab/jspawn.sh 8
