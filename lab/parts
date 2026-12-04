@@ -1,11 +1,11 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# The lost suspend: base 2d7042e2, suspend signal SIGSTKFLT (97463a4f), real-time 48 (0b13389c); ill at 20 and 200 ms.
-xc1 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 65 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 stk=97463a4f623c27e9a30a43ede7ab0941cb561d08 rt=0b13389c1ac9509e25fea76fcf383082d3d3fa07
-xc2 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 65 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 stk=97463a4f623c27e9a30a43ede7ab0941cb561d08 rt=0b13389c1ac9509e25fea76fcf383082d3d3fa07
-xc3 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 65 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 stk=97463a4f623c27e9a30a43ede7ab0941cb561d08 rt=0b13389c1ac9509e25fea76fcf383082d3d3fa07
-xc4 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 65 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 stk=97463a4f623c27e9a30a43ede7ab0941cb561d08 rt=0b13389c1ac9509e25fea76fcf383082d3d3fa07
-xc5 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 65 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 stk=97463a4f623c27e9a30a43ede7ab0941cb561d08 rt=0b13389c1ac9509e25fea76fcf383082d3d3fa07
-xc6 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 65 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 stk=97463a4f623c27e9a30a43ede7ab0941cb561d08 rt=0b13389c1ac9509e25fea76fcf383082d3d3fa07
-xc7 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 65 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 stk=97463a4f623c27e9a30a43ede7ab0941cb561d08 rt=0b13389c1ac9509e25fea76fcf383082d3d3fa07
-xc8 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 65 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 stk=97463a4f623c27e9a30a43ede7ab0941cb561d08 rt=0b13389c1ac9509e25fea76fcf383082d3d3fa07
+# The fork PR: base 2d7042e2 against fix-suspend-rt-signal 19920857, ill and fpe at 1, 20 and 200 ms.
+xd1 bash lab/xl8ab.sh 22 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=199208574850d85106f51bd9f99465b86ff11dc5
+xd2 bash lab/xl8ab.sh 22 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=199208574850d85106f51bd9f99465b86ff11dc5
+xd3 bash lab/xl8ab.sh 22 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=199208574850d85106f51bd9f99465b86ff11dc5
+xd4 bash lab/xl8ab.sh 22 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=199208574850d85106f51bd9f99465b86ff11dc5
+xd5 bash lab/xl8ab.sh 22 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=199208574850d85106f51bd9f99465b86ff11dc5
+xd6 bash lab/xl8ab.sh 22 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=199208574850d85106f51bd9f99465b86ff11dc5
+xd7 bash lab/xl8ab.sh 22 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=199208574850d85106f51bd9f99465b86ff11dc5
+xd8 bash lab/xl8ab.sh 22 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=199208574850d85106f51bd9f99465b86ff11dc5
