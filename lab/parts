@@ -1,11 +1,5 @@
-# lab-tlock: fork fix-squash-lock-order (3e829572ce2b471a58cc2d0f3e635af698e86c87) against its base, the fork head (3acfae00371ff9e9e43237896e2939077169d676), interleaved per round.
-# d*: debug builds, -loglevel 1: late-trace squashes counted and any assert (base: lock rank at each squash). m*/c*: fmajit sig traces on, DR alone / client. s*/t*: spawn_mt 16 3 (vfork-like spawns, execve) traces on, DR alone / client.
-d1 bash lab/segv.sh darms 60 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
-d2 bash lab/segv.sh darms 60 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
-m1 bash lab/segv.sh arms 400 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
-m2 bash lab/segv.sh arms 400 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
-m3 bash lab/segv.sh arms 400 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
-c1 bash lab/segv.sh carms 300 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
-c2 bash lab/segv.sh carms 300 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
-s1 PROG='spawn_mt 16 3' HANGPAT='spawn_mt 16' bash lab/segv.sh arms 200 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
-t1 PROG='spawn_mt 16 3' HANGPAT='spawn_mt 16' bash lab/segv.sh carms 200 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
+# lab-tlock2: debug builds only, the squash lock-order fix against its base: late-trace squashes counted from the logs' stats, and any assert.
+d1 bash lab/segv.sh darms 100 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
+d2 bash lab/segv.sh darms 100 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
+d3 bash lab/segv.sh darms 100 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
+d4 bash lab/segv.sh darms 100 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87

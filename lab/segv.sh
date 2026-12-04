@@ -165,13 +165,13 @@ darms) # darms RUNS SHA...: as arms on debug builds (-loglevel 1): each run's co
        for a in $names; do
          rm -rf /tmp/lg; mkdir -p /tmp/lg
          GDBD=/tmp/dr-$a/lib64/debug/libdynamorio.so.debug runone 300 /tmp/dr-$a/bin64/drrun -debug -loglevel 1 -logdir /tmp/lg -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- build/test/${PROG:-regstress 8 3 fmajit sig}; rc=$?
-         c=$(grep -ho "grown-in trace *: *[0-9]*" /tmp/lg/*/global*.log 2>/dev/null | grep -o "[0-9]*$" | awk '{t+=$1} END {print t+0}')
+         c=$(grep -rhoa "grown-in trace *: *[0-9]*" /tmp/lg 2>/dev/null | grep -o "[0-9]*$" | awk '{t+=$1} END {print t+0}')
          sq[$a]=$((${sq[$a]:-0}+c)); [ "$c" -gt 0 ] && sqruns[$a]=$((${sqruns[$a]:-0}+1))
          [ $rc = 0 ] || { bad[$a]=$((${bad[$a]:-0}+1)); fail $a $i $rc; }
        done
      done
      k=0; for s in "$@"; do a=darm$k; echo "RESULT segv debug $a ${s:0:8}: ${bad[$a]:-0} of $n bad; late squashes ${sq[$a]:-0} in ${sqruns[$a]:-0} runs"; k=$((k+1)); done
-     ls /tmp/lg/*/ 2>/dev/null | head -3; grep -h -m3 "Flush walks" /tmp/lg/*/global*.log 2>/dev/null ;;
+     ls /tmp/lg/*/ 2>/dev/null | head -5; grep -rha "Flush walks\|flushes" /tmp/lg 2>/dev/null | head -6 ;;
 carms) # carms RUNS SHA...: as arms, but the client built against each arm, traces on (-enable_traces),
      # 120 s per run (137: a hang killed).
      n=$2; shift 2; k=0; names=""
