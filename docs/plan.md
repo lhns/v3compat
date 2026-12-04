@@ -822,15 +822,10 @@ real-time signals are delivered first in, first out; a debug check at each cache
 - Its first version cleared `signals_pending` after the unblock, over a signal released there: that, not i#6105, was
   `sig_restart`'s chld-one, now at native (lab run 47328000640).
 - i#6105 (a signal arriving between DynamoRIO's last pending check and an app syscall waits for the syscall to return;
-  for a blocking one, possibly forever): **reproduced, open, fix in progress** (`fix-syscall-entry-window`). The kernel-hold
-  worker caught a hang dump in which a signal arriving in `fcache_enter`, after the pending check, left the main thread
-  asleep in `futex` with the signal in DynamoRIO's list; it exists on base too. `test/sig_late` (a thread in read, futex,
-  epoll_wait, nanosleep or wait4, or looping on `mmap`, under a SIGCHLD stream, gets 300 handled SIGUSR1 at three rates;
-  lab `lab-late`, run 47338138404) is a delivery-latency test, not a proof: no late or lost handler on #50 in 90 runs
-  (27,000 signals), nor native, but its SIGCHLD stream wakes the sleeper every 50 us, which rescues the window. Base
-  `3acfae00` lost 1 to 5 per run in 46 of 90, each never delivered rather than late, which is the nested drop. `read`,
-  `futex`, `wait4` and the like stay on DynamoRIO's ignorable list whatever `-no_ignore_syscalls` says, so the gencode's
-  pending check aborts them; the window is between that check and the syscall.
+  for a blocking one, possibly forever): **fixed by #58** (`1793f3e5`, below). `test/sig_late` is a delivery-latency
+  test, not a proof: its SIGCHLD stream wakes the sleeper every 50 us, which rescues the window, so it showed no late or
+  lost handler on #50 in 90 runs (27,000 signals), nor on base `3acfae00` apart from the nested drop (1 to 5 lost per
+  run in 46 of 90).
 
 **The exit without an exit event, fixed in the fork** (branch `fix-exit-synch-pr2`,
 [lhns/dynamorio#36](https://github.com/lhns/dynamorio/pull/36), merged as `2c382c17`). Without an exit event (DynamoRIO
@@ -955,10 +950,72 @@ hangs of 2,112, the fix 0 of 2,112, native 1,056 of 1,056. DynamoRIO's suite (ru
 fix; `signal_pre_syscall` 5 of 20 on base, 7 of 20 on the fix; `detach_test` 20 of 20 on both. A trylock variant only
 moved the wait and asserted on a debug build; dropped. `test/suspend_sig.c` (the app uses 48 with a handler, blocked with
 `sigwaitinfo`, and `SIG_IGN`, while four threads spin through the exit's suspend; paced, one signal at a time): the
-handler mode is the ctest `suspend-sig-handler`; `suspend_sig ign`: SIGSEGV 20 of 20 under `28df87e7` (0 of 40 on `b4264d09`), a #54 regression, fix in progress (lab run
-47399712180, 20 runs a cell, interleaved: DynamoRIO alone 1 of 20 ok, with the client 0 of 20; native and the old pin 20 of 20); the `wait` cell
-fails on both pins (8 to 12 of 20 under DynamoRIO and the client: hangs and exit status 176; native 20 of 20), open for the kernel hold below. An unpaced burst of 1,000 queued real-time signals loses some on base whatever the signal number
+handler mode is the ctest `suspend-sig-handler`; `suspend_sig ign`: SIGSEGV 20 of 20 under `28df87e7` (0 of 40 on `b4264d09`), a #54 regression (lab run 47399712180, 20 runs
+a cell, interleaved: DynamoRIO alone 1 of 20 ok, with the client 0 of 20; native and the old pin 20 of 20), fixed by #59
+(below); the `wait` cell fails on both pins (8 to 12 of 20 under DynamoRIO and the client: hangs and exit status 176;
+native 20 of 20), open for the kernel hold below. An unpaced burst of 1,000 queued real-time signals loses some on base whatever the signal number
 (released `2d7042e2`, 40, 48 and 56 alike): #50 and the kernel hold (Open items) are what close that.
+
+**A trace builder's freed last fragment, fixed in the fork** (branch `fix-private-flush-last-fragment`,
+[lhns/dynamorio#55](https://github.com/lhns/dynamorio/pull/55), merged as `443f3add`). A flush by another thread queued a
+trace builder's temp-private block; the builder freed it at its next synch point (`vm_area_flush_fragments()` from
+`check_flush_queue()`) without invalidating `last_fragment`, which still pointed at it: a use-after-free on release, the
+`link.c:615` assert on debug (about 1 in 100 debug runs of `fmajit sig`, traces on) **[measured]**: poisoned frees with
+tagged deletion paths, 7 of 7 tagged reports on that path (lab `lab-tres`, run 47349473896). Debug A/B (lab
+`lab-pflush`, run 47362040104, 960 runs per arm): the assert 3 on base, 0 with the fix. Release A/B 0 of 600 on both
+arms: no release failure attributed.
+
+**`handle_modified_code`'s assert on a deleted writer, fixed in the fork** (branch `fix-selfmod-deleted-writer`,
+[lhns/dynamorio#56](https://github.com/lhns/dynamorio/pull/56), merged as `2ba04c0c`). Debug only: a writer block deleted
+by another thread's flush and outside the written region failed an assert that expected only traces there; release took
+the right path. Debug A/B (same run): 10 on base, 0 with the fix.
+
+**mprotect over a merged area with holes, fixed in the fork** (branch `fix-mprotect-holes`,
+[lhns/dynamorio#57](https://github.com/lhns/dynamorio/pull/57), merged as `1b46addd`). DynamoRIO protects and unprotects
+an executable area as one range, and adjacent JIT mappings of different threads can merge into one area. If one is
+unmapped meanwhile, `mprotect` changes the pages up to the hole and fails with ENOMEM. A failed unprotect leaves a page
+read-only that DynamoRIO thinks is writable, so the next write reaches the app as a SIGSEGV (`regstress fmajit` 139, about
+1 run in 3,200); a failed protect leaves code built from writable pages (the `os.c:5917` assert on debug). On ENOMEM the
+change is redone page by page, skipping the holes, and the memory cache is updated per page **[measured]**: a lab-only
+print caught a failed `mprotect W` just before the app's SIGSEGV (lab run 47368004790; 3 failed unprotects and 1 failed
+protect in 6,400 runs). Lab run 47363039578, `regstress fmajit`, base `28df87e7` against the fix, 6,400 runs per arm, alone
+and under the client: base 1 bad on DynamoRIO alone (a crash), 0 under the client; fix 0 and 0. DynamoRIO's suite (run
+47413272267, release and debug, failures rerun 20 times): no test fails only on the fix.
+
+**i#6105, a signal pending before a blocking syscall, fixed in the fork** (branch `fix-syscall-entry-window`,
+[lhns/dynamorio#58](https://github.com/lhns/dynamorio/pull/58), merged as `1793f3e5`). A signal arriving between the last
+`signals_pending` check and the app's syscall left a blocking syscall (`futex`, `nanosleep`, a pipe read, `ppoll`,
+`sigsuspend`) asleep with the signal pending and undelivered; natively the kernel ends it with EINTR (or restarts it).
+The base has the same bug. Such a syscall is now completed as if the signal had interrupted it (pc after the syscall,
+`rax = -EINTR`, so the restart path delivers the signal and restarts per `SA_RESTART`; `nanosleep` gets its remainder),
+only for syscalls that can wait for an event (`os_syscall_may_block()`), in two places: `record_pending_signal()`
+(arrival in `fcache_enter` after its check) and `handle_system_call()` (checked on every iteration of the enter loop).
+**[measured]** with `test/syswin.c` (lab `lab-sew`: 5 sleepers in `futex`, `nanosleep`, a pipe read, `ppoll` and
+`sigsuspend`; thread-directed signals from a native sender, paced by acks; no ack in 1 s is a hang), the window widened in
+`fcache_enter`: head 20 of 20 bad on two CPUs, the fix 0 of 40; widened between the dispatch check and `fcache_enter`: the
+first version of the fix 40 of 40 bad, this one 0 of 40; native 0 of 40. At natural width the window is too narrow to
+discriminate (0 hangs in 240 runs per arm), so the widening arms are the evidence. `sig_late` 0 bad, as on head and native;
+the `suspend_sig` loop 0 of 60. DynamoRIO's suite, base against the fix, release and debug on two CPU models: the same set
+fails on both (known flakes). The `-ignore_syscalls` inline path needs no change: a signal arriving after its
+syscall-skipping jump is already delivered at once.
+
+**The app's own signal 48, fixed in the fork** (branch `fix-app-signal-48`,
+[lhns/dynamorio#59](https://github.com/lhns/dynamorio/pull/59), merged as `0ea1ad04`). Two regressions of #54, which made
+48 DynamoRIO's suspend signal. (1) A signal the app ignores (`SIG_IGN`), arriving in a native or stopped thread:
+`execute_native_handler()` handled `SIG_DFL` but only asserted on `SIG_IGN` (debug), so a release build jumped to handler
+0x1, a SIGSEGV with `si_code` 128; natively the kernel drops an ignored signal at send, but the suspend signal still
+reaches such a thread because those keep it unblocked. It is now dropped. (2) The sigstack overflow: our handler had
+`SA_NODEFER` for the suspend signal, so the kernel built one frame per queued 48 on the 24K sigaltstack before the handler
+ran: a 139 when the kernel could not write a frame, a 255 when the overflow landed in DynamoRIO code (`record_pending_signal`'s
+prologue). 48 is now blocked in its own handler, so the next one arrives after the sigreturn; i#184 (a suspend while the
+thread is in our handler for another signal) is unchanged, because 48 stays out of every other handler's mask.
+**[measured]**: lab `lab-sigign`, run 47424795861, base `28df87e7` against the fix, 48 runs per arm (EPYC 7763, 9V45,
+Xeon 8573C x2), `suspend_sig` modes: `ign` fix 48 of 48 under the client and 47 of 48 on DynamoRIO alone, base 7 and 23 of 48;
+`ignall` 48 of 48 everywhere; `handler` fix 48 and 47, base 48 and 48; `wait` 20 and 29 of 48 on the fix, 21 and 16 on
+base (the known loss of queued real-time signals, `fork-rt-signal-burst`). The lost-suspend cells of #54 (lab run
+47424815333, 2,112 runs per arm): both arms exit 3 every time, 0 hangs. DynamoRIO's suite (run 47424828638): no test fails
+only on the fix. Left open: "Cannot correctly handle received signal 11 ... default action in native thread" (status 40),
+DynamoRIO alone only, about 1 run in 50, on base too; fixed separately.
 
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
 `fix-group-end-park`, `ef6c6001`, not merged). After #33 a thread past the unlocked check of a claimed group end could
@@ -1478,16 +1535,14 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
 - **Rare crashes on DynamoRIO alone with traces on, left after #48** (`fork-fmajit-bare`; `regstress 8 3 fmajit sig`)
   **[measured]**, about 1 in 5,000 each, on Xeon 6975P-C, none under the client (0 of 1,200): an internal crash in
   `vm_list_overlaps` on another thread's trace-list entry that was freed (1 of 3,200 on the head, run 47278012711; not
-  again in 6,400 runs with poisoned entries and a check of every list under construction, run 47287385203: no freed or
-  foreign entry on any list, no case-9381 fallback), and a SIGSEGV with a core after DynamoRIO's "Stopping application"
-  exit message, without a DynamoRIO report (1 of 6,400, same run). Debug builds of the same runs show a
-  self-modifying-code family (`link.c` `last_fragment` freed, `vmareas.c:11302`) that #51 and #52 do not cause: both arms
-  hit it at the same rate. Being hunted (in progress); next: keep the core and its backtrace for the second.
+  again in 6,400 runs with poisoned entries and a check of every list under construction, run 47287385203), and a SIGSEGV
+  with a core after DynamoRIO's "Stopping application" exit message, without a DynamoRIO report (1 of 6,400, same run).
+  The debug self-modifying-code family is fixed (#55, #56), and the `fmajit` SIGSEGV 139 of about 1 in 3,200 was a
+  failed mprotect over a merged area (#57). Whether the two above are the same is open; next: keep the core and its
+  backtrace for the second.
 - **Signals under DynamoRIO** (fork, one PR each) **[measured]**:
-  - The nested-signal drop and real-time order are fixed by #50 (above). **i#6105** (a signal arriving between
-    DynamoRIO's last pending check and an app syscall waits for the syscall to return; for a blocking one, possibly
-    forever): reproduced (the kernel-hold worker's hang dump), open, fix in progress (`fix-syscall-entry-window`);
-    `test/sig_late` (above) does not show it.
+  - The nested-signal drop and real-time order are fixed by #50, and **i#6105** (a signal arriving between DynamoRIO's
+    last pending check and an app syscall) by #58 (both above).
   - *An ignored signal still ends a syscall that never restarts* (`epoll_wait`, `poll`, `select`, `nanosleep` beyond
     #35's): natively the kernel drops it. The fix is a fork option, off by default, that leaves app-ignored signals to
     the kernel (moving #38's SIG_IGN handling under it), turned on by the launcher, with an ADR on what clients lose.
