@@ -1,11 +1,11 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# Faults during the exit synch: fork head 2d7042e2 against fix-xl8-exit-claimed f11719ca, interleaved, with native.
-xa1 bash lab/xl8ab.sh 25 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
-xa2 bash lab/xl8ab.sh 25 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
-xa3 bash lab/xl8ab.sh 25 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
-xa4 bash lab/xl8ab.sh 25 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
-xa5 bash lab/xl8ab.sh 25 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
-xa6 bash lab/xl8ab.sh 25 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
-xa7 bash lab/xl8ab.sh 25 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
-xa8 bash lab/xl8ab.sh 25 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
+# ill only, 20 and 200 ms, keeping each hung thread's signal state and the suspend state main waits on.
+xb1 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 60 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
+xb2 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 60 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
+xb3 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 60 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
+xb4 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 60 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
+xb5 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 60 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
+xb6 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 60 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
+xb7 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 60 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e
+xb8 env XA_KINDS=ill XA_MS="20 200" bash lab/xl8ab.sh 60 base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 fix=f11719ca00e41e300e16f703185b47c54ebdf46e

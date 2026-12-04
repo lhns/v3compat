@@ -34,8 +34,11 @@ one() { # arm scen args...
   if kill -0 $pid 2>/dev/null; then
     { for t in /proc/$pid/task/*; do
         echo "== kstack ${t##*/} $(cut -d' ' -f3 $t/stat 2>/dev/null) syscall=$(cat $t/syscall 2>/dev/null)"
-        sudo cat $t/stack 2>/dev/null | head -8; done
-      eval timeout 90 gdb -q -batch -p $pid $(symarg $pid) -ex "'thread apply all bt 20'" 2>&1 \
+        sudo cat $t/stack 2>/dev/null | head -8; grep -E '^(SigQ|SigPnd|ShdPnd|SigBlk|SigCgt)' $t/status; done
+      # Main waits in os_thread_suspend_common for one thread's ack: that thread and its suspend state.
+      eval timeout 90 gdb -q -batch -p $pid $(symarg $pid) -ex "'thread 1'" \
+        -ex "'frame function os_thread_suspend_common'" -ex "'p tr->id'" \
+        -ex "'p *(os_thread_data_t *)tr->dcontext->os_field'" -ex "'thread apply all bt 20'" 2>&1 \
         | grep -vE '^(\[New LWP|Reading symbols|warning:)' | head -3000
       cat /tmp/xa.err; } > lab-out/keep/hang.$arm.$scen.$pid.txt 2>&1
     kill -9 $pid 2>/dev/null; wait $pid; rc=hang
@@ -45,7 +48,7 @@ one() { # arm scen args...
   echo "@@RUN $arm $scen rc=$rc"
 }
 for i in $(seq $N); do
-  for kind in ill fpe; do for ms in 1 20 200; do for a in $ARMS; do
+  for kind in ${XA_KINDS:-ill fpe}; do for ms in ${XA_MS:-1 20 200}; do for a in $ARMS; do
     one $a $kind.$ms $kind 8 $ms; done; done; done
 done > lab-out/runs.txt
 python3 - lab-out/runs.txt <<'PY'
