@@ -1,11 +1,13 @@
-/* spawn_mt [threads] [seconds] [churn] [trap]: threads (4) keep starting /bin/true with posix_spawn (a vfork-like
+/* spawn_mt [threads] [seconds] [churn] [trap] [pipe]: threads (4) keep starting /bin/true with posix_spawn (a vfork-like
  * clone) for seconds (3), as Java's process launcher does from several threads. Every child must exit 0. Prints
  * "spawned N" and "PASS". churn adds what a JIT does meanwhile: two threads keep running a code page that another keeps
  * replacing (mremap over it), so DynamoRIO keeps deleting shared fragments that threads are still in. trap handles
  * SIGTERM, for a storm of it to the process group: a child it kills (glibc's posix_spawn child resets the handler) is
- * counted, not a failure. */
+ * counted, not a failure. pipe gives each child a pipe's write end and reads it to EOF before waiting for the child,
+ * as Java's launcher reads its exec-error pipe: there SIGCHLDs, ignored by default, arrive in a blocking read. */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -20,7 +22,7 @@
 extern char **environ;
 static volatile int bad, stop;
 static volatile long spawned, killed, hits;
-static int trap;
+static int trap, piped;
 static void on_term(int s) { (void)s; __atomic_add_fetch(&hits, 1, __ATOMIC_RELAXED); }
 
 static void *spawner(void *a) {
@@ -30,7 +32,29 @@ static void *spawner(void *a) {
         pid_t pid = -12345; /* a sentinel: glibc stores the pid only when it returns 0 */
         int st = 0;
         errno = 0;
-        int e = posix_spawn(&pid, "/bin/true", 0, 0, argv, environ);
+        int pfd[2] = {-1, -1};
+        posix_spawn_file_actions_t fa;
+        if (piped) {
+            if (pipe2(pfd, O_CLOEXEC)) { bad = 1; break; }
+            posix_spawn_file_actions_init(&fa);
+            posix_spawn_file_actions_adddup2(&fa, pfd[1], 3); /* fd 3 stays open across exec */
+        }
+        int e = posix_spawn(&pid, "/bin/true", piped ? &fa : 0, 0, argv, environ);
+        if (piped) {
+            posix_spawn_file_actions_destroy(&fa);
+            close(pfd[1]);
+            char b;
+            ssize_t r;
+            while ((r = read(pfd[0], &b, 1)) < 0 && errno == EINTR)
+                ;
+            close(pfd[0]);
+            if (e == 0 && r != 0) {
+                printf("FAIL tid %d: read of the child's pipe returned %zd (errno %d)\n", (int)gettid(),
+                       r, errno);
+                bad = 1;
+                break;
+            }
+        }
         if (e != 0) {
             int en = errno, ws = 0;
             pid_t w = pid > 0 ? waitpid(pid, &ws, 0) : -2;
@@ -97,6 +121,7 @@ int main(int argc, char **argv) {
     for (int i = 3; i < argc; i++) {
         churn |= !strcmp(argv[i], "churn");
         trap |= !strcmp(argv[i], "trap");
+        piped |= !strcmp(argv[i], "pipe");
     }
     if (trap) {
         struct sigaction sa = {0};

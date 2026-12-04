@@ -6,7 +6,8 @@
 # signal, 0), nostorm1 (the same from one thread), idle (threads sleep instead of spawning, storm, 143), trap (SIGTERM
 # handled, a SIGTERM every 2 ms from Spawn's "ready" for 10 s of spawning, 0), trapp (the same to the JVM only, not
 # its children), c (test/spawn_mt 4 3, the C control: posix_spawn from 4 threads, no JVM, 0), cc (the same with code
-# churn, spawn_mt 4 3 churn), ct (spawn_mt 4 10 trap under trap's storm). OPT: fork or vfork (Process.launchMechanism), xint (-Xint), tier1
+# churn, spawn_mt 4 3 churn), ct (spawn_mt 4 10 trap under trap's storm), cp (the same with pipe: each child's pipe
+# read to EOF, as Java's launcher does). OPT: fork or vfork (Process.launchMechanism), xint (-Xint), tier1
 # (-XX:TieredStopAtLevel=1). RESULT sums the spawns and spawn errors Spawn reports ("done N errors E"). A run alive 90 s
 # after the storm began is a hang. Kept for the first runs per arm: a hang's session, kernel and DR-aware stacks
 # (lab/procdump.py), a SIGQUIT thread dump, then gdb's thread states; a crash's hs_err, stderr and gdb on its core (the
@@ -48,9 +49,9 @@ for i in $(seq $N); do for arm in $ARMS; do
   k=$arm; runs[$k]=$(( ${runs[$k]:-0} + 1 ))
   IFS=. read -r r mode o <<< "$arm"; mode=${mode:-storm}
   case $mode in storm) args="4 30"; want=143;; nostorm) args="4 3"; want=0;; idle) args="4 30 idle"; want=143;;
-    nostorm1) args="1 3"; want=0;; trap|trapp) args="4 10 trap"; want=0;; c|cc|ct) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
+    nostorm1) args="1 3"; want=0;; trap|trapp) args="4 10 trap"; want=0;; c|cc|ct|cp) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
   cmd="$J ${o:+${OPT[$o]}} Spawn $args"; case $mode in c) cmd="$ROOT/build/test/spawn_mt 4 3";; cc) cmd="$ROOT/build/test/spawn_mt 4 3 churn";;
-    ct) cmd="$ROOT/build/test/spawn_mt 4 10 trap";; esac
+    ct) cmd="$ROOT/build/test/spawn_mt 4 10 trap";; cp) cmd="$ROOT/build/test/spawn_mt 4 10 trap pipe";; esac
   rm -f $CD/core.*; d=$(mktemp -d); cd $d
   setsid bash -c "ulimit -c unlimited; exec ${RUN[$r]} $cmd" >$d/out 2>$d/err </dev/null &
   pid=$!
@@ -58,7 +59,7 @@ for i in $(seq $N); do for arm in $ARMS; do
   case $mode in
   storm|idle) sleep $(awk "BEGIN{srand($RANDOM); printf \"%.2f\", 0.5 + rand() * 2.5}")
     for s in $(seq 200); do kill -TERM -- -$pid 2>/dev/null || break; sleep 0.001; done ;;
-  trap|trapp|ct) e=$((SECONDS + 60)); until grep -q ready $d/out || ! kill -0 $pid 2>/dev/null || [ $SECONDS -ge $e ]; do sleep 0.1; done
+  trap|trapp|ct|cp) e=$((SECONDS + 60)); until grep -q ready $d/out || ! kill -0 $pid 2>/dev/null || [ $SECONDS -ge $e ]; do sleep 0.1; done
     to=-$pid; [ $mode = trapp ] && to=$pid
     e=$((SECONDS + 20)); while kill -0 $pid 2>/dev/null && [ $SECONDS -lt $e ]; do kill -TERM -- $to 2>/dev/null; sleep 0.002; done ;;
   esac
