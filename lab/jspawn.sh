@@ -31,6 +31,7 @@ for e in $JS_EXTRA; do
   RUN[$x]="$HOME/.cache/v3compat/dr-$c/bin64/drrun $DROPT --"
   RUN[${x}c]="/tmp/$x/build/inst/bin/v3compat-run --"
   RUN[${x}n]="$HOME/.cache/v3compat/dr-$c/bin64/drrun $DROPT -no_follow_children --"
+  RUN[${x}i]="$HOME/.cache/v3compat/dr-$c/bin64/drrun -no_enable_reset -disable_traces --" # DynamoRIO's default: ignorable syscalls inline
 done
 # JS_DEBUG: NAME=COMMIT ...: a runner NAME, DynamoRIO alone on a debug build of that fork commit (asserts and lock
 # ranks checked); a run that prints a debug check failure is bad ("assert").
@@ -69,6 +70,7 @@ for i in $(seq $N); do for arm in $ARMS; do
     sd7) cmd="$ROOT/build/test/sig_daemon signalfd proc 5";; sd8) cmd="$ROOT/build/test/sig_daemon signalfd thread 5";;
     sp1) cmd="$ROOT/build/test/suspend_sig handler 48";; sp2) cmd="$ROOT/build/test/suspend_sig handler 48 burst";;
     sp3) cmd="$ROOT/build/test/suspend_sig wait 48";; sp4) cmd="$ROOT/build/test/suspend_sig wait 48 burst";;
+    sp5) cmd="$ROOT/build/test/suspend_sig ign 48";; sp6) cmd="$ROOT/build/test/suspend_sig ign 48 burst";;
     win) cmd="$ROOT/build/test/syswin app /tmp/syswin.shm nodefer";;
     slr) cmd="$ROOT/build/test/sig_late read 300";; slf) cmd="$ROOT/build/test/sig_late futex 300";; sle) cmd="$ROOT/build/test/sig_late epoll 300";;
     sln) cmd="$ROOT/build/test/sig_late nanosleep 300";; slw) cmd="$ROOT/build/test/sig_late wait4 300";; slm) cmd="$ROOT/build/test/sig_late mmap 300";;
