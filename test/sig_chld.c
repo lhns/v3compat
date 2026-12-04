@@ -52,6 +52,7 @@ static int stop_child(void) {
     pid_t p = fork();
     if (p == 0) {
         raise(SIGSTOP);
+        ms(30); /* apart from the continue's SIGCHLD, which would otherwise merge with the exit's */
         _exit(0);
     }
     int st;
