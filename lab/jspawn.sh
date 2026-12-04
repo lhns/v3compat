@@ -3,7 +3,7 @@
 # rounds, the arms of $JS_ARMS interleaved. An arm is RUNNER[.MODE[.OPT]]. RUNNER: native, client (this branch), null
 # (DynamoRIO with the empty client), dr (DynamoRIO alone), both with the launcher's DynamoRIO options. MODE: storm
 # (default: 200 SIGTERMs 0.5-3 s in; natively the JVM runs its shutdown and exits 143), nostorm (3 s of spawning, no
-# signal, 0), nostorm1 (the same from one thread), idle (threads sleep instead of spawning, storm, 143), trap (SIGTERM
+# signal, 0), nostorm1 (the same from one thread), st and st1 (nostorm and nostorm1 with each spawn timed), idle (threads sleep instead of spawning, storm, 143), trap (SIGTERM
 # handled, a SIGTERM every 2 ms from Spawn's "ready" for 10 s of spawning, 0), trapp (the same to the JVM only, not
 # its children), c (test/spawn_mt 4 3, the C control: posix_spawn from 4 threads, no JVM, 0), cc (the same with code
 # churn, spawn_mt 4 3 churn), ct (spawn_mt 4 10 trap under trap's storm), cp (the same with pipe: each child's pipe
@@ -52,7 +52,7 @@ for i in $(seq $N); do for arm in $ARMS; do
   k=$arm; runs[$k]=$(( ${runs[$k]:-0} + 1 ))
   IFS=. read -r r mode o <<< "$arm"; mode=${mode:-storm}
   case $mode in storm) args="4 30"; want=143;; nostorm) args="4 3"; want=0;; idle) args="4 30 idle"; want=143;;
-    nostorm1) args="1 3"; want=0;; trap|trapp) args="4 10 trap"; want=0;; c|cc|ct|cp|ch|sr|sc|si) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
+    nostorm1) args="1 3"; want=0;; st) args="4 3 time"; want=0;; st1) args="1 3 time"; want=0;; trap|trapp) args="4 10 trap"; want=0;; c|cc|ct|cp|ch|sr|sc|si) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
   cmd="$J ${o:+${OPT[$o]}} Spawn $args"; case $mode in c) cmd="$ROOT/build/test/spawn_mt 4 3";; cc) cmd="$ROOT/build/test/spawn_mt 4 3 churn";;
     ct) cmd="$ROOT/build/test/spawn_mt 4 10 trap";; cp) cmd="$ROOT/build/test/spawn_mt 4 10 trap pipe";;
     ch) cmd="$ROOT/build/test/spawn_mt 0 3 churn";; sr) cmd="$ROOT/build/test/sig_restart 20";;
@@ -106,6 +106,7 @@ for i in $(seq $N); do for arm in $ARMS; do
     fi
   fi
   # Lab-only fork prints (@@ lines), from every run: the first 40 of each, and of a bad run its last 300.
+  grep -a '^time' $d/out | sed "s/^/$arm.$i /"
   grep -a '^@@' $d/err | head -40 | sed "s/^/$arm.$i rc=$rc /" >> lab-out/at.txt
   [ "$rc" != "$want" ] && grep -a '^@@' $d/err | tail -600 | sed "s/^/$arm.$i rc=$rc tail /" >> lab-out/at.txt
   pkill -9 -s $pid 2>/dev/null; sudo rm -f $CD/core.*; rm -rf $d
