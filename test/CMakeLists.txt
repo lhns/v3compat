@@ -367,11 +367,11 @@ foreach(c read futex epoll nanosleep wait4 mmap)
 endforeach()
 set_tests_properties(sig-nested sig-nested-native PROPERTIES TIMEOUT 120)
 # The app uses real-time signal 48, DynamoRIO's suspend signal, with a handler while the exit suspends its threads (#54, ADR 0013).
-# Paced. The `ign` mode dies of SIGSEGV on `28df87e7` (a #54 regression, fix in progress; register it with the fix) and `wait`
-# (sigwaitinfo) fails 8 to 12 of 20 on both pins until the kernel hold of blocked signals, so neither is registered; nor is the unpaced burst (plan.md, Open items).
+# Paced. `wait` (sigwaitinfo) fails 8 to 12 of 20 on both pins until the kernel hold of blocked signals, so it is not registered; nor is the
+# unpaced burst (plan.md, Open items).
 add_executable(suspend_sig suspend_sig.c)
 target_link_libraries(suspend_sig PRIVATE pthread)
-foreach(m handler)
+foreach(m handler ign)
   v3test(suspend-sig-${m} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:suspend_sig> ${m})
   v3test(suspend-sig-${m}-native stdout-has PASS exit 0 -- $<TARGET_FILE:suspend_sig> ${m})
   set_tests_properties(suspend-sig-${m} suspend-sig-${m}-native PROPERTIES TIMEOUT 120)

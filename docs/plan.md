@@ -950,7 +950,7 @@ hangs of 2,112, the fix 0 of 2,112, native 1,056 of 1,056. DynamoRIO's suite (ru
 fix; `signal_pre_syscall` 5 of 20 on base, 7 of 20 on the fix; `detach_test` 20 of 20 on both. A trylock variant only
 moved the wait and asserted on a debug build; dropped. `test/suspend_sig.c` (the app uses 48 with a handler, blocked with
 `sigwaitinfo`, and `SIG_IGN`, while four threads spin through the exit's suspend; paced, one signal at a time): the
-handler mode is the ctest `suspend-sig-handler`; `suspend_sig ign`: SIGSEGV 20 of 20 under `28df87e7` (0 of 40 on `b4264d09`), a #54 regression (lab run 47399712180, 20 runs
+handler and `ign` modes are the ctests `suspend-sig-handler` and `suspend-sig-ign` (`ign` since #59, 20 of 20 on `0ea1ad04` and native); `suspend_sig ign`: SIGSEGV 20 of 20 under `28df87e7` (0 of 40 on `b4264d09`), a #54 regression (lab run 47399712180, 20 runs
 a cell, interleaved: DynamoRIO alone 1 of 20 ok, with the client 0 of 20; native and the old pin 20 of 20), fixed by #59
 (below); the `wait` cell fails on both pins (8 to 12 of 20 under DynamoRIO and the client: hangs and exit status 176;
 native 20 of 20), open for the kernel hold below. An unpaced burst of 1,000 queued real-time signals loses some on base whatever the signal number
