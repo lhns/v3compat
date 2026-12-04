@@ -1,10 +1,9 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# The restart-frame carry. base: 2d7042e2; old: #43 + #46 before the carry (42110ede); new: #43 + #46 with it (313e9239).
-# n: not following children. sr: test/sig_restart; ct/cp: spawn_mt under the trap storm; nostorm: Java's spawn rate.
-cr1 JS_EXTRA="base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 old=42110ede9cf023c20016da1d268b0c84190ded4f new=313e923912081c00fabf04a3a06b7d54525aeece" JS_ARMS="native.sr basen.sr oldn.sr newn.sr native.ct basen.ct oldn.ct newn.ct native.cp oldn.cp newn.cp" bash lab/jspawn.sh 6
-cr2 JS_EXTRA="base=2d7042e2ab2a23f663ebabce6d49e81a5dbec160 old=42110ede9cf023c20016da1d268b0c84190ded4f new=313e923912081c00fabf04a3a06b7d54525aeece" JS_ARMS="native.sr basen.sr oldn.sr newn.sr native.ct basen.ct oldn.ct newn.ct native.cp oldn.cp newn.cp" bash lab/jspawn.sh 6
-cj1 JS_EXTRA="new=313e923912081c00fabf04a3a06b7d54525aeece" JS_ARMS="native.trap new.trap newc.trap newn.trap native.nostorm new.nostorm newn.nostorm" bash lab/jspawn.sh 6
-cj2 JS_EXTRA="new=313e923912081c00fabf04a3a06b7d54525aeece" JS_ARMS="native.trap new.trap newc.trap newn.trap native.nostorm new.nostorm newn.nostorm" bash lab/jspawn.sh 6
-cd1 JS_HANG=1500 JS_DEBUG="dbg=313e923912081c00fabf04a3a06b7d54525aeece" JS_ARMS="dbg.trap dbg.sr" bash lab/jspawn.sh 10
-cd2 JS_HANG=1500 JS_DEBUG="dbg=313e923912081c00fabf04a3a06b7d54525aeece" JS_ARMS="dbg.trap dbg.sr" bash lab/jspawn.sh 10
+# Default-ignored signals left to the kernel (fork fix-default-ignore-in-kernel, 34a25a86 on 35f3b146). ign: that change;
+# s46: #46 rebased (b177bfc8); i46: both (5d0321e1); n: not following children. sr: test/sig_restart; sc: test/sig_chld;
+# si: test/sig_ign; trap: Java under the trap storm.
+ig1 JS_EXTRA="ign=34a25a86082e06653ae8a65baa9fabc849a3094f s46=b177bfc8f5152c461f4d24d192e92c9fee83ac9e i46=5d0321e1ace5bd949c052e8c1042dc6a8d9c7b2e" JS_ARMS="native.sr s46n.sr ignn.sr i46n.sr native.sc s46n.sc ignn.sc i46n.sc native.si s46n.si i46n.si native.trap s46.trap i46.trap i46c.trap" bash lab/jspawn.sh 6
+ig2 JS_EXTRA="ign=34a25a86082e06653ae8a65baa9fabc849a3094f s46=b177bfc8f5152c461f4d24d192e92c9fee83ac9e i46=5d0321e1ace5bd949c052e8c1042dc6a8d9c7b2e" JS_ARMS="native.sr s46n.sr ignn.sr i46n.sr native.sc s46n.sc ignn.sc i46n.sc native.si s46n.si i46n.si native.trap s46.trap i46.trap i46c.trap" bash lab/jspawn.sh 6
+id1 JS_HANG=1500 JS_DEBUG="dbg=5d0321e1ace5bd949c052e8c1042dc6a8d9c7b2e" JS_ARMS="dbg.sr dbg.sc dbg.si dbg.trap" bash lab/jspawn.sh 6
+id2 JS_HANG=1500 JS_DEBUG="dbg=5d0321e1ace5bd949c052e8c1042dc6a8d9c7b2e" JS_ARMS="dbg.sr dbg.sc dbg.si dbg.trap" bash lab/jspawn.sh 6

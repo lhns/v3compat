@@ -338,6 +338,7 @@ v3test(spawn-mt-native stdout-has PASS exit 0 -- $<TARGET_FILE:spawn_mt> 16 3)
 set_tests_properties(spawn-mt spawn-mt-native PROPERTIES TIMEOUT 60)
 add_executable(sig_restart sig_restart.c)
 target_link_libraries(sig_restart PRIVATE pthread)
+add_executable(sig_chld sig_chld.c)
 # vfork-like syscalls that fail: the lock DynamoRIO takes for a vfork child must be given back without one.
 add_executable(vfork_fail vfork_fail.c)
 target_link_libraries(vfork_fail PRIVATE pthread)
