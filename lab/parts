@@ -1,11 +1,7 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# The 1 ms post-cell hang (a fault after the exit began, squelched with its record kept): fork head d4c96bd9 against fix-exit-synch-gone-thread.
-pa1 bash lab/phab.sh 300 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=beb8ca25038f8f823d9bf292a0a610480a627565
-pa2 bash lab/phab.sh 300 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=beb8ca25038f8f823d9bf292a0a610480a627565
-pa3 bash lab/phab.sh 300 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=beb8ca25038f8f823d9bf292a0a610480a627565
-pa4 bash lab/phab.sh 300 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=beb8ca25038f8f823d9bf292a0a610480a627565
-pa5 bash lab/phab.sh 300 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=beb8ca25038f8f823d9bf292a0a610480a627565
-pa6 bash lab/phab.sh 300 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=beb8ca25038f8f823d9bf292a0a610480a627565
-pa7 bash lab/phab.sh 300 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=beb8ca25038f8f823d9bf292a0a610480a627565
-pa8 bash lab/phab.sh 300 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fix=beb8ca25038f8f823d9bf292a0a610480a627565
+# The merged fork head 2d7042e2 (#44, #45, #47): the refusal and post-hang cells once, about 200 per cell.
+rh1 bash lab/refab.sh 100 merged=2d7042e2ab2a23f663ebabce6d49e81a5dbec160
+rh2 bash lab/refab.sh 100 merged=2d7042e2ab2a23f663ebabce6d49e81a5dbec160
+ph1 bash lab/phab.sh 100 merged=2d7042e2ab2a23f663ebabce6d49e81a5dbec160
+ph2 bash lab/phab.sh 100 merged=2d7042e2ab2a23f663ebabce6d49e81a5dbec160
