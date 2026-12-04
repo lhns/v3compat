@@ -1,8 +1,10 @@
-# lab-tres: the fork head 075f3a0d64ca458afe72b8e064db219e94b9592a (#48 merged) alone, to find the one bad run of lab-tsquash m2.
-# r*: DynamoRIO alone, traces on (arms); q*: the client, traces on (carms). Each failure: FAIL line, report, stderr tail (artifact log.txt, keep/).
-r1 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
-r2 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
-r3 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
-r4 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
-q1 bash lab/segv.sh carms 600 075f3a0d64ca458afe72b8e064db219e94b9592a
-q2 bash lab/segv.sh carms 600 075f3a0d64ca458afe72b8e064db219e94b9592a
+# lab-tres round 2: the one crash on 075f3a0d (r2 run 378: vm_list_overlaps meets a trace list entry whose also is 0x1e).
+# p*: 075f3a0d + poisoned multi entries (lab-vmpoison3 4520a4ac7e7ec4b82083fc39bcacaf061933cae1): VMPTLIST names a list entry freed or reused, with the address's recent frees.
+p1 FORK=4520a4ac7e7ec4b82083fc39bcacaf061933cae1 bash lab/segv.sh vmp 800 1
+p2 FORK=4520a4ac7e7ec4b82083fc39bcacaf061933cae1 bash lab/segv.sh vmp 800 1
+p3 FORK=4520a4ac7e7ec4b82083fc39bcacaf061933cae1 bash lab/segv.sh vmp 800 1
+p4 FORK=4520a4ac7e7ec4b82083fc39bcacaf061933cae1 bash lab/segv.sh vmp 800 1
+p5 FORK=4520a4ac7e7ec4b82083fc39bcacaf061933cae1 bash lab/segv.sh vmp 800 1
+p6 FORK=4520a4ac7e7ec4b82083fc39bcacaf061933cae1 bash lab/segv.sh vmp 800 1
+p7 FORK=4520a4ac7e7ec4b82083fc39bcacaf061933cae1 bash lab/segv.sh vmp 800 1
+p8 FORK=4520a4ac7e7ec4b82083fc39bcacaf061933cae1 bash lab/segv.sh vmp 800 1

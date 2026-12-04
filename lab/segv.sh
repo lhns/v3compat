@@ -28,7 +28,7 @@ fail() { # fail ARM RUN RC: one line naming the arm, exit code and kind, then th
   local a=$1 i=$2 rc=$3 kind=other D=/tmp/dr-$1/lib64/release/libdynamorio.so.debug
   grep -q "internal crash" /tmp/s.err && kind=dr-crash || { [ $rc = 137 ] && kind=kill; [ $rc = 139 ] && kind=sigsegv; }
   echo "FAIL $a run $i rc=$rc kind=$kind"; cp /tmp/s.err lab-out/keep/$a.$i.err
-  grep -v "^WARNING: cannot find\|does not appear" /tmp/s.err | grep -E "internal crash|Received SIG|Base:|pc 0x|esp=|VMP|POISON" | head -10 | sed 's/^/  | /'
+  grep -v "^WARNING: cannot find\|does not appear" /tmp/s.err | grep -E "internal crash|Received SIG|Base:|pc 0x|esp=|VMP|POISON" | head -16 | sed 's/^/  | /'
   base=$(grep -oE 'Base: 0x[0-9a-f]+' /tmp/s.err | head -1 | cut -d' ' -f2); pc=$(grep -ioE 'at PC 0x[0-9a-f]+' /tmp/s.err | head -1 | cut -d' ' -f3)
   [ -n "$base" ] && [ -n "$pc" ] && [ -f $D ] && { o=$(printf '%#x' $((pc - base + 0x71000000))); echo "  | sym $o: $(addr2line -f -i -e $D $o | tr '
 ' ' ')"; }
@@ -88,8 +88,8 @@ vmp) # vmp RUNS ARM: DynamoRIO alone, traces on, -lab_poison ARM (1 multi entrie
     b rel "-DDEBUG=OFF" || exit 1; bad=0; hits=0
     for i in $(seq $2); do
       timeout -s KILL 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -lab_poison $3 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err; rc=$?
-      [ $rc = 0 ] && continue; bad=$((bad+1)); grep -qE "VMPOISON|HPOISON" /tmp/s.err && hits=$((hits+1))
-      echo "--- run $i rc=$rc"; grep -E "VMPSYNCH|VMPSTALE|VMPCROSS|VMPRING|VMPDIAG|VMPOISON|HPOISON|internal crash|Received SIG" /tmp/s.err | head -14
+      [ $rc = 0 ] && continue; bad=$((bad+1)); grep -qE "VMPOISON|HPOISON|VMPTLIST" /tmp/s.err && hits=$((hits+1))
+      fail rel $i $rc
     done
     echo "RESULT segv vmp arm $3: $bad of $2 bad, $hits with a poison report" ;;
 arms) # arms RUNS SHA...: DynamoRIO alone, traces on, each fork commit built and run in turn per round, so
