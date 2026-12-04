@@ -1,7 +1,11 @@
-# lab-tlock2 round 2: debug, loglevel 0, base and fix each with a LAB ONLY stderr line per late-trace squash (lab-sq-base, lab-sq-fix): does a debug run reach the squash, and does base fail the lock rank there.
-d1 DLOG=0 bash lab/segv.sh darms 150 552cb6e895716b453a0475ac942d358807de8cc9 2798f2e92cecb9181982379cd5dfb442c2f325ac
-d2 DLOG=0 bash lab/segv.sh darms 150 552cb6e895716b453a0475ac942d358807de8cc9 2798f2e92cecb9181982379cd5dfb442c2f325ac
-d3 DLOG=0 bash lab/segv.sh darms 150 552cb6e895716b453a0475ac942d358807de8cc9 2798f2e92cecb9181982379cd5dfb442c2f325ac
-d4 DLOG=0 bash lab/segv.sh darms 150 552cb6e895716b453a0475ac942d358807de8cc9 2798f2e92cecb9181982379cd5dfb442c2f325ac
-d5 DLOG=0 PROG='regstress 12 3 fmajit sig' bash lab/segv.sh darms 150 552cb6e895716b453a0475ac942d358807de8cc9 2798f2e92cecb9181982379cd5dfb442c2f325ac
-d6 DLOG=0 PROG='regstress 12 3 fmajit sig' bash lab/segv.sh darms 150 552cb6e895716b453a0475ac942d358807de8cc9 2798f2e92cecb9181982379cd5dfb442c2f325ac
+# lab-pflush: debug darm0 base 1eb11ee0bec7e265f07c02adb6183dbbc3f94764, darm1 private-flush last_fragment fix, darm2 selfmod deleted-writer assert fix; per-arm asserts. r1/r2: release, base against the private-flush fix, DynamoRIO alone.
+d1 DLOG=0 bash lab/segv.sh darms 120 1eb11ee0bec7e265f07c02adb6183dbbc3f94764 5ac985faa7eb6e135edc7f98e370d8f3432caf7e 38070ba4139f8cbfea527152e6ea667e50c86ac4
+d2 DLOG=0 bash lab/segv.sh darms 120 1eb11ee0bec7e265f07c02adb6183dbbc3f94764 5ac985faa7eb6e135edc7f98e370d8f3432caf7e 38070ba4139f8cbfea527152e6ea667e50c86ac4
+d3 DLOG=0 bash lab/segv.sh darms 120 1eb11ee0bec7e265f07c02adb6183dbbc3f94764 5ac985faa7eb6e135edc7f98e370d8f3432caf7e 38070ba4139f8cbfea527152e6ea667e50c86ac4
+d4 DLOG=0 bash lab/segv.sh darms 120 1eb11ee0bec7e265f07c02adb6183dbbc3f94764 5ac985faa7eb6e135edc7f98e370d8f3432caf7e 38070ba4139f8cbfea527152e6ea667e50c86ac4
+d5 DLOG=0 bash lab/segv.sh darms 120 1eb11ee0bec7e265f07c02adb6183dbbc3f94764 5ac985faa7eb6e135edc7f98e370d8f3432caf7e 38070ba4139f8cbfea527152e6ea667e50c86ac4
+d6 DLOG=0 bash lab/segv.sh darms 120 1eb11ee0bec7e265f07c02adb6183dbbc3f94764 5ac985faa7eb6e135edc7f98e370d8f3432caf7e 38070ba4139f8cbfea527152e6ea667e50c86ac4
+d7 DLOG=0 PROG='regstress 12 3 fmajit sig' bash lab/segv.sh darms 120 1eb11ee0bec7e265f07c02adb6183dbbc3f94764 5ac985faa7eb6e135edc7f98e370d8f3432caf7e 38070ba4139f8cbfea527152e6ea667e50c86ac4
+d8 DLOG=0 PROG='regstress 12 3 fmajit sig' bash lab/segv.sh darms 120 1eb11ee0bec7e265f07c02adb6183dbbc3f94764 5ac985faa7eb6e135edc7f98e370d8f3432caf7e 38070ba4139f8cbfea527152e6ea667e50c86ac4
+r1 bash lab/segv.sh arms 300 1eb11ee0bec7e265f07c02adb6183dbbc3f94764 5ac985faa7eb6e135edc7f98e370d8f3432caf7e
+r2 bash lab/segv.sh arms 300 1eb11ee0bec7e265f07c02adb6183dbbc3f94764 5ac985faa7eb6e135edc7f98e370d8f3432caf7e
