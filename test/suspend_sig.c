@@ -1,7 +1,8 @@
-/* suspend_sig MODE [SIG]: the app uses real-time signal SIG (default 48, DynamoRIO's suspend signal) while four
- * threads spin, then _exits with them still running, which DynamoRIO's exit suspends. Prints one line per check and
- * "PASS" last, natively and translated alike. Signals go one at a time, each sent once the last has been taken:
- * DynamoRIO loses some of a burst of queued real-time signals, whatever their number (docs/plan.md).
+/* suspend_sig MODE [SIG] [burst]: the app uses real-time signal SIG (default 48, DynamoRIO's suspend signal) while
+ * four threads spin, then _exits with them still running, which DynamoRIO's exit suspends. Prints one line per check
+ * and "PASS" last, natively and translated alike. Signals go one at a time, each sent once the last has been taken:
+ * DynamoRIO loses some of a burst of queued real-time signals, whatever their number (docs/plan.md). With "burst",
+ * the 1000 go at once, unpaced, which shows that loss; a check then waits at most 5 s for a signal.
  * - handler: a handler counts SIG; a thread sigqueues it 1000 times to the process: each value arrives once.
  * - wait: SIG blocked in every thread; a thread sigqueues it 1000 times to the process: sigwaitinfo gets every
  *   value, in order.
@@ -15,7 +16,7 @@
 #include <unistd.h>
 
 #define N 1000
-static int sig = 48, bad, ignored;
+static int sig = 48, bad, ignored, burst;
 static volatile int seen[N], count, taken;
 static void check(const char *what, int ok) {
     printf("%s %s\n", what, ok ? "ok" : "FAIL");
@@ -41,7 +42,7 @@ static void *send_all(void *arg) {
     for (int i = 0; i < N; i++) {
         union sigval v = {.sival_int = i};
         while (sigqueue(getpid(), sig, v) != 0) sched_yield(); /* EAGAIN at RLIMIT_SIGPENDING */
-        while (!ignored && __atomic_load_n(&taken, __ATOMIC_SEQ_CST) <= i) sched_yield();
+        while (!ignored && !burst && __atomic_load_n(&taken, __ATOMIC_SEQ_CST) <= i) sched_yield();
     }
     return 0;
 }
@@ -49,6 +50,7 @@ static void *send_all(void *arg) {
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "handler";
     if (argc > 2) sig = atoi(argv[2]);
+    burst = argc > 3 && !strcmp(argv[3], "burst");
     sigset_t set;
     sigemptyset(&set);
     sigaddset(&set, sig);
@@ -74,7 +76,7 @@ int main(int argc, char **argv) {
     if (pthread_create(&t, 0, send_all, 0)) return 2;
     if (!strcmp(mode, "handler")) {
         pthread_join(t, 0);
-        while (__atomic_load_n(&count, __ATOMIC_SEQ_CST) < N) sched_yield();
+        for (int ms = 0; ms < 5000 && __atomic_load_n(&count, __ATOMIC_SEQ_CST) < N; ms++) usleep(1000);
         int once = 1;
         for (int i = 0; i < N; i++) once &= seen[i] == 1;
         check("handler-each-once", once && count == N);
@@ -82,7 +84,10 @@ int main(int argc, char **argv) {
         int inorder = 1;
         for (int i = 0; i < N; i++) {
             siginfo_t si;
-            if (sigwaitinfo(&set, &si) != sig || si.si_value.sival_int != i || si.si_code != SI_QUEUE) inorder = 0;
+            struct timespec ts = {5, 0};
+            int got = sigtimedwait(&set, &si, &ts);
+            if (got != sig || si.si_value.sival_int != i || si.si_code != SI_QUEUE) inorder = 0;
+            if (got != sig) break; /* lost: the rest would time out too */
             __atomic_add_fetch(&taken, 1, __ATOMIC_SEQ_CST);
         }
         check("wait-all-in-order", inorder);
