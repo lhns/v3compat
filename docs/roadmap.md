@@ -92,9 +92,9 @@ Owner calls are the purple shape. A decided owner call is drawn in the overview 
 ## Ratings
 
 <!-- BEGIN GENERATED: ratings -->
-0 of 80 rated nodes are confirmed by the owner.
+0 of 88 rated nodes are confirmed by the owner.
 
-Not yet confirmed: `emu-preload`, `emu-gathers`, `emu-intel-nan`, `emu-mxcsr`, `client-forms`, `client-allowlist`, `client-seg-operands`, `client-block-end`, `client-seq-rwx`, `client-store-xl8`, `client-safe-translate-flushed`, `fork-signal-hang`, `fork-thread-private`, `fork-cache-reset`, `fork-ignore-syscalls`, `fork-vfork-signal`, `fork-signal-unlink`, `fork-map32bit`, `fork-torn-exit`, `fork-vfork-exit`, `fork-thread-create-fail`, `fork-kill-signal`, `fork-rebase`, `fork-vfork-exit-race`, `fork-trace-teardown`, `fork-ibl-race`, `fork-trace-emit`, `fork-sig-thread-start`, `fork-sigxcpu`, `fork-selfmod-xl8`, `fork-exit-sigmask`, `fork-safe-spot`, `fork-flushed-sandboxed`, `fork-vfork-kill`, `fork-close-range`, `fork-refuse-untranslatable`, `fork-selfwrite-flush`, `fork-heap-race`, `fork-selfmod-race`, `fork-kill-exit-status`, `launch-static`, `launch-refused-exec`, `cache-phase2`, `cache-debug-fix`, `perf-startup-options`, `perf-memo-classify`, `perf-persist`, `perf-speed-inline`, `perf-inline-scalar`, `perf-inline-vec`, `perf-inline-xmm`, `perf-lean-call`, `perf-gencode-prot`, `perf-procmap`, `perf-protect-mask`, `perf-fma-scalar`, `perf-fma-packed`, `runtime-sde`, `runtime-v3compat-run`, `prod-release`, `lab-phase0`, `lab-ivy-ab`, `lab-ivy-gate`, `lab-ivy-traces`, `lab-ivy-traces-signal`, `lab-thread-exit-test`, `client-kernel-module`, `perf-fast-decode`, `client-phase1-gate`, `fork-vfork-state`, `perf-module-ranges`, `perf-allow-memo`, `perf-fma-inline`, `fork-vfork-kill-gate`, `fork-sigchld-eintr`, `fork-vfork-child-blocked`, `fork-vfork-false-89`, `fork-eintr-stale-restart`, `fork-vfork-bare-status0`, `fork-group-end-park`.
+Not yet confirmed: `emu-preload`, `emu-gathers`, `emu-intel-nan`, `emu-mxcsr`, `client-forms`, `client-allowlist`, `client-seg-operands`, `client-block-end`, `client-seq-rwx`, `client-store-xl8`, `client-safe-translate-flushed`, `fork-signal-hang`, `fork-thread-private`, `fork-cache-reset`, `fork-ignore-syscalls`, `fork-vfork-signal`, `fork-signal-unlink`, `fork-map32bit`, `fork-torn-exit`, `fork-vfork-exit`, `fork-thread-create-fail`, `fork-kill-signal`, `fork-rebase`, `fork-vfork-exit-race`, `fork-trace-teardown`, `fork-ibl-race`, `fork-trace-emit`, `fork-sig-thread-start`, `fork-sigxcpu`, `fork-selfmod-xl8`, `fork-exit-sigmask`, `fork-safe-spot`, `fork-flushed-sandboxed`, `fork-vfork-kill`, `fork-close-range`, `fork-refuse-untranslatable`, `fork-selfwrite-flush`, `fork-heap-race`, `fork-selfmod-race`, `fork-kill-exit-status`, `launch-static`, `launch-refused-exec`, `cache-phase2`, `cache-debug-fix`, `perf-startup-options`, `perf-memo-classify`, `perf-persist`, `perf-speed-inline`, `perf-inline-scalar`, `perf-inline-vec`, `perf-inline-xmm`, `perf-lean-call`, `perf-gencode-prot`, `perf-procmap`, `perf-protect-mask`, `perf-fma-scalar`, `perf-fma-packed`, `runtime-sde`, `runtime-v3compat-run`, `prod-release`, `lab-phase0`, `lab-ivy-ab`, `lab-ivy-gate`, `lab-ivy-traces`, `lab-ivy-traces-signal`, `lab-thread-exit-test`, `client-kernel-module`, `perf-fast-decode`, `client-phase1-gate`, `fork-vfork-state`, `perf-module-ranges`, `perf-allow-memo`, `perf-fma-inline`, `fork-vfork-kill-gate`, `fork-vfork-kill-intent`, `fork-sigchld-eintr`, `fork-vfork-child-blocked`, `fork-vfork-false-89`, `fork-eintr-stale-restart`, `fork-vfork-bare-status0`, `fork-vfork-core-thread`, `fork-group-end-park`, `fork-jvm-crash-jspawn`, `fork-fmajit-bare`, `fork-jvm-trap-spawn`, `fork-exit-refuse-flush`, `fork-exit-gone-thread`, `fork-sigchld-flags`.
 <!-- END GENERATED: ratings -->
 
 ## Overview
@@ -205,9 +205,13 @@ flowchart TB
 | Signal behaviour differing from native | ⚠ open | A lab with realistic signals found differences from native. Fixed in the fork: the vfork window (#33), in-process kills (#34), early wakes from SIGCHLD (#35), signals the program ignores and a vfork child's first signals (#38). Open: a signalfd does not see a signal the kernel keeps pending, a false status 89 when threads vfork concurrently, and the Java cases (a safepoint hang, a crash). |
 | Review the fork's exit lock change | ○ next | The plan names the fork's lock change around exit as the change most worth review: it affects every thread running during exit. |
 | Make the cache reset safe | ⏸ parked | On the roadmap but not worked on: fixing DynamoRIO's cache reset so it can be turned on again (flags lost in relocation, crashes under forced resets). |
-| Wrong core thread in vfork cells | ⚠ open | With a vfork child alive the exit status is native's, but the core is dumped from DynamoRIO's own syscall rather than the thread that faulted, because the thread ending the group re-raises the signal from there. |
-| JVM crash under jspawn | ⚠ open | Java spawning programs under a SIGTERM storm crashes about once in 200 runs, on the old fork pin as well as the new; the concurrent-vfork bug may be behind it. |
-| fmajit failures on bare DynamoRIO | ⚠ open | The FMA code-churn stress test fails in about 1 run in 10 on DynamoRIO alone and with the empty client, on every fork version tested, never under our client: DynamoRIO kills the process after a fault in its code cache or generated code. |
+| Two rare bare-DynamoRIO crashes with traces | ⚠ open | After the trace fix, DynamoRIO alone with traces on still fails about once in 5,000 runs of the FMA churn stress: a crash on a freed trace-list entry, and a SIGSEGV after the exit message. They are being hunted. |
+| Lost suspend signal at exit | ⚠ open | DynamoRIO's suspend signal is SIGILL, which does not queue, so one sent while the target's own SIGILL is pending is lost and the exit waits forever. A real-time suspend signal had 0 hangs against 18; a fork PR is next. |
+| Core of a self-sent signal | ⚠ open | A program's abort or raise ends with the right status but its core is dumped from DynamoRIO's syscall, not libc's raise. The signal has no app frame at dispatch, so a redesign is planned. |
+| Signals dropped while another is delivered | ⚠ open | A signal arriving while DynamoRIO delivers another is dropped, and real-time signals run newest first; a branch blocks signals in the kernel meanwhile and delivers them in order. First of three signal fixes. |
+| Lost wakeup before a blocking syscall | ⚠ open | A signal recorded just before a blocking syscall waits for the syscall to end (i#6105), a lost wakeup that can hang an app: in sig_restart's chld-one the handler never ran in 5 to 20 of 50 rounds. |
+| Ignored signals end non-restarting syscalls | ⚠ open | An ignored signal still ends epoll_wait, poll, select and nanosleep with EINTR where natively the kernel drops it. A fork option, off by default and turned on by the launcher, will leave app-ignored signals to the kernel. |
+| Java spawns far slower under DynamoRIO | ⚠ open | Java starting programs from four threads manages about 45 spawns a run under DynamoRIO against about 11,000 natively, even without a signal; to profile after the correctness work. |
 | Two untested exec cases | ○ next | Not measured yet: exec with argv[0] set to /proc/self/exe, and /proc/self/exe relative to a directory fd. |
 | Where the cache lives | ✔ done · n/a | The owner agreed: one root-owned cache directory per node and image digest, written by a training Job, mounted read-only. |
 | Phase 3: fast warm start | ⛔ blocked | Phase 3's go/no-go: warm duckdb start under 2 s on Ivy Bridge and 40% below cold, under 180 MB, bad entries rejected; met so far only with traces off. |
@@ -256,7 +260,12 @@ flowchart TB
 
 - `lab-javac-digest`: Check javac output on Ivy Bridge
 - `fork-exit-lock-review`: Review the fork's exit lock change
-- `fork-vfork-core-thread`: Wrong core thread in vfork cells
+- `fork-exit-suspend-lost`: Lost suspend signal at exit
+- `fork-sent-signal-core-thread`: Core of a self-sent signal
+- `fork-nested-signal-drop`: Signals dropped while another is delivered
+- `fork-signal-lost-wakeup`: Lost wakeup before a blocking syscall
+- `fork-ignored-signal-eintr`: Ignored signals end non-restarting syscalls
+- `fork-java-spawn-rate`: Java spawns far slower under DynamoRIO
 <!-- END GENERATED: ready-now -->
 
 ## Running
@@ -299,13 +308,13 @@ _None._
 <!-- BEGIN GENERATED: timeline -->
 [The timeline](roadmap/timeline.md) shows every dated node as a bar from its start to its end.
 
-Generated on 2026-12-03.
+Generated on 2026-12-04.
 <!-- END GENERATED: timeline -->
 
 ## Done, by month
 
 <!-- BEGIN GENERATED: done-by-month -->
-<details><summary><b>Dec 2026</b>: 16 done, 2 abandoned</summary>
+<details><summary><b>Dec 2026</b>: 24 done, 2 abandoned</summary>
 
 - `fork-bare-dr-hang`: Bare DynamoRIO hangs in control runs (✔ fixed). DynamoRIO without our client, and with an empty client, hung at exit in about 1 of 8 runs while threads started; the exit flag is now set under the lock new threads take.
 - `fork-exit-default-action`: Default action after the exit; first ender decides (✔ done · unrated). A fatal signal's default action is installed only once the other threads are gone, and the first thread to end the process decides how it ends, so no thread crashes in DynamoRIO's init and a later fault no longer changes the exit status.
@@ -317,7 +326,7 @@ Generated on 2026-12-03.
 - `fork-sigchld-eintr`: Ignored signals cut sleeps short (✔ done · very-successful). Under DynamoRIO a signal the program ignores, such as a child's SIGCHLD, made a sleep or wait return early with EINTR, which never happens natively. A fixed list of such calls now restarts with the time left; the rest still return EINTR as before, which is bounded.
 - `fork-vfork-89-limit`: Accept status 89 for outside kills (✔ done · n/a). The owner accepted exit status 89 as a documented limit when another process SIGKILLs a vfork child while it holds a DynamoRIO lock; robust locks and running the child natively were rejected. A single SIGTERM or SIGINT from outside and a SIGKILL to the whole group end as natively.
 - `fork-vfork-child-blocked`: Vfork children that ignore signals (✔ done · very-successful). A vfork child died of a signal it ignores or handles before its exec, and a storm of a signal the program ignores could starve the thread it went to. Vfork children now start with signals blocked and the kernel ignores what the program ignores: 780 of 800 children dead to 0, and no starved thread.
-- `fork-vfork-kill-gate`: Delay kills of vfork children (✔ done · successful). When the program SIGKILLs its own vfork child, the kill now waits until the child holds no DynamoRIO lock: wrong statuses fell from 42 of 84 runs to 1 of 84. The one left is unexplained and stays open.
+- `fork-vfork-kill-gate`: Delay kills of vfork children (✔ done · successful). When the program SIGKILLs its own vfork child, the kill now waits until the child holds no DynamoRIO lock: wrong statuses fell from 42 of 84 runs to 1 of 84. The one left was a false 89, fixed by #42 (`fork-vfork-kill-intent`).
 - `fork-vfork-state`: Vfork child state built before clone (↷ superseded). Building the vfork child's state before the clone cannot close status 89: children killed from outside also die after their init holding DynamoRIO locks (heap, bb_building_lock and others). The owner accepted 89 for outside kills instead.
 - `fork-vfork-window`: Exits while a vfork child runs (✔ fixed). While a vfork child shared the memory, two threads ending the thread group could wait on each other, or leave the child stuck on a DynamoRIO lock; the group is now ended only once its other threads are gone. A sleep returning early around a child's SIGCHLD is a separate bug.
 - `perf-fma-inline`: Inline scalar FMA (✔ done · very-successful). Scalar FMA (Java's Math.fma) is computed inline with native arithmetic where an exactness check proves the result, and falls back to the helper otherwise; Java's Bench loses a quarter of its time.
@@ -328,6 +337,14 @@ Generated on 2026-12-03.
 - `fork-vfork-false-89`: Concurrent vforks break (✔ done · very-successful). Threads starting programs at the same moment, as Java does, could end the process with status 89 for a child that held nothing, or make a child fail or hang: a child whose exec was still running had its DynamoRIO memory freed by another thread's vfork. That memory is now kept until the child's parent is back.
   - First seen as status 89 under a SIGTERM storm from outside; no signal is needed (2026-12-01)
   - A first fix marked an older watch slot stale: no 89s, but the freed memory still read (2026-12-02)
+- `fork-vfork-kill-intent`: False 89 on a kill mid-acquire (✔ done · very-successful). The last status 89 from a program killing its own vfork child was false: a child killed while about to take a DynamoRIO lock was counted as holding it. Such a child is no longer counted, and 3,600 runs ended without a wrong status.
+- `fork-exit-gone-thread`: Exit waits for vanished thread (✔ done · very-successful). A thread faulting as the process exited could end itself while the exit waited for its answer, and the exit waited forever. The wait now gives up on a thread the kernel no longer has.
+- `fork-exit-refuse-flush`: Refusal hangs during a flush (✔ done · very-successful). When the client refused an instruction while another thread's flush was under way, the refusing thread waited on a lock the flush held, and the process hung. It now leaves DynamoRIO's linking state before it ends the process.
+- `fork-fmajit-bare`: fmajit failures on bare DynamoRIO (✔ done · very-successful). With traces on, a flush could free part of a trace another thread was still building when a mapping grew into the flushed range; that thread freed it again later and DynamoRIO crashed or hung in about 1 run in 10 under code churn. The flush now ends such traces first.
+- `fork-jvm-crash-jspawn`: JVM crash while spawning (✔ done · successful). Java crashed while starting programs from several threads: a vfork child about to exec freed shared code one thread too early when it was cleaned up, so another thread ran freed code. The child now only drops what it was counted in.
+- `fork-jvm-trap-spawn`: JVM crash when children get SIGTERM (✔ done · successful). Java that handles SIGTERM crashed when a storm of it reached the programs it was starting: a delayed signal sent the thread back into a read it had long left, with that time's registers. Such a delayed signal now forgets the read.
+- `fork-sigchld-flags`: SIGCHLD's no-wait flags (✔ done · successful). DynamoRIO installed SIGCHLD's handler without SA_NOCLDWAIT and SA_NOCLDSTOP, so zombies were reaped by waitpid instead of ECHILD and the handler ran for stops. The flags now reach the kernel.
+- `fork-vfork-core-thread`: Wrong core thread in vfork cells (✔ done · very-successful). With a vfork child alive the exit status was native's but the core came from DynamoRIO's own syscall instead of the thread that faulted. The group's other threads are now ended and the signal re-raised in the app's context, so the core is the faulting app pc, as natively.
 
 </details>
 
@@ -495,7 +512,7 @@ Each track has its own page with its tree, node table and per-node details.
 
 - [emu - instruction emulation](roadmap/tracks/emu.md): 10 nodes (7 done, 1 next, 1 parked, 1 abandoned)
 - [client - translator client](roadmap/tracks/client.md): 12 nodes (10 done, 2 abandoned)
-- [fork - DynamoRIO fork](roadmap/tracks/fork.md): 56 nodes (45 done, 4 in progress, 2 next, 2 parked, 3 abandoned)
+- [fork - DynamoRIO fork](roadmap/tracks/fork.md): 68 nodes (53 done, 3 in progress, 7 next, 2 parked, 3 abandoned)
 - [launch - launcher and exec](roadmap/tracks/launch.md): 4 nodes (3 done, 1 next)
 - [cache - translation cache](roadmap/tracks/cache.md): 10 nodes (5 done, 1 in progress, 1 next, 3 blocked)
 - [perf - performance](roadmap/tracks/perf.md): 29 nodes (21 done, 2 in progress, 1 next, 5 abandoned)

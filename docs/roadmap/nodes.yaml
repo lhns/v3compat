@@ -2581,7 +2581,27 @@ nodes:
   end: "2026-12-01"
   folded: []
   overview: false
-  plain: "When the program SIGKILLs its own vfork child, the kill now waits until the child holds no DynamoRIO lock: wrong statuses fell from 42 of 84 runs to 1 of 84. The one left is unexplained and stays open."
+  plain: "When the program SIGKILLs its own vfork child, the kill now waits until the child holds no DynamoRIO lock: wrong statuses fell from 42 of 84 runs to 1 of 84. The one left was a false 89, fixed by #42 (`fork-vfork-kill-intent`)."
+
+- id: "fork-vfork-kill-intent"
+  title: "False 89 on a kill mid-acquire"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#42", "branch fix-vfork-kill-intent", "branch lab-vkill-ledger", "branch lab-vkill-intent", "docs/plan.md"]
+  verdict_quote: "0 of 3600 bad, no hang and 0 gate timeouts"
+  headline: "9 of 1200 to 0 of 3600"
+  depends_on: [fork-vfork-kill-gate]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-03"
+  end: "2026-12-03"
+  folded:
+  - "A lock ledger named the three locks the dead children 'held'; all were counted (2026-12-03, lab run 47171653424)"
+  - "An event log showed no acquire for that lock: the kill landed between the count and the stop check (2026-12-03, lab run 47189628472)"
+  overview: false
+  plain: "The last status 89 from a program killing its own vfork child was false: a child killed while about to take a DynamoRIO lock was counted as holding it. Such a child is no longer counted, and 3,600 runs ended without a wrong status."
 
 - id: "fork-sigchld-eintr"
   title: "Ignored signals cut sleeps short"
@@ -2710,20 +2730,21 @@ nodes:
 - id: "fork-vfork-core-thread"
   title: "Wrong core thread in vfork cells"
   track: "fork"
-  kind: "defect"
-  state: "next"
-  outcome: "unrated"
-  evidence: ["docs/plan.md"]
-  verdict_quote: ""
-  headline: ""
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#45", "branch fix-vfork-core-thread", "branch lab-coreab", "docs/plan.md"]
+  verdict_quote: "on the fix 0 in all six, the faulting app pc as natively"
+  headline: "44 to 62 of 80 to 0"
   depends_on: [fork-vfork-window]
   replaced_by: []
   lane: "agent"
   start: "2026-12-01"
-  end: ""
+  end: "2026-12-04"
   folded: []
   overview: false
-  plain: "With a vfork child alive the exit status is native's, but the core is dumped from DynamoRIO's own syscall rather than the thread that faulted, because the thread ending the group re-raises the signal from there."
+  plain: "With a vfork child alive the exit status was native's but the core came from DynamoRIO's own syscall instead of the thread that faulted. The group's other threads are now ended and the signal re-raised in the app's context, so the core is the faulting app pc, as natively."
+
 - id: "fork-group-end-park"
   title: "Park late threads with signals blocked"
   track: "fork"
@@ -2742,36 +2763,237 @@ nodes:
   overview: false
   plain: "A defensive change to how new threads of an ending process wait was tried against the vfork cells and changed nothing measurable, so it was dropped."
 - id: "fork-jvm-crash-jspawn"
-  title: "JVM crash under jspawn"
+  title: "JVM crash while spawning"
   track: "fork"
-  kind: "defect"
-  state: "in-progress"
-  outcome: "unrated"
-  evidence: ["docs/plan.md"]
-  verdict_quote: ""
-  headline: ""
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#43", "branch fix-vfork-execve-flushtime", "branch lab-jspawn-fix", "docs/plan.md"]
+  verdict_quote: "base 275 of 280, the fix 0 of 280"
+  headline: "275 of 280 to 0"
   depends_on: [fork-vfork-child-blocked]
   replaced_by: []
   lane: "agent"
   start: "2026-12-01"
-  end: ""
-  folded: []
+  end: "2026-12-04"
+  folded:
+  - "Not concurrent vforks (#40) nor signals: Java spawning without any signal failed 36 of 400 on DynamoRIO alone; -Xint, one thread, FORK and C without code churn clean (runs 47177011403, 47195211011)"
   overview: false
-  plain: "Java spawning programs under a SIGTERM storm crashes about once in 200 runs, on the old fork pin as well as the new; the concurrent-vfork bug may be behind it."
+  plain: "Java crashed while starting programs from several threads: a vfork child about to exec freed shared code one thread too early when it was cleaned up, so another thread ran freed code. The child now only drops what it was counted in."
+
 - id: "fork-fmajit-bare"
   title: "fmajit failures on bare DynamoRIO"
   track: "fork"
-  kind: "defect"
-  state: "in-progress"
-  outcome: "unrated"
-  evidence: ["docs/plan.md"]
-  verdict_quote: ""
-  headline: ""
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#48", "branch fix-trace-abort-multi", "branch lab-tsquash", "branch lab-tres", "docs/plan.md"]
+  verdict_quote: "DynamoRIO alone 168 of 1,600 against 1 of 1,600; under the client 9 of 900 against 0 of 900"
+  headline: "168 of 1,600 to 1 of 1,600"
   depends_on: [fork-flush-synch-batch]
   replaced_by: []
   lane: "agent"
   start: "2026-12-01"
+  end: "2026-12-04"
+  folded: []
+  overview: false
+  plain: "With traces on, a flush could free part of a trace another thread was still building when a mapping grew into the flushed range; that thread freed it again later and DynamoRIO crashed or hung in about 1 run in 10 under code churn. The flush now ends such traces first."
+  notes: "Pin bundled with the other fork fixes of this round."
+
+- id: "fork-jvm-trap-spawn"
+  title: "JVM crash when children get SIGTERM"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#46", "branch fix-stale-restart-frame", "branch lab-jspawn-sigdiag", "docs/plan.md"]
+  verdict_quote: "without the fix 16 of 16 crash, with it 0 of 16"
+  headline: "16 of 16 to 0"
+  depends_on: [fork-jvm-crash-jspawn]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-03"
+  end: "2026-12-04"
+  folded: []
+  overview: false
+  plain: "Java that handles SIGTERM crashed when a storm of it reached the programs it was starting: a delayed signal sent the thread back into a read it had long left, with that time's registers. Such a delayed signal now forgets the read."
+
+- id: "fork-exit-refuse-flush"
+  title: "Refusal hangs during a flush"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#44", "branch fix-exit-process-linking", "branch lab-refab", "docs/plan.md"]
+  verdict_quote: "22 of 900 hang on base, 0 of 900 with the fix"
+  headline: "22 of 900 to 0"
+  depends_on: [fork-exit-default-action]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-03"
+  end: "2026-12-04"
+  folded: []
+  overview: false
+  plain: "When the client refused an instruction while another thread's flush was under way, the refusing thread waited on a lock the flush held, and the process hung. It now leaves DynamoRIO's linking state before it ends the process."
+
+- id: "fork-exit-gone-thread"
+  title: "Exit waits for vanished thread"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#47", "branch fix-exit-synch-gone-thread", "branch lab-phab", "docs/plan.md"]
+  verdict_quote: "16 hangs of 19,200 (DynamoRIO alone 13, empty client 3), the fix 0 of 19,200"
+  headline: "16 of 19,200 to 0"
+  depends_on: [fork-bare-dr-hang]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-03"
+  end: "2026-12-04"
+  folded: []
+  overview: false
+  plain: "A thread faulting as the process exited could end itself while the exit waited for its answer, and the exit waited forever. The wait now gives up on a thread the kernel no longer has."
+
+- id: "fork-sigchld-flags"
+  title: "SIGCHLD's no-wait flags"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#49", "branch fix-sigchld-flags", "docs/plan.md"]
+  verdict_quote: "base fails 3 of 4 cases in 5 of 5 runs, the fix passes 5 of 5"
+  headline: "3 of 4 cases to 0"
+  depends_on: [fork-eintr-stale-restart]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
+  end: "2026-12-04"
+  folded: []
+  overview: false
+  plain: "DynamoRIO installed SIGCHLD's handler without SA_NOCLDWAIT and SA_NOCLDSTOP, so zombies were reaped by waitpid instead of ECHILD and the handler ran for stops. The flags now reach the kernel."
+
+- id: "fork-fmajit-rare"
+  title: "Two rare bare-DynamoRIO crashes with traces"
+  track: "fork"
+  kind: "defect"
+  state: "in-progress"
+  outcome: "unrated"
+  evidence: ["docs/plan.md", "branch lab-tres"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-fmajit-bare]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
   end: ""
   folded: []
   overview: false
-  plain: "The FMA code-churn stress test fails in about 1 run in 10 on DynamoRIO alone and with the empty client, on every fork version tested, never under our client: DynamoRIO kills the process after a fault in its code cache or generated code."
+  plain: "After the trace fix, DynamoRIO alone with traces on still fails about once in 5,000 runs of the FMA churn stress: a crash on a freed trace-list entry, and a SIGSEGV after the exit message. They are being hunted."
+
+- id: "fork-exit-suspend-lost"
+  title: "Lost suspend signal at exit"
+  track: "fork"
+  kind: "defect"
+  state: "next"
+  outcome: "unrated"
+  evidence: ["docs/plan.md", "branch lab-xl8ab"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-exit-gone-thread]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
+  end: ""
+  folded: []
+  overview: false
+  plain: "DynamoRIO's suspend signal is SIGILL, which does not queue, so one sent while the target's own SIGILL is pending is lost and the exit waits forever. A real-time suspend signal had 0 hangs against 18; a fork PR is next."
+
+- id: "fork-sent-signal-core-thread"
+  title: "Core of a self-sent signal"
+  track: "fork"
+  kind: "defect"
+  state: "next"
+  outcome: "unrated"
+  evidence: ["docs/plan.md", "branch lab-coreab"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-vfork-core-thread]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
+  end: ""
+  folded: []
+  overview: false
+  plain: "A program's abort or raise ends with the right status but its core is dumped from DynamoRIO's syscall, not libc's raise. The signal has no app frame at dispatch, so a redesign is planned."
+
+- id: "fork-nested-signal-drop"
+  title: "Signals dropped while another is delivered"
+  track: "fork"
+  kind: "defect"
+  state: "next"
+  outcome: "unrated"
+  evidence: ["docs/plan.md", "branch fix-nested-signal-drop"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-signal-deviations]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
+  end: ""
+  folded: []
+  overview: false
+  plain: "A signal arriving while DynamoRIO delivers another is dropped, and real-time signals run newest first; a branch blocks signals in the kernel meanwhile and delivers them in order. First of three signal fixes."
+
+- id: "fork-signal-lost-wakeup"
+  title: "Lost wakeup before a blocking syscall"
+  track: "fork"
+  kind: "defect"
+  state: "next"
+  outcome: "unrated"
+  evidence: ["docs/plan.md"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-nested-signal-drop]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
+  end: ""
+  folded: []
+  overview: false
+  plain: "A signal recorded just before a blocking syscall waits for the syscall to end (i#6105), a lost wakeup that can hang an app: in sig_restart's chld-one the handler never ran in 5 to 20 of 50 rounds."
+
+- id: "fork-ignored-signal-eintr"
+  title: "Ignored signals end non-restarting syscalls"
+  track: "fork"
+  kind: "defect"
+  state: "next"
+  outcome: "unrated"
+  evidence: ["docs/plan.md"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-signal-lost-wakeup]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
+  end: ""
+  folded: []
+  overview: false
+  plain: "An ignored signal still ends epoll_wait, poll, select and nanosleep with EINTR where natively the kernel drops it. A fork option, off by default and turned on by the launcher, will leave app-ignored signals to the kernel."
+
+- id: "fork-java-spawn-rate"
+  title: "Java spawns far slower under DynamoRIO"
+  track: "fork"
+  kind: "defect"
+  state: "next"
+  outcome: "unrated"
+  evidence: ["docs/plan.md", "branch lab-jspawn-xd"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-jvm-trap-spawn]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
+  end: ""
+  folded: []
+  overview: false
+  plain: "Java starting programs from four threads manages about 45 spawns a run under DynamoRIO against about 11,000 natively, even without a signal; to profile after the correctness work."

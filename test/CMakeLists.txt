@@ -336,6 +336,26 @@ target_link_libraries(spawn_mt PRIVATE pthread)
 v3test(spawn-mt stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:spawn_mt> 16 3)
 v3test(spawn-mt-native stdout-has PASS exit 0 -- $<TARGET_FILE:spawn_mt> 16 3)
 set_tests_properties(spawn-mt spawn-mt-native PROPERTIES TIMEOUT 60)
+# Four threads spawn while two run code a third keeps replacing: a vfork child hidden for execve freed shared code one thread
+# early (plan.md, "Java crashing while it spawns from several threads").
+v3test(spawn-mt-churn stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:spawn_mt> 4 3 churn)
+v3test(spawn-mt-churn-native stdout-has PASS exit 0 -- $<TARGET_FILE:spawn_mt> 4 3 churn)
+set_tests_properties(spawn-mt-churn spawn-mt-churn-native PROPERTIES TIMEOUT 60)
+# A read interrupted by signals returns what it does natively (a pending signal kept the syscall's restart context, #46).
+# Only the two cases that pass every time are registered: the others (eintr, ign-restart, ign-eintr, ign-storm,
+# chld-io-eintr) depend on 20-30 ms sleeps and failed in local runs under load, natively too in part; chld-one is a lost
+# wakeup (i#6105) and fails under DynamoRIO (plan.md, Open items). Run all with `sig_restart 60`.
+add_executable(sig_restart sig_restart.c)
+target_link_libraries(sig_restart PRIVATE pthread)
+foreach(c storm chld-storm)
+  v3test(sig-restart-${c} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:sig_restart> 30 ${c})
+  v3test(sig-restart-${c}-native stdout-has PASS exit 0 -- $<TARGET_FILE:sig_restart> 30 ${c})
+  set_tests_properties(sig-restart-${c} sig-restart-${c}-native PROPERTIES TIMEOUT 120)
+endforeach()
+# SIGCHLD's SA_NOCLDSTOP and SA_NOCLDWAIT reach the kernel (#49).
+add_executable(sig_chld sig_chld.c)
+v3test(sig-chld stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:sig_chld>)
+v3test(sig-chld-native stdout-has PASS exit 0 -- $<TARGET_FILE:sig_chld>)
 # vfork-like syscalls that fail: the lock DynamoRIO takes for a vfork child must be given back without one.
 add_executable(vfork_fail vfork_fail.c)
 target_link_libraries(vfork_fail PRIVATE pthread)
