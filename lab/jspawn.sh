@@ -21,13 +21,14 @@ DROPT="-no_enable_reset -disable_traces -no_ignore_syscalls"
 declare -A RUN=([native]="" [client]="$ROOT/build/inst/bin/v3compat-run --"
   [null]="$DR/bin64/drrun $DROPT -c /tmp/null/libnull.so --" [dr]="$DR/bin64/drrun $DROPT --")
 # JS_EXTRA: NAME=COMMIT ...: a runner NAME, DynamoRIO alone on that fork commit (built here through a worktree), and
-# NAMEc, the client and launcher on it.
+# NAMEc, the client and launcher on it, and NAMEn, DynamoRIO alone not following children (-no_follow_children).
 for e in $JS_EXTRA; do
   x=${e%%=*}; c=${e#*=}
   git worktree add -q /tmp/$x HEAD && sed -i "s/^set(V3COMPAT_DR_COMMIT .*)/set(V3COMPAT_DR_COMMIT $c)/" /tmp/$x/cmake/FetchDynamoRIO.cmake
   cmake -S /tmp/$x -B /tmp/$x/build >/dev/null && cmake --build /tmp/$x/build -j >/dev/null || { echo "$x failed to build"; exit 1; }
   RUN[$x]="$HOME/.cache/v3compat/dr-$c/bin64/drrun $DROPT --"
   RUN[${x}c]="/tmp/$x/build/inst/bin/v3compat-run --"
+  RUN[${x}n]="$HOME/.cache/v3compat/dr-$c/bin64/drrun $DROPT -no_follow_children --"
 done
 # JS_DEBUG: NAME=COMMIT ...: a runner NAME, DynamoRIO alone on a debug build of that fork commit (asserts and lock
 # ranks checked); a run that prints a debug check failure is bad ("assert").
@@ -44,7 +45,7 @@ sudo sysctl -q kernel.core_pattern="$CD/core.%p"
 J="java -XX:UseAVX=2 -XX:+UnlockDiagnosticVMOptions -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=10000 -cp /tmp/jt"
 declare -A OPT=([fork]=-Djdk.lang.Process.launchMechanism=FORK [vfork]=-Djdk.lang.Process.launchMechanism=VFORK [xint]=-Xint [tier1]=-XX:TieredStopAtLevel=1)
 JAVA=$(readlink -f $(command -v java))
-declare -A bad runs hangs codes dumps cores spawns errs
+declare -A bad runs hangs codes dumps cores spawns errs kills
 for i in $(seq $N); do for arm in $ARMS; do
   k=$arm; runs[$k]=$(( ${runs[$k]:-0} + 1 ))
   IFS=. read -r r mode o <<< "$arm"; mode=${mode:-storm}
@@ -87,6 +88,7 @@ for i in $(seq $N); do for arm in $ARMS; do
   grep -aq "debug check failure" $d/err && rc=assert
   n=$(sed -n 's/^done \([0-9]*\).*/\1/p; s/^spawned \([0-9]*\).*/\1/p' $d/out | head -1); spawns[$k]=$(( ${spawns[$k]:-0} + ${n:-0} ))
   n=$(sed -n 's/^done [0-9]* errors \([0-9]*\).*/\1/p' $d/out | head -1); errs[$k]=$(( ${errs[$k]:-0} + ${n:-0} ))
+  n=$(sed -n 's/^signals [0-9]* killed \([0-9]*\).*/\1/p' $d/out | head -1); kills[$k]=$(( ${kills[$k]:-0} + ${n:-0} ))
   hs=$(ls $d/hs_err_pid*.log 2>/dev/null | head -1); c=$(ls $CD/core.* 2>/dev/null | head -1)
   if [ "$rc" != $want ] || [ -n "$hs" ]; then
     bad[$k]=$(( ${bad[$k]:-0} + 1 )); codes[$k]="${codes[$k]} $rc${hs:+/hs_err}${c:+/core}"
@@ -105,4 +107,4 @@ for i in $(seq $N); do for arm in $ARMS; do
   [ "$rc" != "$want" ] && grep -a '^@@' $d/err | tail -600 | sed "s/^/$arm.$i rc=$rc tail /" >> lab-out/at.txt
   pkill -9 -s $pid 2>/dev/null; sudo rm -f $CD/core.*; rm -rf $d
 done; done
-for k in "${!runs[@]}"; do echo "RESULT jspawn $k: ${bad[$k]:-0} of ${runs[$k]} bad (hang ${hangs[$k]:-0}; spawns ${spawns[$k]:-0}; spawn errors ${errs[$k]:-0}; codes:${codes[$k]})"; done | sort
+for k in "${!runs[@]}"; do echo "RESULT jspawn $k: ${bad[$k]:-0} of ${runs[$k]} bad (hang ${hangs[$k]:-0}; spawns ${spawns[$k]:-0}; spawn errors ${errs[$k]:-0}; children killed ${kills[$k]:-0}; codes:${codes[$k]})"; done | sort
