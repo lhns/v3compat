@@ -1,11 +1,11 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# Rebased: fork head 3acfae00 against fix-suspend-rt-signal 3620ef60, ill and fpe at 1, 20 and 200 ms.
-xe1 bash lab/xl8ab.sh 22 base=3acfae00371ff9e9e43237896e2939077169d676 fix=3620ef60e0c0af3640b60222ea9b1520a7d4f152
-xe2 bash lab/xl8ab.sh 22 base=3acfae00371ff9e9e43237896e2939077169d676 fix=3620ef60e0c0af3640b60222ea9b1520a7d4f152
-xe3 bash lab/xl8ab.sh 22 base=3acfae00371ff9e9e43237896e2939077169d676 fix=3620ef60e0c0af3640b60222ea9b1520a7d4f152
-xe4 bash lab/xl8ab.sh 22 base=3acfae00371ff9e9e43237896e2939077169d676 fix=3620ef60e0c0af3640b60222ea9b1520a7d4f152
-xe5 bash lab/xl8ab.sh 22 base=3acfae00371ff9e9e43237896e2939077169d676 fix=3620ef60e0c0af3640b60222ea9b1520a7d4f152
-xe6 bash lab/xl8ab.sh 22 base=3acfae00371ff9e9e43237896e2939077169d676 fix=3620ef60e0c0af3640b60222ea9b1520a7d4f152
-xe7 bash lab/xl8ab.sh 22 base=3acfae00371ff9e9e43237896e2939077169d676 fix=3620ef60e0c0af3640b60222ea9b1520a7d4f152
-xe8 bash lab/xl8ab.sh 22 base=3acfae00371ff9e9e43237896e2939077169d676 fix=3620ef60e0c0af3640b60222ea9b1520a7d4f152
+# Rebased again: fork head 1eb11ee0 against fix-suspend-rt-signal 6444ce91, ill and fpe at 1, 20 and 200 ms.
+xf1 bash lab/xl8ab.sh 22 base=1eb11ee0bec7e265f07c02adb6183dbbc3f94764 fix=6444ce91fd2426a6a234b8d6598d9c0aae8bb971
+xf2 bash lab/xl8ab.sh 22 base=1eb11ee0bec7e265f07c02adb6183dbbc3f94764 fix=6444ce91fd2426a6a234b8d6598d9c0aae8bb971
+xf3 bash lab/xl8ab.sh 22 base=1eb11ee0bec7e265f07c02adb6183dbbc3f94764 fix=6444ce91fd2426a6a234b8d6598d9c0aae8bb971
+xf4 bash lab/xl8ab.sh 22 base=1eb11ee0bec7e265f07c02adb6183dbbc3f94764 fix=6444ce91fd2426a6a234b8d6598d9c0aae8bb971
+xf5 bash lab/xl8ab.sh 22 base=1eb11ee0bec7e265f07c02adb6183dbbc3f94764 fix=6444ce91fd2426a6a234b8d6598d9c0aae8bb971
+xf6 bash lab/xl8ab.sh 22 base=1eb11ee0bec7e265f07c02adb6183dbbc3f94764 fix=6444ce91fd2426a6a234b8d6598d9c0aae8bb971
+xf7 bash lab/xl8ab.sh 22 base=1eb11ee0bec7e265f07c02adb6183dbbc3f94764 fix=6444ce91fd2426a6a234b8d6598d9c0aae8bb971
+xf8 bash lab/xl8ab.sh 22 base=1eb11ee0bec7e265f07c02adb6183dbbc3f94764 fix=6444ce91fd2426a6a234b8d6598d9c0aae8bb971
