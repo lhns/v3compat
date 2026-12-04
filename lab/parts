@@ -1,7 +1,5 @@
-# One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
-# /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# Whose thread dumps the core in the pre cells, vfork child alive or not: fork head against fix-vfork-core-thread.
-ca1 bash lab/coreab.sh 20 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 core=9a2af37a284ae771ed859f6234c0bcb44730a2d1
-ca2 bash lab/coreab.sh 20 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 core=9a2af37a284ae771ed859f6234c0bcb44730a2d1
-ca3 bash lab/coreab.sh 20 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 core=9a2af37a284ae771ed859f6234c0bcb44730a2d1
-ca4 bash lab/coreab.sh 20 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 core=9a2af37a284ae771ed859f6234c0bcb44730a2d1
+# Cores of self-sent and async fatal signals: fork head 28df87e7 against diag-raise-core (re-raise from the app's context).
+rc1 bash lab/coreab.sh 20 head=28df87e78f09e1ab6b9a96072a10773b88c0c1f5 raise=b8d63ae9f93fdb4a974d1bb52373086a7573f836
+rc2 bash lab/coreab.sh 20 head=28df87e78f09e1ab6b9a96072a10773b88c0c1f5 raise=b8d63ae9f93fdb4a974d1bb52373086a7573f836
+rc3 bash lab/coreab.sh 20 head=28df87e78f09e1ab6b9a96072a10773b88c0c1f5 raise=b8d63ae9f93fdb4a974d1bb52373086a7573f836
+rc4 bash lab/coreab.sh 20 head=28df87e78f09e1ab6b9a96072a10773b88c0c1f5 raise=b8d63ae9f93fdb4a974d1bb52373086a7573f836
