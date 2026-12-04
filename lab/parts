@@ -1,6 +1,8 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# The trap crash on the fix with a lab-only print (fork lab-jspawn-sigdiag): the vfork parent's context at the vfork's
-# return, at its next three signal deliveries, and at the sigreturn after; the storm to the JVM only as the control.
-sd1 JS_EXTRA="sig=d945582609289341721013ca65459db13f0871a3" JS_ARMS="sig.trap" bash lab/jspawn.sh 8
-sd2 JS_EXTRA="sig=d945582609289341721013ca65459db13f0871a3" JS_ARMS="sig.trap" bash lab/jspawn.sh 8
+# The trap crash: a stale restart frame (fork fix-stale-restart-frame). old: the print build without that fix; sig: with it
+# (lab-jspawn-sigfix); both: #43 and the fix, no prints (lab-jspawn-both), alone and under the client; dbg: both, debug build.
+sf1 JS_EXTRA="old=d945582609289341721013ca65459db13f0871a3 sig=3a8ac423ee0c866979f3adea73779c34400665d2 both=050637f0967e49fd20ffcede7ef3fe94c5471aa8" JS_ARMS="old.trap sig.trap both.trap bothc.trap both.nostorm both.cc" bash lab/jspawn.sh 8
+sf2 JS_EXTRA="old=d945582609289341721013ca65459db13f0871a3 sig=3a8ac423ee0c866979f3adea73779c34400665d2 both=050637f0967e49fd20ffcede7ef3fe94c5471aa8" JS_ARMS="old.trap sig.trap both.trap bothc.trap both.nostorm both.cc" bash lab/jspawn.sh 8
+sg1 JS_HANG=1500 JS_DEBUG="dbg=050637f0967e49fd20ffcede7ef3fe94c5471aa8" JS_ARMS="dbg.trap dbg.nostorm dbg.cc" bash lab/jspawn.sh 8
+sg2 JS_HANG=1500 JS_DEBUG="dbg=050637f0967e49fd20ffcede7ef3fe94c5471aa8" JS_ARMS="dbg.trap dbg.nostorm dbg.cc" bash lab/jspawn.sh 8
