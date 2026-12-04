@@ -1,11 +1,11 @@
-# lab-tlock: fork fix-squash-lock-order (c7fa36ae7bdeae74ee5f59a85a40d58292ffff9a) against its base, the fork head (3acfae00371ff9e9e43237896e2939077169d676), interleaved per round.
+# lab-tlock: fork fix-squash-lock-order (3e829572ce2b471a58cc2d0f3e635af698e86c87) against its base, the fork head (3acfae00371ff9e9e43237896e2939077169d676), interleaved per round.
 # d*: debug builds, -loglevel 1: late-trace squashes counted and any assert (base: lock rank at each squash). m*/c*: fmajit sig traces on, DR alone / client. s*/t*: spawn_mt 16 3 (vfork-like spawns, execve) traces on, DR alone / client.
-d1 bash lab/segv.sh darms 60 3acfae00371ff9e9e43237896e2939077169d676 c7fa36ae7bdeae74ee5f59a85a40d58292ffff9a
-d2 bash lab/segv.sh darms 60 3acfae00371ff9e9e43237896e2939077169d676 c7fa36ae7bdeae74ee5f59a85a40d58292ffff9a
-m1 bash lab/segv.sh arms 400 3acfae00371ff9e9e43237896e2939077169d676 c7fa36ae7bdeae74ee5f59a85a40d58292ffff9a
-m2 bash lab/segv.sh arms 400 3acfae00371ff9e9e43237896e2939077169d676 c7fa36ae7bdeae74ee5f59a85a40d58292ffff9a
-m3 bash lab/segv.sh arms 400 3acfae00371ff9e9e43237896e2939077169d676 c7fa36ae7bdeae74ee5f59a85a40d58292ffff9a
-c1 bash lab/segv.sh carms 300 3acfae00371ff9e9e43237896e2939077169d676 c7fa36ae7bdeae74ee5f59a85a40d58292ffff9a
-c2 bash lab/segv.sh carms 300 3acfae00371ff9e9e43237896e2939077169d676 c7fa36ae7bdeae74ee5f59a85a40d58292ffff9a
-s1 PROG='spawn_mt 16 3' HANGPAT='spawn_mt 16' bash lab/segv.sh arms 200 3acfae00371ff9e9e43237896e2939077169d676 c7fa36ae7bdeae74ee5f59a85a40d58292ffff9a
-t1 PROG='spawn_mt 16 3' HANGPAT='spawn_mt 16' bash lab/segv.sh carms 200 3acfae00371ff9e9e43237896e2939077169d676 c7fa36ae7bdeae74ee5f59a85a40d58292ffff9a
+d1 bash lab/segv.sh darms 60 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
+d2 bash lab/segv.sh darms 60 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
+m1 bash lab/segv.sh arms 400 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
+m2 bash lab/segv.sh arms 400 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
+m3 bash lab/segv.sh arms 400 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
+c1 bash lab/segv.sh carms 300 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
+c2 bash lab/segv.sh carms 300 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
+s1 PROG='spawn_mt 16 3' HANGPAT='spawn_mt 16' bash lab/segv.sh arms 200 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
+t1 PROG='spawn_mt 16 3' HANGPAT='spawn_mt 16' bash lab/segv.sh carms 200 3acfae00371ff9e9e43237896e2939077169d676 3e829572ce2b471a58cc2d0f3e635af698e86c87
