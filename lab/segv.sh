@@ -23,6 +23,17 @@ run() { # run NAME RUNS TIMEOUT cmd...
   done
   echo "RESULT segv $n: $bad of $N bad (codes:$codes)"
 }
+fail() { # fail ARM RUN RC: one line naming the arm, exit code and kind, then the report's lines (symbolized) and
+  # the stderr's tail; the whole stderr is kept in lab-out/keep.
+  local a=$1 i=$2 rc=$3 kind=other D=/tmp/dr-$1/lib64/release/libdynamorio.so.debug
+  grep -q "internal crash" /tmp/s.err && kind=dr-crash || { [ $rc = 137 ] && kind=kill; [ $rc = 139 ] && kind=sigsegv; }
+  echo "FAIL $a run $i rc=$rc kind=$kind"; cp /tmp/s.err lab-out/keep/$a.$i.err
+  grep -v "^WARNING: cannot find\|does not appear" /tmp/s.err | grep -E "internal crash|Received SIG|Base:|pc 0x|esp=|VMP|POISON" | head -10 | sed 's/^/  | /'
+  base=$(grep -oE 'Base: 0x[0-9a-f]+' /tmp/s.err | head -1 | cut -d' ' -f2); pc=$(grep -ioE 'at PC 0x[0-9a-f]+' /tmp/s.err | head -1 | cut -d' ' -f3)
+  [ -n "$base" ] && [ -n "$pc" ] && [ -f $D ] && { o=$(printf '%#x' $((pc - base + 0x71000000))); echo "  | sym $o: $(addr2line -f -i -e $D $o | tr '
+' ' ')"; }
+  tail -4 /tmp/s.err | sed 's/^/  ~ /'
+}
 RS=build/test/regstress
 case $1 in
 dbg) b dbg "-DDEBUG=ON -DINTERNAL=ON" || exit 1
@@ -88,8 +99,8 @@ arms) # arms RUNS SHA...: DynamoRIO alone, traces on, each fork commit built and
      declare -A bad
      for i in $(seq $n); do
        for a in $names; do
-         timeout -s KILL 60 /tmp/dr-$a/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err ||
-           { bad[$a]=$((${bad[$a]:-0}+1)); grep -m1 "internal crash" /tmp/s.err; }
+         timeout -s KILL 60 /tmp/dr-$a/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err; rc=$?
+         [ $rc = 0 ] || { bad[$a]=$((${bad[$a]:-0}+1)); fail $a $i $rc; }
        done
      done
      k=0; for s in "$@"; do echo "RESULT segv arm$k ${s:0:8}: ${bad[arm$k]:-0} of $n bad"; k=$((k+1)); done ;;
@@ -107,7 +118,7 @@ carms) # carms RUNS SHA...: as arms, but the client built against each arm, trac
      for i in $(seq $n); do
        for a in $names; do
          V3COMPAT_DR_OPTS="-stderr_mask 15 -enable_traces" timeout -s KILL 120 /tmp/bfx-$a/inst/bin/v3compat-run -- /tmp/bfx-$a/test/regstress 8 3 fmajit sig >/dev/null 2>/tmp/s.err; rc=$?
-         [ $rc = 0 ] || { bad[$a]=$((${bad[$a]:-0}+1)); codes[$a]="${codes[$a]} $rc"; }
+         [ $rc = 0 ] || { bad[$a]=$((${bad[$a]:-0}+1)); codes[$a]="${codes[$a]} $rc"; fail $a $i $rc; }
        done
      done
      k=0; for s in "$@"; do echo "RESULT segv client arm$k ${s:0:8}: ${bad[arm$k]:-0} of $n bad (codes:${codes[arm$k]})"; k=$((k+1)); done ;;

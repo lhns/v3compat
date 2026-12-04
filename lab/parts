@@ -1,9 +1,8 @@
-# lab-tsquash: fork fix-trace-abort-multi d47ab96f against its base 2d7042e2, interleaved per round on one CPU.
-# m*: DynamoRIO alone, traces on (arms); c*: the client, traces on (carms, 120 s per run, 137 a hang).
-m1 bash lab/segv.sh arms 400 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
-m2 bash lab/segv.sh arms 400 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
-m3 bash lab/segv.sh arms 400 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
-m4 bash lab/segv.sh arms 400 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
-c1 bash lab/segv.sh carms 300 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
-c2 bash lab/segv.sh carms 300 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
-c3 bash lab/segv.sh carms 300 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
+# lab-tres: the fork head 075f3a0d64ca458afe72b8e064db219e94b9592a (#48 merged) alone, to find the one bad run of lab-tsquash m2.
+# r*: DynamoRIO alone, traces on (arms); q*: the client, traces on (carms). Each failure: FAIL line, report, stderr tail (artifact log.txt, keep/).
+r1 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
+r2 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
+r3 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
+r4 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
+q1 bash lab/segv.sh carms 600 075f3a0d64ca458afe72b8e064db219e94b9592a
+q2 bash lab/segv.sh carms 600 075f3a0d64ca458afe72b8e064db219e94b9592a
