@@ -53,7 +53,7 @@ for i in $(seq $N); do for arm in $ARMS; do
   k=$arm; runs[$k]=$(( ${runs[$k]:-0} + 1 ))
   IFS=. read -r r mode o <<< "$arm"; mode=${mode:-storm}
   case $mode in storm) args="4 30"; want=143;; nostorm) args="4 3"; want=0;; idle) args="4 30 idle"; want=143;;
-    nostorm1) args="1 3"; want=0;; trap|trapp) args="4 10 trap"; want=0;; c|cc|ct|cp|ch|sr|sc|si|sif|stc|nst|nsr|ssh|sshp|ssw|sswp|sus|sup|sdm|sd[1-8]|sp[1-4]|hld|win) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
+    nostorm1) args="1 3"; want=0;; trap|trapp) args="4 10 trap"; want=0;; c|cc|ct|cp|ch|sr|sc|si|sif|stc|nst|nsr|ssh|sshp|ssw|sswp|sus|sup|sdm|sd[1-8]|sp[1-4]|hld|win|sl[rfenwm]) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
   cmd="$J ${o:+${OPT[$o]}} Spawn $args"; case $mode in c) cmd="$ROOT/build/test/spawn_mt 4 3";; cc) cmd="$ROOT/build/test/spawn_mt 4 3 churn";;
     ct) cmd="$ROOT/build/test/spawn_mt 4 10 trap";; cp) cmd="$ROOT/build/test/spawn_mt 4 10 trap pipe";;
     ch) cmd="$ROOT/build/test/spawn_mt 0 3 churn";; sr) cmd="$ROOT/build/test/sig_restart 20";;
@@ -70,6 +70,8 @@ for i in $(seq $N); do for arm in $ARMS; do
     sp1) cmd="$ROOT/build/test/suspend_sig handler 48";; sp2) cmd="$ROOT/build/test/suspend_sig handler 48 burst";;
     sp3) cmd="$ROOT/build/test/suspend_sig wait 48";; sp4) cmd="$ROOT/build/test/suspend_sig wait 48 burst";;
     win) cmd="$ROOT/build/test/syswin app /tmp/syswin.shm nodefer";;
+    slr) cmd="$ROOT/build/test/sig_late read 300";; slf) cmd="$ROOT/build/test/sig_late futex 300";; sle) cmd="$ROOT/build/test/sig_late epoll 300";;
+    sln) cmd="$ROOT/build/test/sig_late nanosleep 300";; slw) cmd="$ROOT/build/test/sig_late wait4 300";; slm) cmd="$ROOT/build/test/sig_late mmap 300";;
     sif) cmd="$ROOT/build/test/sig_ign signalfd";; hld) cmd="$ROOT/build/test/sig_hold";; nsr) cmd="$ROOT/build/test/sig_nested_reroute";; esac
   rm -f $CD/core.* /tmp/syswin.shm; d=$(mktemp -d); cd $d
   setsid bash -c "ulimit -c unlimited; exec ${RUN[$r]} $cmd" >$d/out 2>$d/err </dev/null &

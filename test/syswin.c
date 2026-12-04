@@ -1,6 +1,6 @@
 /* A signal that arrives just before a thread starts a blocking syscall must still reach
  * its handler: natively the kernel ends the syscall with EINTR when a signal is pending
- * before it sleeps.  The app side (run under DynamoRIO) has three sleepers, one in futex,
+ * before it sleeps.  The app side (run under DynamoRIO) has five sleepers, one in futex, one in ppoll, one in sigsuspend,
  * one in nanosleep and one in a pipe read, with a SA_RESTART handler that counts its calls
  * in shared memory.  The sender side (run natively, as a separate process: a sender under
  * DynamoRIO is too slow to hit the window) sends a thread-directed signal as soon as the
@@ -8,11 +8,12 @@
  * for an ack is a hang.
  *   syswin app SHMFILE [nodefer]  exits 0 when the sender is done, 1 if it saw a hang; nodefer:
  *                                 SA_NODEFER, the signal is not blocked in its handler
- *   syswin send PID SHMFILE N   N rounds of the three sleepers
+ *   syswin send PID SHMFILE N   N rounds of the sleepers
  */
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <errno.h>
+#include <poll.h>
 #include <fcntl.h>
 #include <linux/futex.h>
 #include <pthread.h>
@@ -25,12 +26,14 @@
 #include <time.h>
 #include <unistd.h>
 
+#define NSLEEP 5
+
 typedef struct {
     int acks;
     int ready; /* sleepers started */
     int done;
     int hang;
-    int tids[3];
+    int tids[NSLEEP];
 } shared_t;
 
 static shared_t *shm;
@@ -68,10 +71,20 @@ sleeper(void *arg)
         else if (kind == 1) {
             struct timespec ts = { 3600, 0 };
             nanosleep(&ts, NULL);
-        } else {
+        } else if (kind == 2) {
             char c;
             if (read(pipefd[0], &c, 1) < 0 && errno != EINTR)
                 return NULL;
+        } else if (kind == 3) {
+            /* ppoll and sigsuspend: DynamoRIO handles their signal masks itself, so
+             * they are not ignorable syscalls and take another path in dispatch. */
+            sigset_t none;
+            sigemptyset(&none);
+            ppoll(NULL, 0, NULL, &none);
+        } else {
+            sigset_t none;
+            sigemptyset(&none);
+            sigsuspend(&none);
         }
     }
     return NULL;
@@ -88,7 +101,7 @@ now_ns(void)
 int
 main(int argc, char **argv)
 {
-    pthread_t th[3];
+    pthread_t th[NSLEEP];
     if (argc >= 3 && strcmp(argv[1], "app") == 0) {
         struct sigaction sa;
         long t0 = now_ns();
@@ -99,7 +112,7 @@ main(int argc, char **argv)
         sa.sa_handler = handler;
         sa.sa_flags = SA_RESTART | (argc > 3 ? SA_NODEFER : 0);
         sigaction(SIGUSR1, &sa, NULL);
-        for (long i = 0; i < 3; i++)
+        for (long i = 0; i < NSLEEP; i++)
             pthread_create(&th[i], NULL, sleeper, (void *)i);
         while (!__atomic_load_n(&shm->done, __ATOMIC_SEQ_CST)) {
             usleep(1000);
@@ -114,13 +127,13 @@ main(int argc, char **argv)
         int rounds = atoi(argv[4]);
         long t0 = now_ns();
         srand(getpid());
-        while ((shm = map_shm(argv[3], 0)) == NULL || shm->ready < 3) {
+        while ((shm = map_shm(argv[3], 0)) == NULL || shm->ready < NSLEEP) {
             usleep(10000);
             if (now_ns() - t0 > 60000000000L)
                 return 2;
         }
         usleep(200000);
-        for (int n = 0; n < rounds * 3; n++) {
+        for (int n = 0; n < rounds * NSLEEP; n++) {
             int want = __atomic_load_n(&shm->acks, __ATOMIC_SEQ_CST) + 1;
             long d = rand() % (getenv("SW_D") ? atoi(getenv("SW_D")) : 40), s, w;
             /* the pause after the last ack: where the sleeper is on its way back */
@@ -136,7 +149,7 @@ main(int argc, char **argv)
                 }
         }
         shm->done = 1;
-        printf("sent %d\n", rounds * 3);
+        printf("sent %d\n", rounds * NSLEEP);
         return 0;
     }
     fprintf(stderr, "usage: syswin app SHM | syswin send PID SHM ROUNDS\n");
