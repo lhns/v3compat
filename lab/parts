@@ -1,7 +1,9 @@
-# lab-vmp3, round 5: fork lab-vmpoison2 at b7a8ad75, VMPSYNCH: for each stale multi-init entry a flush walk
-# frees, its owner's flush synch state now and at its squash check, and the flush stage when it last went
-# couldbelinking (round 4's arms ran on 59c0bec).
-y1 FORK=b7a8ad7551d3e40691e9cf467f38d5e3b30a8d7f bash lab/segv.sh vmp 200 1
-y2 FORK=b7a8ad7551d3e40691e9cf467f38d5e3b30a8d7f bash lab/segv.sh vmp 200 1
-y3 FORK=b7a8ad7551d3e40691e9cf467f38d5e3b30a8d7f bash lab/segv.sh vmp 200 1
-y4 FORK=b7a8ad7551d3e40691e9cf467f38d5e3b30a8d7f bash lab/segv.sh vmp 200 1
+# lab-tsquash: fork fix-trace-abort-multi d47ab96f against its base 2d7042e2, interleaved per round on one CPU.
+# m*: DynamoRIO alone, traces on (arms); c*: the client, traces on (carms, 120 s per run, 137 a hang).
+m1 bash lab/segv.sh arms 400 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
+m2 bash lab/segv.sh arms 400 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
+m3 bash lab/segv.sh arms 400 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
+m4 bash lab/segv.sh arms 400 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
+c1 bash lab/segv.sh carms 300 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
+c2 bash lab/segv.sh carms 300 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
+c3 bash lab/segv.sh carms 300 2d7042e2ab2a23f663ebabce6d49e81a5dbec160 d47ab96f651d045a82b36628dd44b5163428765f
