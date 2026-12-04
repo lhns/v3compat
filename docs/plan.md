@@ -1068,6 +1068,23 @@ fix (Xeon 6975P-C, 40 runs): client `sig jit` signals 3577 to 3561, iterations 1
 DynamoRIO alone `sig jit` 5746 to 5801 signals; the 1 s short loop 9032 to 9008; `bench/ab.sh 6` medians duckdb compute
 0.81 to 0.805 s, varied 7.24 to 7.61 s (ranges overlap), Java 8.16 to 8.15 s, Node 2.89 to 2.91 s, digests equal native.
 
+**The pin moved on to `0ea1ad04`** (#42 to #59) against `b4264d09`, interleaved in each job (lab `lab-pin-0ea1ad04`, run
+47429583524; Xeon 6975P-C, 8370C, 8573C, 6973P-C, EPYC 7763, 9V45, 9V74) **[measured]**: the exit, vfork and signal cells
+(`exits`, 8 runs) `churn` and `churnd` 8 of 8 bad against 0, `sigchldflags`, `signested` 8 of 8 against 0, `siglate` 7 of 8
+against 0; `te64` and `tenproc` exit 3 on both arms (the test's status, not a failure); `regc` 0 of 50 per kind and `regd` 0 of 50 per kind on both
+arms; `trdfmajit` (traces on, DynamoRIO alone) 5 of 40 bad (2 hangs, 139, 255 x2) against 0; short loop 0 of 400 and 0; `vkill`
+0 of 150 and 0 (the false 89 of the last pin is gone); `exit_faulting` `fpe`/`ill` at 20 and 200 ms 1 hang of 2,400 against 0;
+refab 5 hangs of 60 against 0; duckdb 0 of 30 and 0. `suspend_sig`, 20 runs a cell: `ign` 20 of 20 in all five arms
+(native, DynamoRIO alone and the client, each pin; `28df87e7` had 1 and 0 of 20), `handler` 19 of 20 on DynamoRIO alone on
+both pins (`28df87e7`: 15), 20 of 20 under the client, `wait` 10 to 13 of 20 on both pins and both arms (hangs and 176; native
+20 of 20), the open kernel hold. Each new ctest 20 of 20 on the new pin and natively (28 cases, including
+`suspend-sig-ign`). Work per second, one job, base to fix (Xeon 6975P-C, 40 runs): client `sig jit` 3713 to 3574 signals,
+iterations 1223 to 1231; `jit` iterations 874 to 882; DynamoRIO alone 5808 to 5745 signals; the 1 s short loop 6544 to 6476
+signals; `bench/ab.sh 6` medians duckdb compute 0.81 to 0.815 s, varied 7.32 to 7.58 s (ranges overlap), Java 8.22 to 8.26 s,
+Node 2.88 to 2.90 s, digests equal native. The signal stress `sig` (130 runs) is in two jobs still running; the watchdog
+version on `28df87e7` had run it three times, 0 of 130 on both arms each (EPYC 7763, Xeon 6975P-C, EPYC 9V45), no run
+stuck: the earlier hang was not seen again.
+
 **Signals sent by `kill`, fixed in the fork** (branch `fix-kill-signal-hold`). DynamoRIO holds an asynchronous signal to
 the end of the fragment it interrupted, but not one it may not always delay (SIGXCPU, SIGSEGV, SIGABRT and others): sent by
 another thread, that one was delivered at once, its state translated from wherever the fragment was, inside an expansion
