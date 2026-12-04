@@ -74,6 +74,15 @@ fail() { # fail ARM RUN RC: one line naming the arm, exit code and kind, then th
   sudo rm -f /tmp/cores/core.* /tmp/hang.bt
 }
 RS=build/test/regstress
+# vsym LIB ERR: symbolize the "who" pcs of VMPFRING lines in ERR against LIB, loaded at the base ERR reports.
+vsym() {
+  local base v0; base=$(grep -o "libdynamorio.so=0x[0-9a-f]*" "$2" | head -1 | cut -d= -f2); [ -n "$base" ] || return 0
+  v0=$(readelf -lW "$1" | awk '$1=="LOAD" {print $3; exit}')
+  grep -o "who 0x[0-9a-f]*" "$2" | sort -u | while read -r _ w; do
+    echo "SYM $w $(addr2line -f -i -C -e "$1" $(printf "0x%x" $((w - base + v0))) | paste -sd' ')"
+  done
+}
+
 case $1 in
 dbg) b dbg "-DDEBUG=ON -DINTERNAL=ON" || exit 1
      cmake -S lab/nullclient -B /tmp/null-dbg -DDynamoRIO_DIR=/tmp/dr-dbg/cmake >/dev/null && cmake --build /tmp/null-dbg >/dev/null ||
@@ -151,6 +160,7 @@ dvmp) # dvmp RUNS: as vmp 1 on a debug build of $FORK (loglevel 0): the self-mod
        GDBD=/tmp/dr-dvmp/lib64/debug/libdynamorio.so.debug runone 300 /tmp/dr-dvmp/bin64/drrun -debug -loglevel 0 -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -lab_poison 1 -- $RS 8 3 fmajit sig; rc=$?
        [ $rc = 0 ] && continue; bad=$((bad+1)); grep -qE "VMPSMC|VMPLAST|VMPOISON|VMPTLIST" /tmp/s.err && hits=$((hits+1))
        fail dvmp $i $rc; grep -h "Internal Error" /tmp/s.err | sed 's/.*Internal Error: /  ! /' | head -2
+       L=/tmp/dr-dvmp/lib64/debug/libdynamorio.so; [ -f $L.debug ] && L=$L.debug; vsym $L /tmp/s.err >> lab-out/keep/dvmp.$i.err
      done
      echo "RESULT segv dvmp: $bad of $2 bad, $hits with a VMP report" ;;
 arms) # arms RUNS SHA...: DynamoRIO alone, traces on, each fork commit built and run in turn per round, so
