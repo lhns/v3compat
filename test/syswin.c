@@ -119,6 +119,8 @@ main(int argc, char **argv)
             if (now_ns() - t0 > 300000000000L)
                 return 3;
         }
+        if (shm->hang && getenv("SYSWIN_KEEP"))
+            pause();
         printf("%s: %d signals acked\n", shm->hang ? "HANG" : "ok", shm->acks);
         return shm->hang ? 1 : 0;
     }
@@ -133,16 +135,18 @@ main(int argc, char **argv)
                 return 2;
         }
         usleep(200000);
-        for (int n = 0; n < rounds * NSLEEP; n++) {
+        int only = getenv("SW_ONLY") ? atoi(getenv("SW_ONLY")) : -1;
+        for (int n = 0; n < rounds * (only >= 0 ? 1 : NSLEEP); n++) {
+            int who = only >= 0 ? only : n / rounds;
             int want = __atomic_load_n(&shm->acks, __ATOMIC_SEQ_CST) + 1;
             long d = rand() % (getenv("SW_D") ? atoi(getenv("SW_D")) : 40), s, w;
             /* the pause after the last ack: where the sleeper is on its way back */
             for (s = now_ns(); now_ns() - s < d * 1000L;)
                 ;
-            syscall(SYS_tgkill, pid, shm->tids[n / rounds], SIGUSR1);
+            syscall(SYS_tgkill, pid, shm->tids[who], SIGUSR1);
             for (w = now_ns(); __atomic_load_n(&shm->acks, __ATOMIC_SEQ_CST) < want;)
                 if (now_ns() - w > 1000000000L) {
-                    printf("HANG at signal %d (sleeper %d)\n", n, n % 3);
+                    printf("HANG at signal %d (sleeper %d)\n", n, who);
                     shm->hang = 1;
                     shm->done = 1;
                     return 1;
