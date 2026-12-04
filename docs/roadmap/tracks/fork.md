@@ -69,7 +69,7 @@ flowchart TB
     fork_exit_suspend_lost["✔ Lost suspend signal<br/>at exit"]
     fork_sent_signal_core_thread>"⚠ Core of a self-sent<br/>signal"]
     fork_nested_signal_drop["✔ Signals dropped<br/>while another is<br/>delivered"]
-    fork_signal_lost_wakeup>"⏸ Lost wakeup before a<br/>blocking syscall"]
+    fork_signal_lost_wakeup>"⚠ Lost wakeup before a<br/>blocking syscall"]
     fork_ignored_signal_eintr>"⚠ Ignored signals end<br/>non-restarting<br/>syscalls"]
     fork_java_spawn_rate>"⚠ Java spawns far<br/>slower under DynamoRIO"]
     fork_squash_lock_order["✔ Lock-order inversion<br/>in the trace squash"]
@@ -238,8 +238,8 @@ flowchart TB
     class fork_build,fork_clone3,fork_exit_default_action,fork_exit_shift,fork_flush_synch_batch unrated
     class fork_cache_reset,fork_vfork_kill mixed
     class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate,fork_jvm_crash_jspawn,fork_jvm_trap_spawn,fork_sigchld_flags,fork_squash_lock_order,fork_vfork_ledger_atomic succ
-    class fork_regstress_segv,fork_signal_lost_wakeup,fork_reset_fix parked
-    class fork_signal_deviations,fork_exit_synch_limit,fork_fmajit_rare,fork_sent_signal_core_thread,fork_ignored_signal_eintr,fork_java_spawn_rate finding
+    class fork_regstress_segv,fork_reset_fix parked
+    class fork_signal_deviations,fork_exit_synch_limit,fork_fmajit_rare,fork_sent_signal_core_thread,fork_signal_lost_wakeup,fork_ignored_signal_eintr,fork_java_spawn_rate finding
     class fork_kernel_hold inprog
     class fork_exit_lock_review next
 ```
@@ -315,7 +315,7 @@ flowchart TB
 | `fork-exit-suspend-lost` | Lost suspend signal at exit | fix | agent | done | very-successful | 2026-12-04 | 2026-12-04 | fork-exit-gone-thread |  |  | 2 of 2,112 to 0 | lhns/dynamorio#54; branch fix-suspend-rt-signal; branch lab-xl8ab; docs/adr/0013-real-time-suspend-signal.md; docs/plan.md |
 | `fork-sent-signal-core-thread` | Core of a self-sent signal | defect | agent | next | unrated | 2026-12-04 |  | fork-vfork-core-thread |  |  |  | docs/plan.md; branch lab-coreab |
 | `fork-nested-signal-drop` | Signals dropped while another is delivered | fix | agent | done | very-successful | 2026-12-04 | 2026-12-04 | fork-signal-deviations |  |  | 0 of 150 rounds right to 150 of 150 | lhns/dynamorio#50; branch fix-nested-signal-drop; docs/plan.md |
-| `fork-signal-lost-wakeup` | Lost wakeup before a blocking syscall | defect | agent | parked | unrated | 2026-12-04 |  | fork-nested-signal-drop |  |  |  | docs/plan.md; branch lab-late |
+| `fork-signal-lost-wakeup` | Lost wakeup before a blocking syscall | defect | agent | in-progress | unrated | 2026-12-04 |  | fork-nested-signal-drop |  |  |  | docs/plan.md; branch lab-late |
 | `fork-ignored-signal-eintr` | Ignored signals end non-restarting syscalls | defect | agent | next | unrated | 2026-12-04 |  | fork-signal-lost-wakeup |  |  |  | docs/plan.md |
 | `fork-java-spawn-rate` | Java spawns far slower under DynamoRIO | defect | agent | next | unrated | 2026-12-04 |  | fork-jvm-trap-spawn |  |  |  | docs/plan.md; branch lab-jspawn-xd |
 | `fork-squash-lock-order` | Lock-order inversion in the trace squash | fix | agent | done | successful | 2026-12-04 | 2026-12-04 | fork-fmajit-bare |  |  | argued from the lock ranks | lhns/dynamorio#51; branch fix-squash-lock-order; branch lab-tlock; docs/plan.md |
@@ -391,7 +391,7 @@ flowchart TB
 | `fork-exit-suspend-lost` | Lost suspend signal at exit | base 2 hangs of 2,112, the fix 0 of 2,112 | 2 of 2,112 to 0 | DynamoRIO suspended threads with SIGILL, which does not queue, so a suspend sent while the target's own SIGILL was pending was lost and the exit waited forever. It now uses real-time signal 48, which queues (ADR 0013). |  |  |  |  |  |
 | `fork-sent-signal-core-thread` | Core of a self-sent signal |  |  | A program's abort or raise ends with the right status but its core is dumped from DynamoRIO's syscall, not libc's raise. The signal has no app frame at dispatch, so a redesign is planned. |  |  |  |  |  |
 | `fork-nested-signal-drop` | Signals dropped while another is delivered | base 0 of 150 rounds right, the fix 150 of 150 | 0 of 150 rounds right to 150 of 150 | A signal arriving while DynamoRIO delivered another was dropped, and real-time signals ran newest first. They now wait in the kernel meanwhile and real-time signals are delivered in order. |  |  |  |  |  |
-| `fork-signal-lost-wakeup` | Lost wakeup before a blocking syscall |  |  | A signal recorded just before a blocking syscall was thought to wait for the syscall to end (i#6105). Not reproduced: the earlier evidence was the nested drop. The sig_late test stays as the check. |  |  |  |  |  |
+| `fork-signal-lost-wakeup` | Lost wakeup before a blocking syscall |  |  | A signal arriving between DynamoRIO's last pending check and an app syscall waits for the syscall to return, and for a blocking one possibly forever (i#6105). Reproduced in a hang dump, also on base; the fix is in progress. The sig_late test does not show it. |  |  |  |  |  |
 | `fork-ignored-signal-eintr` | Ignored signals end non-restarting syscalls |  |  | An ignored signal still ends epoll_wait, poll, select and nanosleep with EINTR where natively the kernel drops it. A fork option, off by default and turned on by the launcher, will leave app-ignored signals to the kernel. |  |  |  |  |  |
 | `fork-java-spawn-rate` | Java spawns far slower under DynamoRIO |  |  | Java starting programs from four threads manages about 45 spawns a run under DynamoRIO against about 11,000 natively, even without a signal: the first spawn of each thread stalls about 2.2 s. To profile after the correctness work. |  |  |  |  |  |
 | `fork-squash-lock-order` | Lock-order inversion in the trace squash | so the deadlock is argued from the lock ranks, not reproduced | argued from the lock ranks | The trace fix looked up a trace's owner under a lock ranked below the ones the flusher already held, a possible deadlock with a vfork child about to exec. The owner now comes from the thread list the flusher already took. |  |  |  |  |  |

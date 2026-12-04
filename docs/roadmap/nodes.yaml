@@ -2948,7 +2948,7 @@ nodes:
   title: "Lost wakeup before a blocking syscall"
   track: "fork"
   kind: "defect"
-  state: "parked"
+  state: "in-progress"
   outcome: "unrated"
   evidence: ["docs/plan.md", "branch lab-late"]
   verdict_quote: ""
@@ -2960,7 +2960,7 @@ nodes:
   end: ""
   folded: []
   overview: false
-  plain: "A signal recorded just before a blocking syscall was thought to wait for the syscall to end (i#6105). Not reproduced: the earlier evidence was the nested drop. The sig_late test stays as the check."
+  plain: "A signal arriving between DynamoRIO's last pending check and an app syscall waits for the syscall to return, and for a blocking one possibly forever (i#6105). Reproduced in a hang dump, also on base; the fix is in progress. The sig_late test does not show it."
 
 - id: "fork-ignored-signal-eintr"
   title: "Ignored signals end non-restarting syscalls"

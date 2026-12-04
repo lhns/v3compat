@@ -357,6 +357,7 @@ add_executable(sig_nested sig_nested.c)
 target_link_libraries(sig_nested PRIVATE pthread)
 v3test(sig-nested stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:sig_nested> 30)
 v3test(sig-nested-native stdout-has PASS exit 0 -- $<TARGET_FILE:sig_nested> 30)
+# sig_late is a delivery-latency test, not a proof there is no lost wakeup (i#6105, plan.md).
 add_executable(sig_late sig_late.c)
 target_link_libraries(sig_late PRIVATE pthread)
 foreach(c read futex epoll nanosleep wait4 mmap)

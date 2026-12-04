@@ -821,12 +821,16 @@ real-time signals are delivered first in, first out; a debug check at each cache
   SIGCONT in a storm) clean.
 - Its first version cleared `signals_pending` after the unblock, over a signal released there: that, not i#6105, was
   `sig_restart`'s chld-one, now at native (lab run 47328000640).
-- i#6105, a signal recorded just before a blocking syscall waiting for the syscall to end, was **not reproduced**:
-  `test/sig_late` (a thread in read, futex, epoll_wait, nanosleep or wait4, or looping on `mmap`, under a SIGCHLD stream,
-  gets 300 handled SIGUSR1 at three rates; lab `lab-late`, run 47338138404) shows no late or lost handler on #50 in 90
-  runs (27,000 signals), nor natively; base `3acfae00` loses 1 to 5 per run in 46 of 90, each never delivered rather than
-  late, which is the nested drop. `read`, `futex`, `wait4` and the like stay on DynamoRIO's ignorable list whatever
-  `-no_ignore_syscalls` says, so the gencode's pending check aborts them. Nothing to build; the test stays as the check.
+- i#6105 (a signal arriving between DynamoRIO's last pending check and an app syscall waits for the syscall to return;
+  for a blocking one, possibly forever): **reproduced, open, fix in progress** (`fix-syscall-entry-window`). The kernel-hold
+  worker caught a hang dump in which a signal arriving in `fcache_enter`, after the pending check, left the main thread
+  asleep in `futex` with the signal in DynamoRIO's list; it exists on base too. `test/sig_late` (a thread in read, futex,
+  epoll_wait, nanosleep or wait4, or looping on `mmap`, under a SIGCHLD stream, gets 300 handled SIGUSR1 at three rates;
+  lab `lab-late`, run 47338138404) is a delivery-latency test, not a proof: no late or lost handler on #50 in 90 runs
+  (27,000 signals), nor native, but its SIGCHLD stream wakes the sleeper every 50 us, which rescues the window. Base
+  `3acfae00` lost 1 to 5 per run in 46 of 90, each never delivered rather than late, which is the nested drop. `read`,
+  `futex`, `wait4` and the like stay on DynamoRIO's ignorable list whatever `-no_ignore_syscalls` says, so the gencode's
+  pending check aborts them; the window is between that check and the syscall.
 
 **The exit without an exit event, fixed in the fork** (branch `fix-exit-synch-pr2`,
 [lhns/dynamorio#36](https://github.com/lhns/dynamorio/pull/36), merged as `2c382c17`). Without an exit event (DynamoRIO
@@ -1468,8 +1472,10 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   self-modifying-code family (`link.c` `last_fragment` freed, `vmareas.c:11302`) that #51 and #52 do not cause: both arms
   hit it at the same rate. Being hunted (in progress); next: keep the core and its backtrace for the second.
 - **Signals under DynamoRIO** (fork, one PR each) **[measured]**:
-  - The nested-signal drop and real-time order are fixed by #50 (above); i#6105, a lost wakeup before a blocking syscall,
-    is not reproduced (`test/sig_late`, above).
+  - The nested-signal drop and real-time order are fixed by #50 (above). **i#6105** (a signal arriving between
+    DynamoRIO's last pending check and an app syscall waits for the syscall to return; for a blocking one, possibly
+    forever): reproduced (the kernel-hold worker's hang dump), open, fix in progress (`fix-syscall-entry-window`);
+    `test/sig_late` (above) does not show it.
   - *An ignored signal still ends a syscall that never restarts* (`epoll_wait`, `poll`, `select`, `nanosleep` beyond
     #35's): natively the kernel drops it. The fix is a fork option, off by default, that leaves app-ignored signals to
     the kernel (moving #38's SIG_IGN handling under it), turned on by the launcher, with an ADR on what clients lose.

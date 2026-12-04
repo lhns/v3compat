@@ -207,7 +207,7 @@ flowchart TB
 | Make the cache reset safe | ⏸ parked | On the roadmap but not worked on: fixing DynamoRIO's cache reset so it can be turned on again (flags lost in relocation, crashes under forced resets). |
 | Rare bare-DynamoRIO crashes, traces on | ⚠ open | After the trace fix, DynamoRIO alone with traces on still fails about once in 5,000 runs of the FMA churn stress (a crash on a freed trace-list entry, a SIGSEGV after the exit message, and a self-modifying-code family seen in debug builds). Being hunted. |
 | Core of a self-sent signal | ⚠ open | A program's abort or raise ends with the right status but its core is dumped from DynamoRIO's syscall, not libc's raise. The signal has no app frame at dispatch, so a redesign is planned. |
-| Lost wakeup before a blocking syscall | ⏸ parked | A signal recorded just before a blocking syscall was thought to wait for the syscall to end (i#6105). Not reproduced: the earlier evidence was the nested drop. The sig_late test stays as the check. |
+| Lost wakeup before a blocking syscall | ⚠ open | A signal arriving between DynamoRIO's last pending check and an app syscall waits for the syscall to return, and for a blocking one possibly forever (i#6105). Reproduced in a hang dump, also on base; the fix is in progress. The sig_late test does not show it. |
 | Ignored signals end non-restarting syscalls | ⚠ open | An ignored signal still ends epoll_wait, poll, select and nanosleep with EINTR where natively the kernel drops it. A fork option, off by default and turned on by the launcher, will leave app-ignored signals to the kernel. |
 | Java spawns far slower under DynamoRIO | ⚠ open | Java starting programs from four threads manages about 45 spawns a run under DynamoRIO against about 11,000 natively, even without a signal: the first spawn of each thread stalls about 2.2 s. To profile after the correctness work. |
 | Kernel holds app-blocked signals | ▶ in progress | DynamoRIO holds signals the app blocks in its own list, where sigwaitinfo, signalfd and sigpending cannot see them: a daemon waiting for SIGTERM cannot shut down (29 of 30 runs). The kernel will hold them instead; a prototype passes. |
@@ -514,7 +514,7 @@ Each track has its own page with its tree, node table and per-node details.
 
 - [emu - instruction emulation](roadmap/tracks/emu.md): 10 nodes (7 done, 1 next, 1 parked, 1 abandoned)
 - [client - translator client](roadmap/tracks/client.md): 12 nodes (10 done, 2 abandoned)
-- [fork - DynamoRIO fork](roadmap/tracks/fork.md): 71 nodes (57 done, 4 in progress, 4 next, 3 parked, 3 abandoned)
+- [fork - DynamoRIO fork](roadmap/tracks/fork.md): 71 nodes (57 done, 5 in progress, 4 next, 2 parked, 3 abandoned)
 - [launch - launcher and exec](roadmap/tracks/launch.md): 4 nodes (3 done, 1 next)
 - [cache - translation cache](roadmap/tracks/cache.md): 10 nodes (5 done, 1 in progress, 1 next, 3 blocked)
 - [perf - performance](roadmap/tracks/perf.md): 29 nodes (21 done, 2 in progress, 1 next, 5 abandoned)
