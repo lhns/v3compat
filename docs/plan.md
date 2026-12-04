@@ -950,8 +950,9 @@ arm) **[measured]**: base `2d7042e2` 18 hangs, suspend on SIGSTKFLT 0, on 48 0; 
 hangs of 2,112, the fix 0 of 2,112, native 1,056 of 1,056. DynamoRIO's suite (run 47349435628): no test fails only on the
 fix; `signal_pre_syscall` 5 of 20 on base, 7 of 20 on the fix; `detach_test` 20 of 20 on both. A trylock variant only
 moved the wait and asserted on a debug build; dropped. `test/suspend_sig.c` (the app uses 48 with a handler, blocked with
-`sigwaitinfo`, and `SIG_IGN`, while four threads spin through the exit's suspend; paced, one signal at a time) is the
-ctest `suspend-sig-*`. An unpaced burst of 1,000 queued real-time signals loses some on base whatever the signal number
+`sigwaitinfo`, and `SIG_IGN`, while four threads spin through the exit's suspend; paced, one signal at a time): the
+handler mode is the ctest `suspend-sig-handler`; `wait` hung once and `ign` died of SIGSEGV once in CI on this pin (a
+blocked signal is DynamoRIO's to hold: the kernel hold below). An unpaced burst of 1,000 queued real-time signals loses some on base whatever the signal number
 (released `2d7042e2`, 40, 48 and 56 alike): #50 and the kernel hold (Open items) are what close that.
 
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
