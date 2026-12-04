@@ -1,6 +1,6 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# #50 with the check at cache entry (f7e19c468c049e6871a0785bd2d09a66bb4fa3ab): a SIGUSR1 storm with SIGSTOP/SIGCONT, then 10 SIGUSR2 that must run
-# (stc), and sig_nested (nst); release (new, newn) and debug (dnew: the check asserts) against base 3acfae00.
-nc1 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=f7e19c468c049e6871a0785bd2d09a66bb4fa3ab" JS_DEBUG="dnew=f7e19c468c049e6871a0785bd2d09a66bb4fa3ab" JS_ARMS="native.stc base.stc new.stc newn.stc dnew.stc native.nst base.nst new.nst dnew.nst" bash lab/jspawn.sh 5
-nc2 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=f7e19c468c049e6871a0785bd2d09a66bb4fa3ab" JS_DEBUG="dnew=f7e19c468c049e6871a0785bd2d09a66bb4fa3ab" JS_ARMS="native.stc base.stc new.stc newn.stc dnew.stc native.nst base.nst new.nst dnew.nst" bash lab/jspawn.sh 5
+# #50 with the check at cache entry (27cfa57d780855806196c83ebc9281e6099954d1): a SIGUSR1 storm with SIGSTOP/SIGCONT, then 10 SIGUSR2 that must run
+# (stc), sig_nested (nst) and sig_restart (sr: chld-one, the signal held during delivery then left pending); release (new, newn) and debug (dnew: the check asserts) against base 3acfae00.
+nc1 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=27cfa57d780855806196c83ebc9281e6099954d1" JS_DEBUG="dnew=27cfa57d780855806196c83ebc9281e6099954d1" JS_ARMS="native.stc base.stc new.stc newn.stc dnew.stc native.nst base.nst new.nst dnew.nst native.sr base.sr new.sr dnew.sr" bash lab/jspawn.sh 5
+nc2 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=27cfa57d780855806196c83ebc9281e6099954d1" JS_DEBUG="dnew=27cfa57d780855806196c83ebc9281e6099954d1" JS_ARMS="native.stc base.stc new.stc newn.stc dnew.stc native.nst base.nst new.nst dnew.nst native.sr base.sr new.sr dnew.sr" bash lab/jspawn.sh 5
