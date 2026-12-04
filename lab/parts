@@ -1,10 +1,9 @@
-# lab-tres round 2 of the backtrace rounds. h*: the head 075f3a0d; p*: + poisoned entries, VMPTLIST and VMPSMC (a writer's walk of its fragment's also chain, with the free histories: freer, lock state, flush, fragment frees; lab-vmpoison3 2c2e364e).
-# Every failure: core or live backtraces with DR symbols.
-h1 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
-h2 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
-h3 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
-h4 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
-p1 FORK=2c2e364e268dfee57885e41e0b4e8fe8fd051ef3 bash lab/segv.sh vmp 800 1
-p2 FORK=2c2e364e268dfee57885e41e0b4e8fe8fd051ef3 bash lab/segv.sh vmp 800 1
-p3 FORK=2c2e364e268dfee57885e41e0b4e8fe8fd051ef3 bash lab/segv.sh vmp 800 1
-p4 FORK=2c2e364e268dfee57885e41e0b4e8fe8fd051ef3 bash lab/segv.sh vmp 800 1
+# lab-tres round 3: debug builds of lab-vmpoison3 (9f845518170fac6f3cda4e0137d591c25863a44f): poisoned multis, VMPSMC (bad chain entry), VMPSMC2 (handle_modified_code's overlap assert), VMPLAST (freed last fragment), each with the free histories (freer, lock state, flush number, fragment frees).
+v1 FORK=9f845518170fac6f3cda4e0137d591c25863a44f bash lab/segv.sh dvmp 150
+v2 FORK=9f845518170fac6f3cda4e0137d591c25863a44f bash lab/segv.sh dvmp 150
+v3 FORK=9f845518170fac6f3cda4e0137d591c25863a44f bash lab/segv.sh dvmp 150
+v4 FORK=9f845518170fac6f3cda4e0137d591c25863a44f bash lab/segv.sh dvmp 150
+v5 FORK=9f845518170fac6f3cda4e0137d591c25863a44f bash lab/segv.sh dvmp 150
+v6 FORK=9f845518170fac6f3cda4e0137d591c25863a44f bash lab/segv.sh dvmp 150
+v7 FORK=9f845518170fac6f3cda4e0137d591c25863a44f bash lab/segv.sh dvmp 150
+v8 FORK=9f845518170fac6f3cda4e0137d591c25863a44f bash lab/segv.sh dvmp 150

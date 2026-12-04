@@ -144,6 +144,15 @@ HC
      GDBD=/tmp/dr-arm0/lib64/release/libdynamorio.so.debug runone 5 /tmp/dr-arm0/bin64/drrun -stderr_mask 15 -- "/tmp/regstress 8 3"; rc=$?
      RS="/tmp/regstress 8 3"; fail arm0 2 $rc
      echo "RESULT smoke done" ;;
+dvmp) # dvmp RUNS: as vmp 1 on a debug build of $FORK (loglevel 0): the self-modifying-code asserts with
+     # VMPSMC/VMPSMC2/VMPLAST and the free histories.
+     b dvmp "-DDEBUG=ON -DINTERNAL=ON" || exit 1; cores_on; bad=0; hits=0
+     for i in $(seq $2); do
+       GDBD=/tmp/dr-dvmp/lib64/debug/libdynamorio.so.debug runone 300 /tmp/dr-dvmp/bin64/drrun -debug -loglevel 0 -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -lab_poison 1 -- $RS 8 3 fmajit sig; rc=$?
+       [ $rc = 0 ] && continue; bad=$((bad+1)); grep -qE "VMPSMC|VMPLAST|VMPOISON|VMPTLIST" /tmp/s.err && hits=$((hits+1))
+       fail dvmp $i $rc; grep -h "Internal Error" /tmp/s.err | sed 's/.*Internal Error: /  ! /' | head -2
+     done
+     echo "RESULT segv dvmp: $bad of $2 bad, $hits with a VMP report" ;;
 arms) # arms RUNS SHA...: DynamoRIO alone, traces on, each fork commit built and run in turn per round, so
      # every arm sees the same CPU: crash counts for a base and candidate fixes.
      n=$2; shift 2; k=0; names=""
