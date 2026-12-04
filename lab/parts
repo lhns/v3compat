@@ -2,5 +2,5 @@
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
 # The trap crash on the fix with a lab-only print (fork lab-jspawn-sigdiag): the vfork parent's context at the vfork's
 # return, at its next three signal deliveries, and at the sigreturn after; the storm to the JVM only as the control.
-sd1 JS_EXTRA="sig=59b9c4bf32fcd1bc563a7bd719c1995537bab7f4" JS_ARMS="sig.trap sig.trapp" bash lab/jspawn.sh 8
-sd2 JS_EXTRA="sig=59b9c4bf32fcd1bc563a7bd719c1995537bab7f4" JS_ARMS="sig.trap sig.trapp" bash lab/jspawn.sh 8
+sd1 JS_EXTRA="sig=d945582609289341721013ca65459db13f0871a3" JS_ARMS="sig.trap" bash lab/jspawn.sh 8
+sd2 JS_EXTRA="sig=d945582609289341721013ca65459db13f0871a3" JS_ARMS="sig.trap" bash lab/jspawn.sh 8
