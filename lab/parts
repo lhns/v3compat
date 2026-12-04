@@ -3,7 +3,7 @@
 # i#6105: is a wakeup lost? sig_late: a thread in read/futex/epoll_wait/nanosleep/wait4, or looping on mmap, under
 # an ignored SIGCHLD stream, gets 300 handled SIGUSR1 one at a time at three rates; late over 1 s, lost over 10 s.
 # Base 3acfae00 against #50 (new).
-ltr JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=75092cc0719edc130d4294305fa8ed83526678ca" JS_ARMS="native.lr1 base.lr1 new.lr1 native.lr2 base.lr2 new.lr2 native.lr3 base.lr3 new.lr3" bash lab/jspawn.sh 5
+ltr JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=75092cc0719edc130d4294305fa8ed83526678ca" JS_DEBUG="dnew=75092cc0719edc130d4294305fa8ed83526678ca" JS_ARMS="native.lr1 base.lr1 new.lr1 native.lr2 base.lr2 new.lr2 native.lr3 base.lr3 new.lr3 dnew.lr1 dnew.lr3" bash lab/jspawn.sh 5
 ltf JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=75092cc0719edc130d4294305fa8ed83526678ca" JS_ARMS="native.lf1 base.lf1 new.lf1 native.lf2 base.lf2 new.lf2 native.lf3 base.lf3 new.lf3" bash lab/jspawn.sh 5
 lte JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=75092cc0719edc130d4294305fa8ed83526678ca" JS_ARMS="native.le1 base.le1 new.le1 native.le2 base.le2 new.le2 native.le3 base.le3 new.le3" bash lab/jspawn.sh 5
 ltn JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=75092cc0719edc130d4294305fa8ed83526678ca" JS_ARMS="native.ln1 base.ln1 new.ln1 native.ln2 base.ln2 new.ln2 native.ln3 base.ln3 new.ln3" bash lab/jspawn.sh 5
