@@ -999,6 +999,17 @@ DynamoRIO alone and the empty client 67 and 71 runs wrong (status 0, 3 and hangs
 (the timing residual, and one `segv.post` run killed after 60 s on DynamoRIO alone); `spawn_mt` 85 of 135 runs bad
 against 0; `jspawn` one hang in 60 runs against 0. Native 0 throughout.
 
+**The pin moved on to `28df87e7`** (#42 to #54) against `b4264d09`, interleaved in each job (lab `lab-pin-1eb11ee0`, run
+47367153815, and `lab-pin-exits`, run 47390982441; Xeon 6975P-C, EPYC 9V45, 9V74, 7763) **[measured]**: signal stress 0 of
+130 on both arms (a second job hung twice on its runner and was cancelled); regc 0 of 50 per kind and regd 0 of 50 per
+kind on both; `regd fmajit sig` on DynamoRIO alone 9 of 50 bad against 0, and with traces on 7 of 40 against 0 (the
+trace fixes, #48 and #51); short loop 0 of 400 and 0; duckdb 0 of 30 and 0; vkill 1 of 150 (status 89) against 0 of 150;
+`exit_faulting` ill on DynamoRIO alone 5 hangs of 800 against 0; refab 1 of 60 hangs against 0; `spawn_mt 4 3 churn` 6 of 6
+bad against 0 (alone and under the client); `sig_chld`, `sig_nested` 6 of 6 against 0. Work per second, one job, base to
+fix (Xeon 6975P-C, 40 runs): client `sig jit` signals 3577 to 3561, iterations 1229 to 1232; `jit` iterations 891 to 880;
+DynamoRIO alone `sig jit` 5746 to 5801 signals; the 1 s short loop 9032 to 9008; `bench/ab.sh 6` medians duckdb compute
+0.81 to 0.805 s, varied 7.24 to 7.61 s (ranges overlap), Java 8.16 to 8.15 s, Node 2.89 to 2.91 s, digests equal native.
+
 **Signals sent by `kill`, fixed in the fork** (branch `fix-kill-signal-hold`). DynamoRIO holds an asynchronous signal to
 the end of the fragment it interrupted, but not one it may not always delay (SIGXCPU, SIGSEGV, SIGABRT and others): sent by
 another thread, that one was delivered at once, its state translated from wherever the fragment was, inside an expansion
