@@ -42,6 +42,7 @@ for e in $JS_DEBUG; do
 done
 declare -A DBG=([native]=- [client]=$DR/lib64/release/libdynamorio.so.debug [null]=$DR/lib64/release/libdynamorio.so.debug
   [dr]=$DR/lib64/release/libdynamorio.so.debug)
+for e in $JS_EXTRA; do DBG[${e%%=*}]=$HOME/.cache/v3compat/dr-${e#*=}/lib64/release/libdynamorio.so.debug; done
 CD=/tmp/jscore; mkdir -p $CD /tmp/jt lab-out/hang lab-out/err && javac -d /tmp/jt lab/Spawn.java || exit 1
 sudo sysctl -q kernel.core_pattern="$CD/core.%p"
 J="java -XX:UseAVX=2 -XX:+UnlockDiagnosticVMOptions -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=10000 -cp /tmp/jt"
@@ -91,6 +92,7 @@ for i in $(seq $N); do for arm in $ARMS; do
           for tk in /proc/$p/task/*; do echo "== kstack ${tk##*/} $(cat $tk/comm 2>/dev/null) $(cat $tk/syscall 2>/dev/null | cut -d' ' -f1,9)"; grep -E '^(SigBlk|SigPnd|ShdPnd|State)' $tk/status | tr '
 ' ' '; echo; sudo cat $tk/wchan 2>/dev/null; echo; sudo cat $tk/stack 2>/dev/null | head -8; done
           sudo timeout -k 10 120 env DRDBG=${DBG[$r]} python3 lab/procdump.py $p
+          [ -n "${DBG[$r]}" ] && sudo timeout -k 10 110 python3 lab/drgdb.py $p ${DBG[$r]}
         done
         echo "== stdout before SIGQUIT"; cat $d/out
         kill -QUIT $pid; sleep 5; echo "== stdout after SIGQUIT"; cat $d/out

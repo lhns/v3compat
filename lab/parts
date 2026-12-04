@@ -1,5 +1,8 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-kh9a JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202 news=79d0fd1ff82a8e3e00338dd24061a7cd45f6ebe0" JS_ARMS="native.sp1 base.sp1 new.sp1 news.sp1" JS_HANG=250 bash lab/jspawn.sh 40
-kh9b JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202 news=79d0fd1ff82a8e3e00338dd24061a7cd45f6ebe0" JS_ARMS="native.sp1 base.sp1 new.sp1 news.sp1" JS_HANG=250 bash lab/jspawn.sh 40
-kh9c JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202 news=79d0fd1ff82a8e3e00338dd24061a7cd45f6ebe0" JS_ARMS="native.sp1 base.sp1 new.sp1 news.sp1" JS_HANG=250 bash lab/jspawn.sh 40
+kh10a JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202 diag=fe93d5b7a533c798d98cd69c78ac6e0c23161097" JS_ARMS="base.sp1 new.sp1 diag.sp1" JS_HANG=250 bash lab/jspawn.sh 40
+kh10b JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202 diag=fe93d5b7a533c798d98cd69c78ac6e0c23161097" JS_ARMS="base.sp1 new.sp1 diag.sp1" JS_HANG=250 bash lab/jspawn.sh 40
+kh10c JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202 diag=fe93d5b7a533c798d98cd69c78ac6e0c23161097" JS_ARMS="base.sp1 new.sp1 diag.sp1" JS_HANG=250 bash lab/jspawn.sh 40
+kh10d JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202 diag=fe93d5b7a533c798d98cd69c78ac6e0c23161097" JS_ARMS="base.sp1 new.sp1 diag.sp1" JS_HANG=250 bash lab/jspawn.sh 40
+kh10e JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202 diag=fe93d5b7a533c798d98cd69c78ac6e0c23161097" JS_ARMS="base.sp1 new.sp1 diag.sp1" JS_HANG=250 bash lab/jspawn.sh 40
+kh10f JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202 diag=fe93d5b7a533c798d98cd69c78ac6e0c23161097" JS_ARMS="base.sp1 new.sp1 diag.sp1" JS_HANG=250 bash lab/jspawn.sh 40
