@@ -78,9 +78,39 @@ vmp) # vmp RUNS ARM: DynamoRIO alone, traces on, -lab_poison ARM (1 multi entrie
     for i in $(seq $2); do
       timeout -s KILL 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -lab_poison $3 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err; rc=$?
       [ $rc = 0 ] && continue; bad=$((bad+1)); grep -qE "VMPOISON|HPOISON" /tmp/s.err && hits=$((hits+1))
-      echo "--- run $i rc=$rc"; grep -E "VMPCROSS|VMPRING|VMPDIAG|VMPOISON|HPOISON|internal crash|Received SIG" /tmp/s.err | head -14
+      echo "--- run $i rc=$rc"; grep -E "VMPSTALE|VMPCROSS|VMPRING|VMPDIAG|VMPOISON|HPOISON|internal crash|Received SIG" /tmp/s.err | head -14
     done
     echo "RESULT segv vmp arm $3: $bad of $2 bad, $hits with a poison report" ;;
+arms) # arms RUNS SHA...: DynamoRIO alone, traces on, each fork commit built and run in turn per round, so
+     # every arm sees the same CPU: crash counts for a base and candidate fixes.
+     n=$2; shift 2; k=0; names=""
+     for s in "$@"; do FORK=$s b arm$k "-DDEBUG=OFF" || exit 1; names="$names arm$k"; k=$((k+1)); done
+     declare -A bad
+     for i in $(seq $n); do
+       for a in $names; do
+         timeout -s KILL 60 /tmp/dr-$a/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err ||
+           { bad[$a]=$((${bad[$a]:-0}+1)); grep -m1 "internal crash" /tmp/s.err; }
+       done
+     done
+     k=0; for s in "$@"; do echo "RESULT segv arm$k ${s:0:8}: ${bad[arm$k]:-0} of $n bad"; k=$((k+1)); done ;;
+carms) # carms RUNS SHA...: as arms, but the client built against each arm, traces on (-enable_traces),
+     # 120 s per run (137: a hang killed).
+     n=$2; shift 2; k=0; names=""
+     for s in "$@"; do
+       FORK=$s b arm$k "-DDEBUG=OFF" || exit 1
+       { cmake -S . -B /tmp/bfx-arm$k -DV3COMPAT_DR_ROOT=/tmp/dr-arm$k && cmake --build /tmp/bfx-arm$k -j; } >/tmp/bfx.log 2>&1 &&
+         [ -x /tmp/bfx-arm$k/inst/bin/v3compat-run ] ||
+         { grep -m5 -B2 -A5 -E 'error:|make.*Error' /tmp/bfx.log; echo "RESULT broken: client build against $s failed"; exit 1; }
+       names="$names arm$k"; k=$((k+1))
+     done
+     declare -A bad codes
+     for i in $(seq $n); do
+       for a in $names; do
+         V3COMPAT_DR_OPTS="-stderr_mask 15 -enable_traces" timeout -s KILL 120 /tmp/bfx-$a/inst/bin/v3compat-run -- /tmp/bfx-$a/test/regstress 8 3 fmajit sig >/dev/null 2>/tmp/s.err; rc=$?
+         [ $rc = 0 ] || { bad[$a]=$((${bad[$a]:-0}+1)); codes[$a]="${codes[$a]} $rc"; }
+       done
+     done
+     k=0; for s in "$@"; do echo "RESULT segv client arm$k ${s:0:8}: ${bad[arm$k]:-0} of $n bad (codes:${codes[arm$k]})"; k=$((k+1)); done ;;
 tr) # DynamoRIO alone, traces on (default) and off, interleaved.
     b rel "-DDEBUG=OFF" || exit 1; on=0; off=0
     for i in $(seq $2); do
