@@ -19,7 +19,7 @@ N=${1:-30}; ARMS=${JS_ARMS:-native client null dr}; ROOT=$PWD
 sudo apt-get install -y -qq elfutils >/dev/null 2>&1
 DR=$HOME/.cache/v3compat/dr-$(sed -n 's/^set(V3COMPAT_DR_COMMIT \([0-9a-f]*\))/\1/p' cmake/FetchDynamoRIO.cmake)
 case " $ARMS" in *" null"*) cmake -S lab/nullclient -B /tmp/null -DDynamoRIO_DIR=$DR/cmake >/dev/null && cmake --build /tmp/null >/dev/null || exit 1;; esac
-DROPT="-no_enable_reset -disable_traces -no_ignore_syscalls"
+DROPT="-no_enable_reset -disable_traces -no_ignore_syscalls $JS_DROPT"
 declare -A RUN=([native]="" [client]="$ROOT/build/inst/bin/v3compat-run --"
   [null]="$DR/bin64/drrun $DROPT -c /tmp/null/libnull.so --" [dr]="$DR/bin64/drrun $DROPT --")
 # JS_EXTRA: NAME=COMMIT ...: a runner NAME, DynamoRIO alone on that fork commit (built here through a worktree), and
@@ -49,12 +49,13 @@ sudo sysctl -q kernel.core_pattern="$CD/core.%p"
 J="java -XX:UseAVX=2 -XX:+UnlockDiagnosticVMOptions -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=10000 -cp /tmp/jt"
 declare -A OPT=([fork]=-Djdk.lang.Process.launchMechanism=FORK [vfork]=-Djdk.lang.Process.launchMechanism=VFORK [xint]=-Xint [tier1]=-XX:TieredStopAtLevel=1)
 JAVA=$(readlink -f $(command -v java))
-declare -A bad runs hangs codes dumps cores spawns errs kills
+declare -A bad runs hangs codes dumps cores spawns errs kills rer
+sudo dmesg -C
 for i in $(seq $N); do for arm in $ARMS; do
   k=$arm; runs[$k]=$(( ${runs[$k]:-0} + 1 ))
   IFS=. read -r r mode o <<< "$arm"; mode=${mode:-storm}
   case $mode in storm) args="4 30"; want=143;; nostorm) args="4 3"; want=0;; idle) args="4 30 idle"; want=143;;
-    nostorm1) args="1 3"; want=0;; trap|trapp) args="4 10 trap"; want=0;; c|cc|ct|cp|ch|sr|sc|si|sif|stc|nst|nsr|ssh|sshp|ssw|sswp|sus|sup|sdm|sd[1-8]|sp[1-6]|hld|win|sl[rfenwm]) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
+    nostorm1) args="1 3"; want=0;; trap|trapp) args="4 10 trap"; want=0;; c|cc|ct|cp|ch|sr|sc|si|sif|stc|nst|nsr|ssh|sshp|ssw|sswp|sus|sup|sdm|sd[1-8]|sp[1-6]|hld|win|sl[rfenwm]|spl|ro|pl|plc) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
   cmd="$J ${o:+${OPT[$o]}} Spawn $args"; case $mode in c) cmd="$ROOT/build/test/spawn_mt 4 3";; cc) cmd="$ROOT/build/test/spawn_mt 4 3 churn";;
     ct) cmd="$ROOT/build/test/spawn_mt 4 10 trap";; cp) cmd="$ROOT/build/test/spawn_mt 4 10 trap pipe";;
     ch) cmd="$ROOT/build/test/spawn_mt 0 3 churn";; sr) cmd="$ROOT/build/test/sig_restart 20";;
@@ -70,6 +71,8 @@ for i in $(seq $N); do for arm in $ARMS; do
     sd7) cmd="$ROOT/build/test/sig_daemon signalfd proc 5";; sd8) cmd="$ROOT/build/test/sig_daemon signalfd thread 5";;
     sp1) cmd="$ROOT/build/test/suspend_sig handler 48";; sp2) cmd="$ROOT/build/test/suspend_sig handler 48 burst";;
     sp3) cmd="$ROOT/build/test/suspend_sig wait 48";; sp4) cmd="$ROOT/build/test/suspend_sig wait 48 burst";;
+    spl) cmd="$ROOT/build/test/suspend_sig handler 48 linger";; ro) cmd="$ROOT/build/test/reroute_once";;
+    pl) cmd="$ROOT/build/test/sig_pile 48 32";; plc) cmd="$ROOT/build/test/sig_pile 40 32";;
     sp5) cmd="$ROOT/build/test/suspend_sig ign 48";; sp6) cmd="$ROOT/build/test/suspend_sig ign 48 burst";;
     win) cmd="$ROOT/build/test/syswin app /tmp/syswin.shm nodefer";;
     slr) cmd="$ROOT/build/test/sig_late read 300";; slf) cmd="$ROOT/build/test/sig_late futex 300";; sle) cmd="$ROOT/build/test/sig_late epoll 300";;
@@ -131,8 +134,10 @@ for i in $(seq $N); do for arm in $ARMS; do
   fi
   # Lab-only fork prints (@@ lines), from every run: the first 40 of each, and of a bad run its last 300.
   grep -a '^count\|FAIL' $d/out | sed "s/^/$arm.$i /"
+  n=$(awk '/Signals rerouted :/ {print $NF; exit}' $d/err); rer[$k]=$(( ${rer[$k]:-0} + ${n:-0} ))
   grep -a '^@@' $d/err | head -40 | sed "s/^/$arm.$i rc=$rc /" >> lab-out/at.txt
   [ "$rc" != "$want" ] && grep -a '^@@' $d/err | tail -600 | sed "s/^/$arm.$i rc=$rc tail /" >> lab-out/at.txt
   pkill -9 -s $pid 2>/dev/null; sudo rm -f $CD/core.*; rm -rf $d
 done; done
-for k in "${!runs[@]}"; do echo "RESULT jspawn $k: ${bad[$k]:-0} of ${runs[$k]} bad (hang ${hangs[$k]:-0}; spawns ${spawns[$k]:-0}; spawn errors ${errs[$k]:-0}; children killed ${kills[$k]:-0}; codes:${codes[$k]})"; done | sort
+for k in "${!runs[@]}"; do echo "RESULT jspawn $k: ${bad[$k]:-0} of ${runs[$k]} bad (hang ${hangs[$k]:-0}; spawns ${spawns[$k]:-0}; spawn errors ${errs[$k]:-0}; children killed ${kills[$k]:-0}; rerouted ${rer[$k]:-0}; codes:${codes[$k]})"; done | sort
+echo "RESULT dmesg overflowed sigaltstack: $(sudo dmesg | grep -c "overflowed sigaltstack")"; sudo dmesg | grep -i "sigaltstack\|segfault" | tail -20
