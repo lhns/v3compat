@@ -1,17 +1,17 @@
-# One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
-# /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-ab bash bench/ab.sh 6
-duck bash lab/stress.sh duck 240
-siga bash lab/stress.sh sig 434
-sigb bash lab/stress.sh sig 433
-sigc bash lab/stress.sh sig 433
-regc bash lab/stress.sh regc 340
-regd bash lab/stress.sh regd 340
-shorta bash lab/stress.sh short 1500
-shortb bash lab/stress.sh short 1500
-shortc bash lab/stress.sh short 1500
-vkill bash lab/stress.sh vkill 100
-# The javac crash under any client (plan, Open items): uncomment on a lab branch.
-# javac bash lab/javac.sh 8
-# vfork_exit and a lost SIGCHLD, base (origin/main) against this branch, EPYC 7763 only: over-launch, most runners skip.
-# ab-vfx bash lab/vfxab.sh 500
+# fmajit sig 139: fork head 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 (arm0) against fix-mprotect-holes 4a200a76e04b1afa07acafa31c2abed027d146d0 (arm1), DR alone (m*) and under the client (c*), interleaved per round.
+m1 bash lab/segv.sh arms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+m2 bash lab/segv.sh arms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+m3 bash lab/segv.sh arms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+m4 bash lab/segv.sh arms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+m5 bash lab/segv.sh arms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+m6 bash lab/segv.sh arms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+m7 bash lab/segv.sh arms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+m8 bash lab/segv.sh arms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+c1 bash lab/segv.sh carms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+c2 bash lab/segv.sh carms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+c3 bash lab/segv.sh carms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+c4 bash lab/segv.sh carms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+c5 bash lab/segv.sh carms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+c6 bash lab/segv.sh carms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+c7 bash lab/segv.sh carms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
+c8 bash lab/segv.sh carms 800 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 4a200a76e04b1afa07acafa31c2abed027d146d0
