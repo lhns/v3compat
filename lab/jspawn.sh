@@ -52,13 +52,15 @@ for i in $(seq $N); do for arm in $ARMS; do
   k=$arm; runs[$k]=$(( ${runs[$k]:-0} + 1 ))
   IFS=. read -r r mode o <<< "$arm"; mode=${mode:-storm}
   case $mode in storm) args="4 30"; want=143;; nostorm) args="4 3"; want=0;; idle) args="4 30 idle"; want=143;;
-    nostorm1) args="1 3"; want=0;; trap|trapp) args="4 10 trap"; want=0;; c|cc|ct|cp|ch|sr|sc|si|stc|nst|lr|lf|le|ln) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
+    nostorm1) args="1 3"; want=0;; trap|trapp) args="4 10 trap"; want=0;; c|cc|ct|cp|ch|sr|sc|si|stc|nst|l[rfenwm][123]) want=0;; *) echo "unknown mode $mode"; exit 1;; esac
   cmd="$J ${o:+${OPT[$o]}} Spawn $args"; case $mode in c) cmd="$ROOT/build/test/spawn_mt 4 3";; cc) cmd="$ROOT/build/test/spawn_mt 4 3 churn";;
     ct) cmd="$ROOT/build/test/spawn_mt 4 10 trap";; cp) cmd="$ROOT/build/test/spawn_mt 4 10 trap pipe";;
     ch) cmd="$ROOT/build/test/spawn_mt 0 3 churn";; sr) cmd="$ROOT/build/test/sig_restart 20";;
     sc) cmd="$ROOT/build/test/sig_chld";; si) cmd="$ROOT/build/test/sig_ign";;
     stc) cmd="$ROOT/build/test/sig_stopcont";; nst) cmd="$ROOT/build/test/sig_nested 50";;
-    lr|lf|le|ln) cmd="$ROOT/build/test/sig_late $(case $mode in lr) echo read;; lf) echo futex;; le) echo epoll;; ln) echo nanosleep;; esac) 500";; esac
+    # l<wait><rate>: sig_late, wait r f e n w m (read futex epoll nanosleep wait4 mmap), signals at most 2000/200/20 us apart
+    l[rfenwm][123]) w=$(case ${mode:1:1} in r) echo read;; f) echo futex;; e) echo epoll;; n) echo nanosleep;; w) echo wait4;; m) echo mmap;; esac)
+      cmd="$ROOT/build/test/sig_late $w 300 $(case ${mode:2:1} in 1) echo 2000;; 2) echo 200;; 3) echo 20;; esac)";; esac
   rm -f $CD/core.*; d=$(mktemp -d); cd $d
   setsid bash -c "ulimit -c unlimited; exec ${RUN[$r]} $cmd" >$d/out 2>$d/err </dev/null &
   pid=$!
