@@ -66,7 +66,7 @@ flowchart TB
     fork_exit_gone_thread["✔ Exit waits for<br/>vanished thread"]
     fork_sigchld_flags["✔ SIGCHLD's no-wait<br/>flags"]
     fork_fmajit_rare>"⚠ Rare bare-DynamoRIO<br/>crashes, traces on"]
-    fork_exit_suspend_lost>"⚠ Lost suspend signal<br/>at exit"]
+    fork_exit_suspend_lost["✔ Lost suspend signal<br/>at exit"]
     fork_sent_signal_core_thread>"⚠ Core of a self-sent<br/>signal"]
     fork_nested_signal_drop["✔ Signals dropped<br/>while another is<br/>delivered"]
     fork_signal_lost_wakeup>"⏸ Lost wakeup before a<br/>blocking syscall"]
@@ -233,13 +233,13 @@ flowchart TB
     classDef decided fill:#ece0f7,stroke:#7b3fb5,stroke-dasharray:2 2,color:#111
     classDef finding fill:#ffe0b2,stroke:#d84315,stroke-width:2px,color:#111
     classDef waiting fill:#e3f2fd,stroke:#1f6fc5,stroke-dasharray:5 5,color:#111
-    class fork_signal_hang,fork_ignore_syscalls,fork_vfork_signal,fork_signal_unlink,fork_map32bit,fork_torn_exit,fork_vfork_exit,fork_thread_create_fail,fork_kill_signal,fork_vfork_exit_race,fork_trace_teardown,fork_ibl_race,fork_trace_emit,fork_sig_thread_start,fork_sigxcpu,fork_selfmod_xl8,fork_exit_sigmask,fork_safe_spot,fork_flushed_sandboxed,fork_close_range,fork_selfwrite_flush,fork_heap_race,fork_selfmod_race,fork_sigchld_eintr,fork_vfork_child_blocked,fork_vfork_false_89,fork_vfork_bare_status0,fork_vfork_core_thread,fork_fmajit_bare,fork_kill_exit_status,fork_vfork_kill_intent,fork_eintr_stale_restart,fork_exit_refuse_flush,fork_exit_gone_thread,fork_nested_signal_drop vsucc
+    class fork_signal_hang,fork_ignore_syscalls,fork_vfork_signal,fork_signal_unlink,fork_map32bit,fork_torn_exit,fork_vfork_exit,fork_thread_create_fail,fork_kill_signal,fork_vfork_exit_race,fork_trace_teardown,fork_ibl_race,fork_trace_emit,fork_sig_thread_start,fork_sigxcpu,fork_selfmod_xl8,fork_exit_sigmask,fork_safe_spot,fork_flushed_sandboxed,fork_close_range,fork_selfwrite_flush,fork_heap_race,fork_selfmod_race,fork_sigchld_eintr,fork_vfork_child_blocked,fork_vfork_false_89,fork_vfork_bare_status0,fork_vfork_core_thread,fork_fmajit_bare,fork_kill_exit_status,fork_vfork_kill_intent,fork_eintr_stale_restart,fork_exit_refuse_flush,fork_exit_gone_thread,fork_exit_suspend_lost,fork_nested_signal_drop vsucc
     class fork_thread_private,fork_vfork_state,fork_group_end_park dead
     class fork_build,fork_clone3,fork_exit_default_action,fork_exit_shift,fork_flush_synch_batch unrated
     class fork_cache_reset,fork_vfork_kill mixed
     class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate,fork_jvm_crash_jspawn,fork_jvm_trap_spawn,fork_sigchld_flags,fork_squash_lock_order,fork_vfork_ledger_atomic succ
     class fork_regstress_segv,fork_signal_lost_wakeup,fork_reset_fix parked
-    class fork_signal_deviations,fork_exit_synch_limit,fork_fmajit_rare,fork_exit_suspend_lost,fork_sent_signal_core_thread,fork_ignored_signal_eintr,fork_java_spawn_rate finding
+    class fork_signal_deviations,fork_exit_synch_limit,fork_fmajit_rare,fork_sent_signal_core_thread,fork_ignored_signal_eintr,fork_java_spawn_rate finding
     class fork_kernel_hold inprog
     class fork_exit_lock_review next
 ```
@@ -312,7 +312,7 @@ flowchart TB
 | `fork-exit-gone-thread` | Exit waits for vanished thread | fix | agent | done | very-successful | 2026-12-03 | 2026-12-04 | fork-bare-dr-hang |  |  | 16 of 19,200 to 0 | lhns/dynamorio#47; branch fix-exit-synch-gone-thread; branch lab-phab; docs/plan.md |
 | `fork-sigchld-flags` | SIGCHLD's no-wait flags | fix | agent | done | successful | 2026-12-04 | 2026-12-04 | fork-eintr-stale-restart |  |  | 3 of 4 cases to 0 | lhns/dynamorio#49; branch fix-sigchld-flags; docs/plan.md |
 | `fork-fmajit-rare` | Rare bare-DynamoRIO crashes, traces on | defect | agent | in-progress | unrated | 2026-12-04 |  | fork-fmajit-bare |  |  |  | docs/plan.md; branch lab-tres |
-| `fork-exit-suspend-lost` | Lost suspend signal at exit | defect | agent | in-progress | unrated | 2026-12-04 |  | fork-exit-gone-thread |  |  |  | docs/plan.md; branch lab-xl8ab |
+| `fork-exit-suspend-lost` | Lost suspend signal at exit | fix | agent | done | very-successful | 2026-12-04 | 2026-12-04 | fork-exit-gone-thread |  |  | 2 of 2,112 to 0 | lhns/dynamorio#54; branch fix-suspend-rt-signal; branch lab-xl8ab; docs/adr/0013-real-time-suspend-signal.md; docs/plan.md |
 | `fork-sent-signal-core-thread` | Core of a self-sent signal | defect | agent | next | unrated | 2026-12-04 |  | fork-vfork-core-thread |  |  |  | docs/plan.md; branch lab-coreab |
 | `fork-nested-signal-drop` | Signals dropped while another is delivered | fix | agent | done | very-successful | 2026-12-04 | 2026-12-04 | fork-signal-deviations |  |  | 0 of 150 rounds right to 150 of 150 | lhns/dynamorio#50; branch fix-nested-signal-drop; docs/plan.md |
 | `fork-signal-lost-wakeup` | Lost wakeup before a blocking syscall | defect | agent | parked | unrated | 2026-12-04 |  | fork-nested-signal-drop |  |  |  | docs/plan.md; branch lab-late |
@@ -388,7 +388,7 @@ flowchart TB
 | `fork-exit-gone-thread` | Exit waits for vanished thread | 16 hangs of 19,200 (DynamoRIO alone 13, empty client 3), the fix 0 of 19,200 | 16 of 19,200 to 0 | A thread faulting as the process exited could end itself while the exit waited for its answer, and the exit waited forever. The wait now gives up on a thread the kernel no longer has. |  |  |  |  |  |
 | `fork-sigchld-flags` | SIGCHLD's no-wait flags | base fails 3 of 4 cases in 5 of 5 runs, the fix passes 5 of 5 | 3 of 4 cases to 0 | DynamoRIO installed SIGCHLD's handler without SA_NOCLDWAIT and SA_NOCLDSTOP, so zombies were reaped by waitpid instead of ECHILD and the handler ran for stops. The flags now reach the kernel. |  |  |  |  |  |
 | `fork-fmajit-rare` | Rare bare-DynamoRIO crashes, traces on |  |  | After the trace fix, DynamoRIO alone with traces on still fails about once in 5,000 runs of the FMA churn stress (a crash on a freed trace-list entry, a SIGSEGV after the exit message, and a self-modifying-code family seen in debug builds). Being hunted. |  |  |  |  |  |
-| `fork-exit-suspend-lost` | Lost suspend signal at exit |  |  | DynamoRIO's suspend signal is SIGILL, which does not queue, so one sent while the target's own SIGILL is pending is lost and the exit waits forever. A real-time suspend signal had 0 hangs against 18; the fix is in progress. |  |  |  |  |  |
+| `fork-exit-suspend-lost` | Lost suspend signal at exit | base 2 hangs of 2,112, the fix 0 of 2,112 | 2 of 2,112 to 0 | DynamoRIO suspended threads with SIGILL, which does not queue, so a suspend sent while the target's own SIGILL was pending was lost and the exit waited forever. It now uses real-time signal 48, which queues (ADR 0013). |  |  |  |  |  |
 | `fork-sent-signal-core-thread` | Core of a self-sent signal |  |  | A program's abort or raise ends with the right status but its core is dumped from DynamoRIO's syscall, not libc's raise. The signal has no app frame at dispatch, so a redesign is planned. |  |  |  |  |  |
 | `fork-nested-signal-drop` | Signals dropped while another is delivered | base 0 of 150 rounds right, the fix 150 of 150 | 0 of 150 rounds right to 150 of 150 | A signal arriving while DynamoRIO delivered another was dropped, and real-time signals ran newest first. They now wait in the kernel meanwhile and real-time signals are delivered in order. |  |  |  |  |  |
 | `fork-signal-lost-wakeup` | Lost wakeup before a blocking syscall |  |  | A signal recorded just before a blocking syscall was thought to wait for the syscall to end (i#6105). Not reproduced: the earlier evidence was the nested drop. The sig_late test stays as the check. |  |  |  |  |  |

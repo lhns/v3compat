@@ -2,11 +2,11 @@
 
 ## Unreleased
 
-- Fork pin `1eb11ee0` (lhns/dynamorio#42 to #52): Java and `posix_spawn` from several threads no longer crash (a vfork
+- Fork pin `28df87e7` (lhns/dynamorio#42 to #54): Java and `posix_spawn` from several threads no longer crash (a vfork
   child freed shared code early; a delayed signal restarted a syscall with old registers); a refusal while another
   thread flushes, and a fault as the process exits, no longer hang; a fault with a `vfork` child alive dumps its core from
   the app's pc; a SIGKILL to a `vfork` child no longer gives a false 89; traces on no longer crash under code churn;
-  SIGCHLD's `SA_NOCLDWAIT` and `SA_NOCLDSTOP` work; a signal arriving while another is delivered is no longer dropped.
+  SIGCHLD's `SA_NOCLDWAIT` and `SA_NOCLDSTOP` work; a signal arriving while another is delivered is no longer dropped; an exit no longer hangs when a thread's own SIGILL is pending (DynamoRIO suspends threads with real-time signal 48, ADR 0013).
 - Fork pin `b4264d09` (lhns/dynamorio#33 to #41): exits and faults while a `vfork` child runs end as natively; a
   SIGKILL the program sends its own `vfork` child no longer ends the process with 89; signals the program ignores are
   dropped by the kernel (no EINTR, kept ignored across `execve`, no livelock under a storm of them); a child's SIGCHLD no

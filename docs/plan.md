@@ -930,6 +930,30 @@ one bit, flag in bit 0), so each step is one atomic add and every point a child 
 The vkill cells on the fix (lab `lab-vled`, run 47307419177): 6 parts x 3 cells x 200, 0 bad, 0 hangs in 3,600
 **[measured]**. DynamoRIO's suite green on release and debug (run 47336303246).
 
+**A lost suspend signal at exit, fixed in the fork** (branch `fix-suspend-rt-signal`,
+[lhns/dynamorio#54](https://github.com/lhns/dynamorio/pull/54), merged as `28df87e7`; [ADR 0013](adr/0013-real-time-suspend-signal.md)).
+DynamoRIO's suspend signal on Linux was SIGILL, which does not queue: sent while the target's own SIGILL (a `ud2`) was
+pending, it merged into it and was dropped, the send still succeeded, and the exit synch waited forever for an ack
+(`os_thread_suspend_common`) **[measured]**: `test/exit_faulting.c` (8 threads fault in a loop, main `_exit(3)`s after 1,
+20 or 200 ms; native 960 of 960 exit 3) hung 7 of 2,400 (lab run 47270545026) and 11 of 1,920 (run 47273570532) on
+`2d7042e2`, `ill` only; every dump has main in the exit synch on the first app thread, `suspend_count = 1`, `suspended =
+0`, SIGILL neither pending nor blocked; the 1 ms post-cell `ill` hang (run 47229232988) has this shape. The suspend signal
+is now real-time signal 48 (QEMU keeps SIGSTKFLT, nudges keep SIGILL), which queues: the payload carries the suspend
+signal's number so the recogniser tells it from an app's own 48, and the send retries on EAGAIN (a failed send would be
+taken as done and clean up a running thread). A first suite run had every attach, detach and static test failing 20 of
+20: `signal_reinstate_handlers()` ignores every delayable signal during init and attach and 48 is delayable, so the
+takeover's suspends were ignored; 48 is now exempt (and `api.detach_signal`, which hardcoded SIGILL, uses 48). `#50`'s
+`async_signal_set()` excludes the suspend signal, so 48 is never blocked or held. Diagnosis lab `lab-xl8ab` (run
+47276617798; EPYC 9V74 x2, Xeon 6975P-C x6; `ill` at 20 and 200 ms, DynamoRIO alone and the empty client, 2,080 runs per
+arm) **[measured]**: base `2d7042e2` 18 hangs, suspend on SIGSTKFLT 0, on 48 0; native 1,040 of 1,040. The fix against
+`1eb11ee0` (lab run 47349554419; `ill` and `fpe` at 1, 20 and 200 ms; EPYC 7763, 9V45, 9V74 x3, Xeon 6975P-C x3): base 2
+hangs of 2,112, the fix 0 of 2,112, native 1,056 of 1,056. DynamoRIO's suite (run 47349435628): no test fails only on the
+fix; `signal_pre_syscall` 5 of 20 on base, 7 of 20 on the fix; `detach_test` 20 of 20 on both. A trylock variant only
+moved the wait and asserted on a debug build; dropped. `test/suspend_sig.c` (the app uses 48 with a handler, blocked with
+`sigwaitinfo`, and `SIG_IGN`, while four threads spin through the exit's suspend; paced, one signal at a time) is the
+ctest `suspend-sig-*`. An unpaced burst of 1,000 queued real-time signals loses some on base whatever the signal number
+(released `2d7042e2`, 40, 48 and 56 alike): #50 and the kernel hold (Open items) are what close that.
+
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
 `fix-group-end-park`, `ef6c6001`, not merged). After #33 a thread past the unlocked check of a claimed group end could
 in principle run its locked init after the default action, and a parked thread left its signals unblocked. The branch
@@ -1442,18 +1466,6 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   exit message, without a DynamoRIO report (1 of 6,400, same run). Debug builds of the same runs show a
   self-modifying-code family (`link.c` `last_fragment` freed, `vmareas.c:11302`) that #51 and #52 do not cause: both arms
   hit it at the same rate. Being hunted (in progress); next: keep the core and its backtrace for the second.
-- **A lost suspend signal at exit** (`fork-exit-suspend-lost`). DynamoRIO's suspend signal on Linux is SIGILL, which does
-  not queue: sent while the target's own SIGILL (a `ud2`) is pending, it merges into it and is dropped, the send still
-  succeeds, and the exit synch waits forever for an ack (`os_thread_suspend_common`). Hangs 7 of 2,400 (lab run
-  47270545026) and 11 of 1,920 (run 47273570532) on `2d7042e2` with `test/exit_faulting.c` (8 threads fault in a loop,
-  main `_exit(3)`s after 1, 20 or 200 ms; `ill` only; native 960 of 960 exit 3); every dump has main in the exit synch on
-  the first app thread, `suspend_count = 1`, `suspended = 0`, SIGILL neither pending nor blocked **[measured]**. Decided
-  shape: a real-time suspend signal (48; QEMU keeps SIGSTKFLT, nudges keep SIGILL), the payload carrying the suspend
-  signal's number and the send retried on EAGAIN. It had 0 hangs in 2,080 runs per arm against 18 on base (run
-  47276617798, EPYC 9V74 x2, Xeon 6975P-C x6; 0 also with SIGSTKFLT), and in a debug build exit_faulting `ill` and `fpe`
-  at 1 and 20 ms, 200 runs, all exit 3 without an assert; fork branch `fix-suspend-rt-signal` (`19920857` on `2d7042e2`),
-  not yet a PR. A trylock variant only moved the wait and asserted in a debug build; dropped. The fix is in progress. The 1 ms post-cell `ill`
-  hang (run 47229232988) has this shape. `exit_faulting` still hangs about 0.5% on the pin, so it is not a ctest.
 - **Signals under DynamoRIO** (fork, one PR each) **[measured]**:
   - The nested-signal drop and real-time order are fixed by #50 (above); i#6105, a lost wakeup before a blocking syscall,
     is not reproduced (`test/sig_late`, above).
@@ -1472,7 +1484,7 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   **[measured]**. It is also the source of thread-directed `SI_QUEUE` signals rerouted to other threads and of duplicated
   deliveries. A prototype (fork `proto-kernel-hold`) passes all 8 daemon cells 20 of 20 and `suspend_sig wait` 5 of 5; on
   top of #50 (`lab-a-hold`) every `suspend_sig` cell and `sig_daemon` are 10 of 10, with no duplicate (base delivers some
-  values 4 or 5 times), and `sigsuspend` and `ppoll` still work (lab run 47328066452). The build-out is a separate PR
+  values 4 or 5 times), and `sigsuspend` and `ppoll` still work (lab run 47328066452). The unpaced `suspend_sig` burst (1,000 real-time signals at once) still fails on base and needs it. The build-out is a separate PR
   branched from #50.
 - **A signal the app sends itself dumps its core from DynamoRIO's syscall** (`fork-sent-signal-core-thread`): `abort`
   and `raise(SIGSEGV)` end with the right status, with or without a vfork child, but the core is from DynamoRIO's

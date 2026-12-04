@@ -95,7 +95,7 @@ gantt
     Exit waits for vanished thread :fork_exit_gone_thread, 2026-12-03, 2026-12-04
     SIGCHLD's no-wait flags :fork_sigchld_flags, 2026-12-04, 2026-12-04
     Rare bare-DynamoRIO crashes, traces on :active, fork_fmajit_rare, 2026-12-04, 2026-12-04
-    Lost suspend signal at exit :active, fork_exit_suspend_lost, 2026-12-04, 2026-12-04
+    Lost suspend signal at exit :fork_exit_suspend_lost, 2026-12-04, 2026-12-04
     Core of a self-sent signal :fork_sent_signal_core_thread, 2026-12-04, 2026-12-04
     Signals dropped while another is delive… :fork_nested_signal_drop, 2026-12-04, 2026-12-04
     Lost wakeup before a blocking syscall :fork_signal_lost_wakeup, 2026-12-04, 2026-12-04

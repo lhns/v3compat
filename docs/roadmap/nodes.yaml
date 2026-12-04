@@ -2893,20 +2893,20 @@ nodes:
 - id: "fork-exit-suspend-lost"
   title: "Lost suspend signal at exit"
   track: "fork"
-  kind: "defect"
-  state: "in-progress"
-  outcome: "unrated"
-  evidence: ["docs/plan.md", "branch lab-xl8ab"]
-  verdict_quote: ""
-  headline: ""
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#54", "branch fix-suspend-rt-signal", "branch lab-xl8ab", "docs/adr/0013-real-time-suspend-signal.md", "docs/plan.md"]
+  verdict_quote: "base 2 hangs of 2,112, the fix 0 of 2,112"
+  headline: "2 of 2,112 to 0"
   depends_on: [fork-exit-gone-thread]
   replaced_by: []
   lane: "agent"
   start: "2026-12-04"
-  end: ""
+  end: "2026-12-04"
   folded: []
   overview: false
-  plain: "DynamoRIO's suspend signal is SIGILL, which does not queue, so one sent while the target's own SIGILL is pending is lost and the exit waits forever. A real-time suspend signal had 0 hangs against 18; the fix is in progress."
+  plain: "DynamoRIO suspended threads with SIGILL, which does not queue, so a suspend sent while the target's own SIGILL was pending was lost and the exit waited forever. It now uses real-time signal 48, which queues (ADR 0013)."
 
 - id: "fork-sent-signal-core-thread"
   title: "Core of a self-sent signal"
