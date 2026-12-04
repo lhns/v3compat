@@ -86,6 +86,12 @@ int main(int argc, char **argv) {
             siginfo_t si;
             struct timespec ts = {5, 0};
             int got = sigtimedwait(&set, &si, &ts);
+            if (got == sig && (si.si_errno != 0 || si.si_code != SI_QUEUE || si.si_value.sival_int != i))
+                fprintf(stderr, "STOLE i=%d code=%d errno=%d val=%d pid=%d
+", i, si.si_code, si.si_errno,
+                        si.si_value.sival_int, si.si_pid);
+            if (got != sig) fprintf(stderr, "LOST i=%d got=%d
+", i, got);
             if (got != sig || si.si_value.sival_int != i || si.si_code != SI_QUEUE) inorder = 0;
             if (got != sig) break; /* lost: the rest would time out too */
             __atomic_add_fetch(&taken, 1, __ATOMIC_SEQ_CST);
