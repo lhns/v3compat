@@ -13,7 +13,7 @@ for i in $(seq $N); do for m in ign handler wait; do
   timeout -s KILL 30 $DR/bin64/drrun -no_enable_reset -no_ignore_syscalls -- /tmp/ss $m 48 >/dev/null 2>/tmp/e.txt </dev/null; rc=$?
   nall[$m]=$(( ${nall[$m]:-0} + 1 ))
   if [ $rc = 40 ]; then n40[$m]=$(( ${n40[$m]:-0} + 1 )); echo "== $m run $i"; grep -h 'LABN\|Cannot' /tmp/e.txt
-    off=$(grep -o 'droff=0x[0-9a-f]*' /tmp/e.txt | head -1 | cut -d= -f2); [ -n "$off" ] && addr2line -f -i -e $L $off
+    for off in $(grep -o 'droff=0x[0-9a-f]*' /tmp/e.txt | head -1 | cut -d= -f2) $(grep -o '^LABS 0x[0-9a-f]*' /tmp/e.txt | cut -d' ' -f2); do echo "  $off $(addr2line -f -e $L $off | head -1)"; done
   fi
 done; done
 for m in ign handler wait; do echo "RESULT $m: rc 40 in ${n40[$m]:-0} of ${nall[$m]}"; done
