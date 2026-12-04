@@ -1,11 +1,7 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# The exit-synch hang in the post cells: every post cell at 1 ms (30 ms was clean: run 47177811388) on DR alone, null client and client, hangs dumped at 50 s.
-ph1 bash lab/posthang.sh 120 1
-ph2 bash lab/posthang.sh 120 1
-ph3 bash lab/posthang.sh 120 1
-ph4 bash lab/posthang.sh 120 1
-ph5 bash lab/posthang.sh 120 1
-ph6 bash lab/posthang.sh 120 1
-ph7 bash lab/posthang.sh 120 1
-ph8 bash lab/posthang.sh 120 1
+# Whose thread dumps the core in the pre cells, vfork child alive or not: fork head against fix-vfork-core-thread.
+ca1 bash lab/coreab.sh 20 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 core=9a2af37a284ae771ed859f6234c0bcb44730a2d1
+ca2 bash lab/coreab.sh 20 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 core=9a2af37a284ae771ed859f6234c0bcb44730a2d1
+ca3 bash lab/coreab.sh 20 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 core=9a2af37a284ae771ed859f6234c0bcb44730a2d1
+ca4 bash lab/coreab.sh 20 head=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 core=9a2af37a284ae771ed859f6234c0bcb44730a2d1
