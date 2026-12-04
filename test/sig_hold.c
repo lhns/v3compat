@@ -1,6 +1,6 @@
 /* sig_hold: what the kernel keeps for a thread that blocks signals, observed through sigpending, sigtimedwait,
  * execve and vfork: pending (a blocked signal is pending, taken by sigtimedwait), rtorder (blocked real-time
- * signals come out in the order sent, all of them), exec (the mask and the pending signal cross execve), vfork
+ * signals come out in the order sent, all of them), exec (the mask crosses execve), vfork
  * (the child has the parent's mask, and its own pending set). Prints "ok NAME" or "FAIL NAME" and PASS last. */
 #define _GNU_SOURCE
 #include <signal.h>
