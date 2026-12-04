@@ -1,12 +1,5 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# The trap crash: a stale restart frame (fork fix-stale-restart-frame). old: the print build without that fix; sig: with it
-# (lab-jspawn-sigfix); both: #43 and the fix, no prints (lab-jspawn-both), alone and under the client; dbg: both, debug build.
-sf1 JS_EXTRA="old=d945582609289341721013ca65459db13f0871a3 sig=3a8ac423ee0c866979f3adea73779c34400665d2 both=050637f0967e49fd20ffcede7ef3fe94c5471aa8" JS_ARMS="old.trap sig.trap both.trap bothc.trap both.nostorm both.cc old.cp both.cp" bash lab/jspawn.sh 8
-sf2 JS_EXTRA="old=d945582609289341721013ca65459db13f0871a3 sig=3a8ac423ee0c866979f3adea73779c34400665d2 both=050637f0967e49fd20ffcede7ef3fe94c5471aa8" JS_ARMS="old.trap sig.trap both.trap bothc.trap both.nostorm both.cc old.cp both.cp" bash lab/jspawn.sh 8
-# Debug builds: fixd, #43 with the stale execve assert dropped; dbg, #43 and the restart-frame fix.
-sg1 JS_HANG=1500 JS_DEBUG="fixd=fd4a596858c5c3e01029fa034349bb5d1abc19cb dbg=c1f7fdfa38b3b24ba6406199c4324db825807144" JS_ARMS="fixd.cc fixd.nostorm dbg.trap" bash lab/jspawn.sh 20
-sg2 JS_HANG=1500 JS_DEBUG="fixd=fd4a596858c5c3e01029fa034349bb5d1abc19cb dbg=c1f7fdfa38b3b24ba6406199c4324db825807144" JS_ARMS="fixd.cc fixd.nostorm dbg.trap" bash lab/jspawn.sh 20
-sg3 JS_HANG=1500 JS_DEBUG="fixd=fd4a596858c5c3e01029fa034349bb5d1abc19cb dbg=c1f7fdfa38b3b24ba6406199c4324db825807144" JS_ARMS="fixd.cc fixd.nostorm dbg.trap" bash lab/jspawn.sh 20
-sg4 JS_HANG=1500 JS_DEBUG="fixd=fd4a596858c5c3e01029fa034349bb5d1abc19cb dbg=c1f7fdfa38b3b24ba6406199c4324db825807144" JS_ARMS="fixd.cc fixd.nostorm dbg.trap" bash lab/jspawn.sh 20
-sg5 JS_HANG=1500 JS_DEBUG="fixd=fd4a596858c5c3e01029fa034349bb5d1abc19cb dbg=c1f7fdfa38b3b24ba6406199c4324db825807144" JS_ARMS="fixd.cc fixd.nostorm dbg.trap" bash lab/jspawn.sh 20
+# Debug builds: are the memcache/mremap asserts of spawn_mt churn #43's or older? ch: the churn without spawning.
+dc1 JS_HANG=1500 JS_DEBUG="based=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fixd=fd4a596858c5c3e01029fa034349bb5d1abc19cb" JS_ARMS="based.cc fixd.cc based.ch fixd.ch" bash lab/jspawn.sh 10
+dc2 JS_HANG=1500 JS_DEBUG="based=d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 fixd=fd4a596858c5c3e01029fa034349bb5d1abc19cb" JS_ARMS="based.cc fixd.cc based.ch fixd.ch" bash lab/jspawn.sh 10
