@@ -342,9 +342,9 @@ v3test(spawn-mt-churn stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:spawn_mt
 v3test(spawn-mt-churn-native stdout-has PASS exit 0 -- $<TARGET_FILE:spawn_mt> 4 3 churn)
 set_tests_properties(spawn-mt-churn spawn-mt-churn-native PROPERTIES TIMEOUT 60)
 # A read interrupted by signals returns what it does natively (a pending signal kept the syscall's restart context, #46).
-# Only the two cases that pass every time are registered: the others (eintr, ign-restart, ign-eintr, ign-storm,
-# chld-io-eintr) depend on 20-30 ms sleeps and failed in local runs under load, natively too in part; chld-one is a lost
-# wakeup (i#6105) and fails under DynamoRIO (plan.md, Open items). Run all with `sig_restart 60`.
+# Only the cases that passed 20 of 20 under DynamoRIO and natively are registered: the others (eintr, ign-restart, ign-eintr,
+# ign-storm, chld-io-eintr) depend on 20-30 ms sleeps and failed in local runs under load, natively too in part. Run all
+# with `sig_restart 60`.
 add_executable(sig_restart sig_restart.c)
 target_link_libraries(sig_restart PRIVATE pthread)
 foreach(c storm chld-storm chld-one)
@@ -352,14 +352,11 @@ foreach(c storm chld-storm chld-one)
   v3test(sig-restart-${c}-native stdout-has PASS exit 0 -- $<TARGET_FILE:sig_restart> 30 ${c})
   set_tests_properties(sig-restart-${c} sig-restart-${c}-native PROPERTIES TIMEOUT 120)
 endforeach()
-# Signals arriving while another is delivered, and a handler that must run at once (#50; plan.md, "Signals under DynamoRIO").
+# Signals arriving while another is delivered (pair, rt, held), and a handler that must run at once (#50; plan.md, "Signals under DynamoRIO").
 add_executable(sig_nested sig_nested.c)
 target_link_libraries(sig_nested PRIVATE pthread)
 v3test(sig-nested stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:sig_nested> 30)
 v3test(sig-nested-native stdout-has PASS exit 0 -- $<TARGET_FILE:sig_nested> 30)
-add_executable(sig_stopcont sig_stopcont.c)
-v3test(sig-stopcont stdout-has "stopcont ok" exit 0 -- ${RUN} -- $<TARGET_FILE:sig_stopcont>)
-v3test(sig-stopcont-native stdout-has "stopcont ok" exit 0 -- $<TARGET_FILE:sig_stopcont>)
 add_executable(sig_late sig_late.c)
 target_link_libraries(sig_late PRIVATE pthread)
 foreach(c read futex epoll nanosleep wait4 mmap)
@@ -367,7 +364,7 @@ foreach(c read futex epoll nanosleep wait4 mmap)
   v3test(sig-late-${c}-native stdout-has PASS exit 0 -- $<TARGET_FILE:sig_late> ${c} 200)
   set_tests_properties(sig-late-${c} sig-late-${c}-native PROPERTIES TIMEOUT 120)
 endforeach()
-set_tests_properties(sig-nested sig-nested-native sig-stopcont sig-stopcont-native PROPERTIES TIMEOUT 120)
+set_tests_properties(sig-nested sig-nested-native PROPERTIES TIMEOUT 120)
 # SIGCHLD's SA_NOCLDSTOP and SA_NOCLDWAIT reach the kernel (#49).
 add_executable(sig_chld sig_chld.c)
 v3test(sig-chld stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:sig_chld>)

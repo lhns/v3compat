@@ -817,7 +817,7 @@ allocated heap in its signal handler **[source]**. The asynchronous signals now 
 real-time signals are delivered first in, first out; a debug check at each cache entry asserts the block was undone
 **[measured]**:
 - `test/sig_nested` rt (20 SIGRTMIN queued to a thread): base 0 of 150 rounds right, the fix 150 of 150.
-- `suspend_sig handler burst`: base loses 56 to 162 of 1000 in 3 of 10 runs, the fix none; `sig_stopcont` (SIGSTOP and
+- `suspend_sig handler burst`: base loses 56 to 162 of 1000 in 3 of 10 runs, the fix none; `sig_stopcont` (lab branch `lab-nested-check`, not a ctest: 5 of 20 fail natively here; SIGSTOP and
   SIGCONT in a storm) clean.
 - Its first version cleared `signals_pending` after the unblock, over a signal released there: that, not i#6105, was
   `sig_restart`'s chld-one, now at native (lab run 47328000640).
