@@ -94,13 +94,16 @@ gantt
     Refusal hangs during a flush :fork_exit_refuse_flush, 2026-12-03, 2026-12-04
     Exit waits for vanished thread :fork_exit_gone_thread, 2026-12-03, 2026-12-04
     SIGCHLD's no-wait flags :fork_sigchld_flags, 2026-12-04, 2026-12-04
-    Two rare bare-DynamoRIO crashes with tr… :active, fork_fmajit_rare, 2026-12-04, 2026-12-04
-    Lost suspend signal at exit :fork_exit_suspend_lost, 2026-12-04, 2026-12-04
+    Rare bare-DynamoRIO crashes, traces on :active, fork_fmajit_rare, 2026-12-04, 2026-12-04
+    Lost suspend signal at exit :active, fork_exit_suspend_lost, 2026-12-04, 2026-12-04
     Core of a self-sent signal :fork_sent_signal_core_thread, 2026-12-04, 2026-12-04
     Signals dropped while another is delive… :fork_nested_signal_drop, 2026-12-04, 2026-12-04
     Lost wakeup before a blocking syscall :fork_signal_lost_wakeup, 2026-12-04, 2026-12-04
     Ignored signals end non-restarting sysc… :fork_ignored_signal_eintr, 2026-12-04, 2026-12-04
     Java spawns far slower under DynamoRIO :fork_java_spawn_rate, 2026-12-04, 2026-12-04
+    Lock-order inversion in the trace squash :fork_squash_lock_order, 2026-12-04, 2026-12-04
+    Vfork lock ledger acquire window :fork_vfork_ledger_atomic, 2026-12-04, 2026-12-04
+    Kernel holds app-blocked signals :active, fork_kernel_hold, 2026-12-04, 2026-12-04
     section launch - launcher and exec
     Static launcher that follows exec :launch_static, 2026-11-04, 2026-11-04
     Refused exec fails with an errno :launch_exec_error_call, 2026-11-04, 2026-11-04

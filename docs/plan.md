@@ -810,6 +810,24 @@ failures **[measured]**. A first version also left SIG_DFL signals with an ignor
 SIGCHLD and SIGURG from clients' signal events (`client.signal`, `client.exception`, `linux.xarch` failed 20 of 20,
 run 47279039287), so it stays out; an option for it is planned (Open items, ignored signals).
 
+**A signal arriving while DynamoRIO delivers another, fixed in the fork** (branch `fix-nested-signal-drop`,
+[lhns/dynamorio#50](https://github.com/lhns/dynamorio/pull/50), merged as `306b017c`). A signal arriving while DynamoRIO
+delivered another was dropped (i#194), real-time signals ran newest first, and past `max_pending_signals` DynamoRIO
+allocated heap in its signal handler **[source]**. The asynchronous signals now stay in the kernel meanwhile and
+real-time signals are delivered first in, first out; a debug check at each cache entry asserts the block was undone
+**[measured]**:
+- `test/sig_nested` rt (20 SIGRTMIN queued to a thread): base 0 of 150 rounds right, the fix 150 of 150.
+- `suspend_sig handler burst`: base loses 56 to 162 of 1000 in 3 of 10 runs, the fix none; `sig_stopcont` (SIGSTOP and
+  SIGCONT in a storm) clean.
+- Its first version cleared `signals_pending` after the unblock, over a signal released there: that, not i#6105, was
+  `sig_restart`'s chld-one, now at native (lab run 47328000640).
+- i#6105, a signal recorded just before a blocking syscall waiting for the syscall to end, was **not reproduced**:
+  `test/sig_late` (a thread in read, futex, epoll_wait, nanosleep or wait4, or looping on `mmap`, under a SIGCHLD stream,
+  gets 300 handled SIGUSR1 at three rates; lab `lab-late`, run 47338138404) shows no late or lost handler on #50 in 90
+  runs (27,000 signals), nor natively; base `3acfae00` loses 1 to 5 per run in 46 of 90, each never delivered rather than
+  late, which is the nested drop. `read`, `futex`, `wait4` and the like stay on DynamoRIO's ignorable list whatever
+  `-no_ignore_syscalls` says, so the gencode's pending check aborts them. Nothing to build; the test stays as the check.
+
 **The exit without an exit event, fixed in the fork** (branch `fix-exit-synch-pr2`,
 [lhns/dynamorio#36](https://github.com/lhns/dynamorio/pull/36), merged as `2c382c17`). Without an exit event (DynamoRIO
 alone, an empty client) a release build set `dynamo_exited` unlocked, before any synch; the client's exit event made it
@@ -888,6 +906,29 @@ failure line to its arm, so the fix's one bad run in m2 is not identified. Dynam
 apart from known flakes (run 47269875311). On the merged head alone (lab `lab-tres`, run 47278012711): DynamoRIO alone,
 traces on, EPYC 7763 0 of 800, Xeon 6975P-C 1 of 800, 6973P-C 0 of 800, 6975P-C 0 of 800; under the client, EPYC 9V74
 0 of 600, 6975P-C 0 of 600. The one failure and one more: Open items.
+
+**A lock-order inversion in #48's squash, fixed in the fork** (branch `fix-squash-lock-order`,
+[lhns/dynamorio#51](https://github.com/lhns/dynamorio/pull/51), merged as `f478a888`). #48's late-trace squash found a
+trace's owner with `get_list_of_threads()`, which takes `all_threads_lock`, inside the shared-area walk, where the flusher
+holds `shared_cache_flush_lock`, `shared_delete_lock`, `change_linking_lock` and the shared vm areas lock, all ranked above
+it. A vfork child marked for execve takes `all_threads_lock` then `shared_cache_flush_lock` (#43): a possible deadlock,
+and a rank assert on debug builds **[source]**. Found by review, not by a failure. The owner is now looked up in the thread
+snapshot the flusher took at synch time under `thread_initexit_lock`, which it still holds: the same threads, no lock.
+Base `3acfae00` against the fix, interleaved (lab `lab-tlock`, run 47304944450), 0 bad on both arms in every cell
+**[measured]**: `fmajit` DynamoRIO alone 3 x 400 per arm (Xeon 6975P-C), under the client 300 (EPYC 9V45) and 300
+(6975P-C); `spawn_mt` traces on, alone 200 (9V45) and under the client 200 (6975P-C). DynamoRIO's suite the same failures
+as base apart from known flakes (run 47304955311). Debug builds reached the squash once in 1,300 runs per arm (lab
+`lab-tlock2`, runs 47324379342 and 47335916488), on the fix, without a rank assert; base never reached it, so the deadlock
+is argued from the lock ranks, not reproduced.
+
+**The vfork lock ledger's acquire window, fixed in the fork** (branch `fix-vfork-ledger-atomic`,
+[lhns/dynamorio#52](https://github.com/lhns/dynamorio/pull/52), merged as `1eb11ee0`). `vfork_child_lock_note()` set the
+acquiring flag before it raised the held count, so a vfork child killed between the two, holding one lock while it went
+for another, was counted as holding none: `vfork_watch_end()` let the parent go on and every later waiter on the held
+lock hung. The stop path had the mirror window **[source]**. The count and the flag now share one word (count shifted up
+one bit, flag in bit 0), so each step is one atomic add and every point a child can die at reads right. Found by review.
+The vkill cells on the fix (lab `lab-vled`, run 47307419177): 6 parts x 3 cells x 200, 0 bad, 0 hangs in 3,600
+**[measured]**. DynamoRIO's suite green on release and debug (run 47336303246).
 
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
 `fix-group-end-park`, `ef6c6001`, not merged). After #33 a thread past the unlocked check of a claimed group end could
@@ -1393,13 +1434,14 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   clone cannot close it; robust locks and a native child until `exec` were not taken. A SIGKILL from a thread of the
   process is handled (#34, above), a SIGKILL to the whole process group ends it with 137 (0 of 75 otherwise), and since
   #38 a single SIGTERM or SIGINT from outside does not give 89 (0 of 240; 6 of 525 on the pin before) **[measured]**.
-- **Two rare failures on DynamoRIO alone with traces on, left after #48** (`fork-fmajit-bare`; `regstress 8 3 fmajit sig`)
+- **Rare crashes on DynamoRIO alone with traces on, left after #48** (`fork-fmajit-bare`; `regstress 8 3 fmajit sig`)
   **[measured]**, about 1 in 5,000 each, on Xeon 6975P-C, none under the client (0 of 1,200): an internal crash in
   `vm_list_overlaps` on another thread's trace-list entry that was freed (1 of 3,200 on the head, run 47278012711; not
   again in 6,400 runs with poisoned entries and a check of every list under construction, run 47287385203: no freed or
   foreign entry on any list, no case-9381 fallback), and a SIGSEGV with a core after DynamoRIO's "Stopping application"
-  exit message, without a DynamoRIO report (1 of 6,400, same run). Being hunted; next: keep the core and its backtrace for
-  the second.
+  exit message, without a DynamoRIO report (1 of 6,400, same run). Debug builds of the same runs show a
+  self-modifying-code family (`link.c` `last_fragment` freed, `vmareas.c:11302`) that #51 and #52 do not cause: both arms
+  hit it at the same rate. Being hunted (in progress); next: keep the core and its backtrace for the second.
 - **A lost suspend signal at exit** (`fork-exit-suspend-lost`). DynamoRIO's suspend signal on Linux is SIGILL, which does
   not queue: sent while the target's own SIGILL (a `ud2`) is pending, it merges into it and is dropped, the send still
   succeeds, and the exit synch waits forever for an ack (`os_thread_suspend_common`). Hangs 7 of 2,400 (lab run
@@ -1410,30 +1452,28 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   signal's number and the send retried on EAGAIN. It had 0 hangs in 2,080 runs per arm against 18 on base (run
   47276617798, EPYC 9V74 x2, Xeon 6975P-C x6; 0 also with SIGSTKFLT), and in a debug build exit_faulting `ill` and `fpe`
   at 1 and 20 ms, 200 runs, all exit 3 without an assert; fork branch `fix-suspend-rt-signal` (`19920857` on `2d7042e2`),
-  not yet a PR. A trylock variant only moved the wait and asserted in a debug build; dropped. The 1 ms post-cell `ill`
+  not yet a PR. A trylock variant only moved the wait and asserted in a debug build; dropped. The fix is in progress. The 1 ms post-cell `ill`
   hang (run 47229232988) has this shape. `exit_faulting` still hangs about 0.5% on the pin, so it is not a ctest.
-- **Signals lost or delayed under DynamoRIO** (fork, one PR each, in this order) **[measured]**:
-  - *A signal arriving while DynamoRIO delivers another is dropped* (i#194), and *real-time signals ran newest first*:
-    branch `fix-nested-signal-drop` blocks the asynchronous signals in the kernel while the pending list is in use and
-    near `max_pending_signals`, and delivers real-time signals first in, first out. `test/sig_nested` (20 SIGRTMIN
-    queued to a thread): base 0 of 50 rounds right (14 to 20 of 20 run, all out of order), the branch all 20 run every
-    round. Open: thread-directed `SI_QUEUE` signals (`pthread_sigqueue`) are taken for process-wide ones
-    (`signal_is_process_wide()`) and rerouted to another thread while the target blocks them. A burst of 1,000 queued
-    real-time signals loses some whatever the suspend signal (`fork-rt-signal-burst`).
-  - *A signal recorded in DynamoRIO just before a blocking syscall waits for the syscall to end* (i#6105): with the
-    launcher's `-no_ignore_syscalls` every syscall is non-ignorable, and DynamoRIO enters it with the signal pending: a
-    lost wakeup that can hang an app. `sig_restart`'s chld-one (50 SIGCHLD then one SIGUSR1): its handler never runs in 5
-    to 20 of 50 rounds. Next after the nested drop.
+- **Signals under DynamoRIO** (fork, one PR each) **[measured]**:
+  - The nested-signal drop and real-time order are fixed by #50 (above); i#6105, a lost wakeup before a blocking syscall,
+    is not reproduced (`test/sig_late`, above).
   - *An ignored signal still ends a syscall that never restarts* (`epoll_wait`, `poll`, `select`, `nanosleep` beyond
     #35's): natively the kernel drops it. The fix is a fork option, off by default, that leaves app-ignored signals to
     the kernel (moving #38's SIG_IGN handling under it), turned on by the launcher, with an ADR on what clients lose.
-    Open until it lands.
+    Open until it lands; a SIGCHLD or SIGURG left to the kernel hides it from clients' signal events (`client.signal`,
+    `client.exception`, `linux.xarch`), which is why #49 does not do it.
 - **A leak from #43** (found by review, no reproducer yet): a vfork child hidden from a flush and then unhidden by a
   failed `execve` between the flusher's thread listing and `flush_fragments_end_synch()` leaves that deletion's ref count
   undecremented, so its fragments are never freed. A leak, not a crash; failed execs are routine (PATH searches).
-- **A signal the app blocks is still taken by DynamoRIO's handler** instead of staying queued in the kernel, so
-  `sigwaitinfo`, `sigpending` and signalfd can miss it (a `sigwaitinfo` hang). Planned fix: the kernel holds every
-  asynchronous signal the app blocks, generalising #38 (which does it for the signals the app ignores); a planned ADR widens ADR 0012 (proposed).
+- **The kernel should hold what the app blocks** (in progress; direction approved; a planned ADR widens ADR 0012
+  (proposed)). DynamoRIO keeps every signal unblocked in the kernel and holds app-blocked ones in a per-thread list that
+  `sigwaitinfo`, signalfd and `sigpending` cannot see. A daemon that blocks SIGTERM and waits for it with `sigwaitinfo`
+  cannot shut down: 29 of 30 fail on `3acfae00` (`test/sig_daemon`, native 30 of 30); `suspend_sig wait` burst 0 of 5
+  **[measured]**. It is also the source of thread-directed `SI_QUEUE` signals rerouted to other threads and of duplicated
+  deliveries. A prototype (fork `proto-kernel-hold`) passes all 8 daemon cells 20 of 20 and `suspend_sig wait` 5 of 5; on
+  top of #50 (`lab-a-hold`) every `suspend_sig` cell and `sig_daemon` are 10 of 10, with no duplicate (base delivers some
+  values 4 or 5 times), and `sigsuspend` and `ppoll` still work (lab run 47328066452). The build-out is a separate PR
+  branched from #50.
 - **A signal the app sends itself dumps its core from DynamoRIO's syscall** (`fork-sent-signal-core-thread`): `abort`
   and `raise(SIGSEGV)` end with the right status, with or without a vfork child, but the core is from DynamoRIO's
   `tkill` after the exit where natively it is libc's `raise` (lab `lab-coreab`, run 47233693616). `kill`, `tkill` and
@@ -1441,13 +1481,15 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   where the default action takes the "Terminating via kill" path. The first idea, requeueing it blocked and returning
   past the app's syscall, fails: there is no app frame at dispatch, so the frame would have to be built, and the return
   runs after `dynamo_process_exit` has freed the stack. A redesign is planned; not built.
-- **Java spawns 150 to 250 times slower under DynamoRIO even without a signal** (`nostorm`, 3 s from four threads):
-  natively about 11,000 spawns a run, under DynamoRIO following children about 45, not following children about 70 (run
-  47276825353) **[measured]**. A speed item, to profile after the correctness work. Under a storm of a handled SIGTERM
-  spawning nearly stops: glibc's `posix_spawn` child resets SIGTERM to its default before it execs; natively about 10%
-  of children die of the storm, under DynamoRIO following children the child takes long enough before its exec that
-  nearly all do **[measured, inferred]**. Not following children brings C back near native and Java only part of the
-  way (run 47276825353, Xeon 6975P-C/6973P-C, 12 runs per arm, per-run means) **[measured]**:
+- **Java spawns 150 to 250 times slower under DynamoRIO even without a signal** (`nostorm`, 3 s from four threads)
+  **[measured]**: not a lost wakeup. The first spawn of each of four threads stalls about 2.2 s, all together (one
+  thread: 0.7 s), which takes most of the 3 s window; then `start()` takes 20 to 100 ms and `waitFor()` 2 to 40 ms (native
+  0.7 and 0.34). Following children, each `/bin/true` initialising under DynamoRIO costs about 11 ms (lab run 47301950301,
+  Spawn's time mode, branch `lab-jspawn-time`). A speed item, to profile after the correctness work. Under a storm of a
+  handled SIGTERM spawning nearly stops: glibc's `posix_spawn` child resets SIGTERM to its default before it execs;
+  natively about 10% of children die of the storm, under DynamoRIO following children the child takes long enough before
+  its exec that nearly all do **[measured, inferred]**. Not following children brings C back near native and Java only
+  part of the way (run 47276825353, Xeon 6975P-C/6973P-C, 12 runs per arm, per-run means) **[measured]**:
 
   | arm | native | DynamoRIO, following children | DynamoRIO, `-no_follow_children` |
   |---|---|---|---|

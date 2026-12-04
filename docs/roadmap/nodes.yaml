@@ -2873,7 +2873,7 @@ nodes:
   plain: "DynamoRIO installed SIGCHLD's handler without SA_NOCLDWAIT and SA_NOCLDSTOP, so zombies were reaped by waitpid instead of ECHILD and the handler ran for stops. The flags now reach the kernel."
 
 - id: "fork-fmajit-rare"
-  title: "Two rare bare-DynamoRIO crashes with traces"
+  title: "Rare bare-DynamoRIO crashes, traces on"
   track: "fork"
   kind: "defect"
   state: "in-progress"
@@ -2888,13 +2888,13 @@ nodes:
   end: ""
   folded: []
   overview: false
-  plain: "After the trace fix, DynamoRIO alone with traces on still fails about once in 5,000 runs of the FMA churn stress: a crash on a freed trace-list entry, and a SIGSEGV after the exit message. They are being hunted."
+  plain: "After the trace fix, DynamoRIO alone with traces on still fails about once in 5,000 runs of the FMA churn stress (a crash on a freed trace-list entry, a SIGSEGV after the exit message, and a self-modifying-code family seen in debug builds). Being hunted."
 
 - id: "fork-exit-suspend-lost"
   title: "Lost suspend signal at exit"
   track: "fork"
   kind: "defect"
-  state: "next"
+  state: "in-progress"
   outcome: "unrated"
   evidence: ["docs/plan.md", "branch lab-xl8ab"]
   verdict_quote: ""
@@ -2906,7 +2906,7 @@ nodes:
   end: ""
   folded: []
   overview: false
-  plain: "DynamoRIO's suspend signal is SIGILL, which does not queue, so one sent while the target's own SIGILL is pending is lost and the exit waits forever. A real-time suspend signal had 0 hangs against 18; a fork PR is next."
+  plain: "DynamoRIO's suspend signal is SIGILL, which does not queue, so one sent while the target's own SIGILL is pending is lost and the exit waits forever. A real-time suspend signal had 0 hangs against 18; the fix is in progress."
 
 - id: "fork-sent-signal-core-thread"
   title: "Core of a self-sent signal"
@@ -2929,28 +2929,28 @@ nodes:
 - id: "fork-nested-signal-drop"
   title: "Signals dropped while another is delivered"
   track: "fork"
-  kind: "defect"
-  state: "next"
-  outcome: "unrated"
-  evidence: ["docs/plan.md", "branch fix-nested-signal-drop"]
-  verdict_quote: ""
-  headline: ""
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#50", "branch fix-nested-signal-drop", "docs/plan.md"]
+  verdict_quote: "base 0 of 150 rounds right, the fix 150 of 150"
+  headline: "0 of 150 rounds right to 150 of 150"
   depends_on: [fork-signal-deviations]
   replaced_by: []
   lane: "agent"
   start: "2026-12-04"
-  end: ""
+  end: "2026-12-04"
   folded: []
   overview: false
-  plain: "A signal arriving while DynamoRIO delivers another is dropped, and real-time signals run newest first; a branch blocks signals in the kernel meanwhile and delivers them in order. First of three signal fixes."
+  plain: "A signal arriving while DynamoRIO delivered another was dropped, and real-time signals ran newest first. They now wait in the kernel meanwhile and real-time signals are delivered in order."
 
 - id: "fork-signal-lost-wakeup"
   title: "Lost wakeup before a blocking syscall"
   track: "fork"
   kind: "defect"
-  state: "next"
+  state: "parked"
   outcome: "unrated"
-  evidence: ["docs/plan.md"]
+  evidence: ["docs/plan.md", "branch lab-late"]
   verdict_quote: ""
   headline: ""
   depends_on: [fork-nested-signal-drop]
@@ -2960,7 +2960,7 @@ nodes:
   end: ""
   folded: []
   overview: false
-  plain: "A signal recorded just before a blocking syscall waits for the syscall to end (i#6105), a lost wakeup that can hang an app: in sig_restart's chld-one the handler never ran in 5 to 20 of 50 rounds."
+  plain: "A signal recorded just before a blocking syscall was thought to wait for the syscall to end (i#6105). Not reproduced: the earlier evidence was the nested drop. The sig_late test stays as the check."
 
 - id: "fork-ignored-signal-eintr"
   title: "Ignored signals end non-restarting syscalls"
@@ -2996,4 +2996,58 @@ nodes:
   end: ""
   folded: []
   overview: false
-  plain: "Java starting programs from four threads manages about 45 spawns a run under DynamoRIO against about 11,000 natively, even without a signal; to profile after the correctness work."
+  plain: "Java starting programs from four threads manages about 45 spawns a run under DynamoRIO against about 11,000 natively, even without a signal: the first spawn of each thread stalls about 2.2 s. To profile after the correctness work."
+
+- id: "fork-squash-lock-order"
+  title: "Lock-order inversion in the trace squash"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#51", "branch fix-squash-lock-order", "branch lab-tlock", "docs/plan.md"]
+  verdict_quote: "so the deadlock is argued from the lock ranks, not reproduced"
+  headline: "argued from the lock ranks"
+  depends_on: [fork-fmajit-bare]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
+  end: "2026-12-04"
+  folded: []
+  overview: false
+  plain: "The trace fix looked up a trace's owner under a lock ranked below the ones the flusher already held, a possible deadlock with a vfork child about to exec. The owner now comes from the thread list the flusher already took."
+
+- id: "fork-vfork-ledger-atomic"
+  title: "Vfork lock ledger acquire window"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#52", "branch fix-vfork-ledger-atomic", "branch lab-vled", "docs/plan.md"]
+  verdict_quote: "6 parts x 3 cells x 200, 0 bad, 0 hangs in 3,600"
+  headline: "0 of 3,600 bad"
+  depends_on: [fork-vfork-kill-intent]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
+  end: "2026-12-04"
+  folded: []
+  overview: false
+  plain: "A vfork child killed between raising its lock flag and its lock count could be counted as holding no lock while it held one, hanging later waiters. Count and flag now change in one atomic step."
+
+- id: "fork-kernel-hold"
+  title: "Kernel holds app-blocked signals"
+  track: "fork"
+  kind: "fix"
+  state: "in-progress"
+  outcome: "unrated"
+  evidence: ["docs/plan.md", "branch lab-a-hold"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-nested-signal-drop]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
+  end: ""
+  folded: []
+  overview: false
+  plain: "DynamoRIO holds signals the app blocks in its own list, where sigwaitinfo, signalfd and sigpending cannot see them: a daemon waiting for SIGTERM cannot shut down (29 of 30 runs). The kernel will hold them instead; a prototype passes."
