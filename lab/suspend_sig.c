@@ -14,6 +14,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/syscall.h>
+#define ROLE(r) fprintf(stderr, "ROLE %s tid=%ld\n", r, (long)syscall(SYS_gettid))
 
 #define N 1000
 static int sig = 48, bad, ignored, burst;
@@ -33,12 +35,14 @@ static void on_sig(int s, siginfo_t *si, void *uc) {
 
 static void *spin(void *arg) {
     (void)arg;
+    ROLE("spin");
     for (volatile unsigned long i = 0;; i++) {}
     return 0;
 }
 
 static void *send_all(void *arg) {
     (void)arg;
+    ROLE("send");
     for (int i = 0; i < N; i++) {
         union sigval v = {.sival_int = i};
         while (sigqueue(getpid(), sig, v) != 0) sched_yield(); /* EAGAIN at RLIMIT_SIGPENDING */
@@ -49,6 +53,7 @@ static void *send_all(void *arg) {
 
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "handler";
+    ROLE("main");
     if (argc > 2) sig = atoi(argv[2]);
     burst = argc > 3 && !strcmp(argv[3], "burst");
     sigset_t set;

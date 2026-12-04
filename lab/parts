@@ -1,5 +1,5 @@
 # suspend_sig paced (ign, handler, wait) and ignall: fork head 28df87e7 against fix-native-sig-ign, native, DR alone, client.
-sp31 bash lab/sp3.sh 30 e8d0843bdf1dc268d4f8e6038baee658a0696055
-sp32 bash lab/sp3.sh 30 e8d0843bdf1dc268d4f8e6038baee658a0696055
-sp33 bash lab/sp3.sh 30 e8d0843bdf1dc268d4f8e6038baee658a0696055
-sp34 bash lab/sp3.sh 30 e8d0843bdf1dc268d4f8e6038baee658a0696055
+sb1 bash lab/sp3b.sh 10 bf7a77778e0551ec6feb364c952d5b427c338932 27dfcee2b77f9eeb4099395c6b4e003d22dea386
+sb2 bash lab/sp3b.sh 10 bf7a77778e0551ec6feb364c952d5b427c338932 27dfcee2b77f9eeb4099395c6b4e003d22dea386
+sb3 bash lab/sp3b.sh 10 bf7a77778e0551ec6feb364c952d5b427c338932 27dfcee2b77f9eeb4099395c6b4e003d22dea386
+sb4 bash lab/sp3b.sh 10 bf7a77778e0551ec6feb364c952d5b427c338932 27dfcee2b77f9eeb4099395c6b4e003d22dea386
