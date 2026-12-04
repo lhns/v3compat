@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  BASE: 35f3b146023d4d4f60f6cbf2e36cc555bddd4db0
+  BASE: 35f3b146c23d4d4f60f6cbf2e36cc555bddd4db0
   FIX: ce2471a17c36ef89903e813654ec3e4f207ec3e6
 jobs:
   suite:
