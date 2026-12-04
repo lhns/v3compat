@@ -2878,7 +2878,7 @@ nodes:
   kind: "defect"
   state: "in-progress"
   outcome: "unrated"
-  evidence: ["docs/plan.md", "branch lab-tres"]
+  evidence: ["docs/plan.md", "branch lab-tres", "lhns/dynamorio#55", "lhns/dynamorio#56", "lhns/dynamorio#57"]
   verdict_quote: ""
   headline: ""
   depends_on: [fork-fmajit-bare]
@@ -2888,7 +2888,7 @@ nodes:
   end: ""
   folded: []
   overview: false
-  plain: "After the trace fix, DynamoRIO alone with traces on still fails about once in 5,000 runs of the FMA churn stress (a crash on a freed trace-list entry, a SIGSEGV after the exit message, and a self-modifying-code family seen in debug builds). Being hunted."
+  plain: "After the trace fix, DynamoRIO alone with traces on still failed about once in 5,000 runs of the FMA churn stress. The debug self-modifying-code asserts (#55, #56) and the SIGSEGV from a failed mprotect over a merged area (#57) are fixed; a crash on a freed trace-list entry and a SIGSEGV after the exit message may remain, being hunted."
 
 - id: "fork-exit-suspend-lost"
   title: "Lost suspend signal at exit"
@@ -2907,6 +2907,60 @@ nodes:
   folded: []
   overview: false
   plain: "DynamoRIO suspended threads with SIGILL, which does not queue, so a suspend sent while the target's own SIGILL was pending was lost and the exit waited forever. It now uses real-time signal 48, which queues (ADR 0013)."
+
+- id: "fork-flush-last-fragment"
+  title: "Flush freed a trace's last fragment"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#55", "lhns/dynamorio#56", "branch fix-private-flush-last-fragment", "branch lab-pflush", "docs/plan.md"]
+  verdict_quote: "the assert 3 on base, 0 with the fix"
+  headline: "debug asserts 3 and 10 to 0"
+  depends_on: [fork-fmajit-bare]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
+  end: "2026-12-04"
+  folded: []
+  overview: false
+  plain: "A flush by another thread freed a trace builder's temporary block while the builder still pointed at it (a use-after-free on release, an assert on debug), and a debug assert wrongly rejected a deleted writer block. Both fixed."
+
+- id: "fork-mprotect-holes"
+  title: "mprotect across holes in merged areas"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#57", "branch fix-mprotect-holes", "branch lab-mprot", "docs/plan.md"]
+  verdict_quote: "base 1 bad on DynamoRIO alone (a crash), 0 under the client; fix 0 and 0"
+  headline: "1 of 6,400 to 0"
+  depends_on: [fork-fmajit-bare]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
+  end: "2026-12-04"
+  folded: []
+  overview: false
+  plain: "JIT mappings of different threads merge into one area; if one was unmapped, DynamoRIO's mprotect over the area failed half way and left a page read-only that it believed writable, so the app got a SIGSEGV (about 1 run in 3,200 of the FMA churn stress). It now redoes the change page by page."
+
+- id: "fork-app-signal-48"
+  title: "App's own signal 48 after #54"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#59", "branch fix-app-signal-48", "branch lab-sigign", "docs/plan.md"]
+  verdict_quote: "`ign` fix 48 of 48 under the client and 47 of 48 on DynamoRIO alone, base 7 and 23 of 48"
+  headline: "ign 7 of 48 to 48 of 48"
+  depends_on: [fork-exit-suspend-lost]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-04"
+  end: "2026-12-04"
+  folded: []
+  overview: false
+  plain: "Real-time signal 48 became DynamoRIO's suspend signal (#54), and an app using it itself then crashed: an ignored 48 in a native thread jumped to handler 0x1, and a stream of 48s overflowed the signal stack. Ignored ones are now dropped and 48 is blocked in its own handler."
 
 - id: "fork-sent-signal-core-thread"
   title: "Core of a self-sent signal"
@@ -2947,20 +3001,20 @@ nodes:
 - id: "fork-signal-lost-wakeup"
   title: "Lost wakeup before a blocking syscall"
   track: "fork"
-  kind: "defect"
-  state: "in-progress"
-  outcome: "unrated"
-  evidence: ["docs/plan.md", "branch lab-late"]
-  verdict_quote: ""
-  headline: ""
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#58", "branch fix-syscall-entry-window", "branch lab-sew", "docs/plan.md"]
+  verdict_quote: "the first version of the fix 40 of 40 bad, this one 0 of 40"
+  headline: "window widened: head 20 of 20 bad, fix 0 of 40"
   depends_on: [fork-nested-signal-drop]
   replaced_by: []
   lane: "agent"
   start: "2026-12-04"
-  end: ""
+  end: "2026-12-04"
   folded: []
   overview: false
-  plain: "A signal arriving between DynamoRIO's last pending check and an app syscall waits for the syscall to return, and for a blocking one possibly forever (i#6105). Reproduced in a hang dump, also on base; the fix is in progress. The sig_late test does not show it."
+  plain: "A signal arriving between DynamoRIO's last pending check and an app syscall waited for the syscall to return, for a blocking one possibly forever (i#6105; on base too). Such a syscall is now ended with EINTR as the kernel does, so the signal is delivered and the syscall restarts per SA_RESTART."
 
 - id: "fork-ignored-signal-eintr"
   title: "Ignored signals end non-restarting syscalls"

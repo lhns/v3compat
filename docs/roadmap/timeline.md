@@ -96,9 +96,12 @@ gantt
     SIGCHLD's no-wait flags :fork_sigchld_flags, 2026-12-04, 2026-12-04
     Rare bare-DynamoRIO crashes, traces on :active, fork_fmajit_rare, 2026-12-04, 2026-12-04
     Lost suspend signal at exit :fork_exit_suspend_lost, 2026-12-04, 2026-12-04
+    Flush freed a trace's last fragment :fork_flush_last_fragment, 2026-12-04, 2026-12-04
+    mprotect across holes in merged areas :fork_mprotect_holes, 2026-12-04, 2026-12-04
+    App's own signal 48 after 54 :fork_app_signal_48, 2026-12-04, 2026-12-04
     Core of a self-sent signal :fork_sent_signal_core_thread, 2026-12-04, 2026-12-04
     Signals dropped while another is delive… :fork_nested_signal_drop, 2026-12-04, 2026-12-04
-    Lost wakeup before a blocking syscall :active, fork_signal_lost_wakeup, 2026-12-04, 2026-12-04
+    Lost wakeup before a blocking syscall :fork_signal_lost_wakeup, 2026-12-04, 2026-12-04
     Ignored signals end non-restarting sysc… :fork_ignored_signal_eintr, 2026-12-04, 2026-12-04
     Java spawns far slower under DynamoRIO :fork_java_spawn_rate, 2026-12-04, 2026-12-04
     Lock-order inversion in the trace squash :fork_squash_lock_order, 2026-12-04, 2026-12-04
