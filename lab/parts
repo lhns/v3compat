@@ -1,6 +1,6 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# #50 with the check at cache entry (27cfa57d780855806196c83ebc9281e6099954d1): a SIGUSR1 storm with SIGSTOP/SIGCONT, then 10 SIGUSR2 that must run
-# (stc), sig_nested (nst) and sig_restart (sr: chld-one, the signal held during delivery then left pending); release (new, newn) and debug (dnew: the check asserts) against base 3acfae00.
-nc1 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=27cfa57d780855806196c83ebc9281e6099954d1" JS_DEBUG="dnew=27cfa57d780855806196c83ebc9281e6099954d1" JS_ARMS="native.stc base.stc new.stc newn.stc dnew.stc native.nst base.nst new.nst dnew.nst native.sr base.sr new.sr dnew.sr" bash lab/jspawn.sh 5
-nc2 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=27cfa57d780855806196c83ebc9281e6099954d1" JS_DEBUG="dnew=27cfa57d780855806196c83ebc9281e6099954d1" JS_ARMS="native.stc base.stc new.stc newn.stc dnew.stc native.nst base.nst new.nst dnew.nst native.sr base.sr new.sr dnew.sr" bash lab/jspawn.sh 5
+# i#6105: is a wakeup still lost? sig_late: a thread in read/futex/epoll_wait/nanosleep under an ignored SIGCHLD
+# stream gets 500 handled SIGUSR1, each must run within 1 s. Base 3acfae00 and #50 (new); n: not following children.
+lt1 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=27cfa57d780855806196c83ebc9281e6099954d1" JS_ARMS="native.lr base.lr new.lr native.lf base.lf new.lf native.le base.le new.le native.ln base.ln new.ln" bash lab/jspawn.sh 5
+lt2 JS_EXTRA="base=3acfae00371ff9e9e43237896e2939077169d676 new=27cfa57d780855806196c83ebc9281e6099954d1" JS_ARMS="native.lr base.lr new.lr native.lf base.lf new.lf native.le base.le new.le native.ln base.ln new.ln" bash lab/jspawn.sh 5
