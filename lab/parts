@@ -1,7 +1,5 @@
 # One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
 # /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-# fix-kernel-hold (fb2175d6) against #50's head (306b017c): native, DynamoRIO alone (base, new), the client on new (newc), debug (dnew).
-# Modes: sd1-sd8 sig_daemon cells, sp1-sp4 suspend_sig, sif sig_ign signalfd, nsr/nst sig_nested, sr sig_restart, stc sig_stopcont,
-# sus/sup sigsuspend and ppoll, trap/nostorm Java, cc/ch/c/cp/ct spawn_mt.
-kh8p JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202" JS_ARMS="native.sp1 base.sp1 new.sp1 native.sp3 base.sp3 new.sp3" bash lab/jspawn.sh 15
-kh8q JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202" JS_ARMS="native.sp1 base.sp1 new.sp1 native.sp3 base.sp3 new.sp3" bash lab/jspawn.sh 15
+kh9a JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202 news=79d0fd1ff82a8e3e00338dd24061a7cd45f6ebe0" JS_ARMS="native.sp1 base.sp1 new.sp1 news.sp1" JS_HANG=250 bash lab/jspawn.sh 40
+kh9b JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202 news=79d0fd1ff82a8e3e00338dd24061a7cd45f6ebe0" JS_ARMS="native.sp1 base.sp1 new.sp1 news.sp1" JS_HANG=250 bash lab/jspawn.sh 40
+kh9c JS_EXTRA="base=306b017cd1b84eb4806f31fdf1d0051fefa63884 new=fb2175d6bcc7d4949bf716303d4329ba028c5202 news=79d0fd1ff82a8e3e00338dd24061a7cd45f6ebe0" JS_ARMS="native.sp1 base.sp1 new.sp1 news.sp1" JS_HANG=250 bash lab/jspawn.sh 40

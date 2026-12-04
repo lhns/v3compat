@@ -88,7 +88,8 @@ for i in $(seq $N); do for arm in $ARMS; do
       { echo "== session"; ps -s $pid -o pid,ppid,stat,wchan:32,cmd
         for p in $(pgrep -s $pid); do
           echo "== process $p"; ps -L -o pid,lwp,stat,wchan:32,comm -p $p
-          for tk in /proc/$p/task/*; do echo "== kstack ${tk##*/} $(cat $tk/comm 2>/dev/null) $(cat $tk/syscall 2>/dev/null | cut -d' ' -f1,9)"; sudo cat $tk/stack 2>/dev/null | head -8; done
+          for tk in /proc/$p/task/*; do echo "== kstack ${tk##*/} $(cat $tk/comm 2>/dev/null) $(cat $tk/syscall 2>/dev/null | cut -d' ' -f1,9)"; grep -E '^(SigBlk|SigPnd|ShdPnd|State)' $tk/status | tr '
+' ' '; echo; sudo cat $tk/wchan 2>/dev/null; echo; sudo cat $tk/stack 2>/dev/null | head -8; done
           sudo timeout -k 10 120 env DRDBG=${DBG[$r]} python3 lab/procdump.py $p
         done
         echo "== stdout before SIGQUIT"; cat $d/out
