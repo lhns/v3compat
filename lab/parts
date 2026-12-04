@@ -1,5 +1,7 @@
 # suspend_sig paced (ign, handler, wait) and ignall: fork head 28df87e7 against fix-native-sig-ign, native, DR alone, client.
-si1 bash lab/sigign.sh 12 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 597636a90aa79669883431a4b7468b3ffd00f906
-si2 bash lab/sigign.sh 12 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 597636a90aa79669883431a4b7468b3ffd00f906
-si3 bash lab/sigign.sh 12 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 597636a90aa79669883431a4b7468b3ffd00f906
-si4 bash lab/sigign.sh 12 28df87e78f09e1ab6b9a96072a10773b88c0c1f5 597636a90aa79669883431a4b7468b3ffd00f906
+r401 bash lab/rc40.sh 40 0ebbead2e1b4954ab4d438fa4442a505d266e0e0
+r402 bash lab/rc40.sh 40 0ebbead2e1b4954ab4d438fa4442a505d266e0e0
+r403 bash lab/rc40.sh 40 0ebbead2e1b4954ab4d438fa4442a505d266e0e0
+r404 bash lab/rc40.sh 40 0ebbead2e1b4954ab4d438fa4442a505d266e0e0
+r405 bash lab/rc40.sh 40 0ebbead2e1b4954ab4d438fa4442a505d266e0e0
+r406 bash lab/rc40.sh 40 0ebbead2e1b4954ab4d438fa4442a505d266e0e0
