@@ -26,9 +26,12 @@ Nudges stay on SIGILL; under QEMU it stays SIGSTKFLT.
 - **An app using 48 too.** The suspend still carries the nudge payload (`SI_QUEUE` and a non-zero `si_errno`, which
   libc's `sigqueue` never sets), now with 48 as its `si_signo`, so DynamoRIO tells its suspends from the app's.
   `test/suspend_sig.c` checks the app's use with a handler, blocked with `sigwaitinfo`, and with `SIG_IGN`, while the
-  exit suspends its threads: output and status equal natively and translated.
+  exit suspends its threads: sent one at a time, output and status equal natively and translated. A burst of queued
+  real-time signals loses some under DynamoRIO whatever the number, with SIGILL suspends too: a separate bug.
 - **A full queue.** A queued signal can fail with EAGAIN at RLIMIT_SIGPENDING. The exit's synch takes a failed
   suspend as done, so it would clean up a running thread. The sender retries until there is room instead.
+- **Takeover.** During init and attach DynamoRIO first ignores every signal it can delay, which includes real-time
+  ones; the suspend signal is exempt, since taking over the threads needs it from the start.
 
 ## Consequences
 - With [0012](0012-kernel-signalfd.md): 48 is DynamoRIO's own signal, so it stays out of the watched set and is never
