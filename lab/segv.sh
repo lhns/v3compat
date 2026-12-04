@@ -128,7 +128,7 @@ vmp) # vmp RUNS ARM: DynamoRIO alone, traces on, -lab_poison ARM (1 multi entrie
     for i in $(seq $2); do
       GDBD=/tmp/dr-rel/lib64/release/libdynamorio.so.debug runone 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -pause_on_error -lab_poison $3 -- $RS 8 3 fmajit sig; rc=$?
       if grep -q VMPSTALE /tmp/s.err; then stale=$((stale+1)); [ $stale -le 25 ] && { echo "STALE run $i rc=$rc"; grep -E "VMPSTALE|VMPSYNCH|VMPMD" /tmp/s.err | head -14 | sed 's/^/  s /'; }; fi
-      [ $rc = 0 ] && continue; bad=$((bad+1)); grep -qE "VMPOISON|HPOISON|VMPTLIST" /tmp/s.err && hits=$((hits+1))
+      [ $rc = 0 ] && continue; bad=$((bad+1)); grep -qE "VMPOISON|HPOISON|VMPTLIST|VMPSMC" /tmp/s.err && hits=$((hits+1))
       fail rel $i $rc
     done
     echo "RESULT segv vmp arm $3: $bad of $2 bad, $hits with a poison report, $stale with a case-9381 fallback" ;;

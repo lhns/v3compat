@@ -1,11 +1,10 @@
-# lab-tres round 3: backtraces for each failure class on 075f3a0d. h*: the head (arms); p*: the head + poisoned entries and VMPTLIST (lab-vmpoison3).
-# Every failure: cores kept (gdb, all threads, DR symbols), a DR crash paused (-pause_on_error) and its thread unwound, a hang's live backtraces.
-s1 bash lab/segv.sh smoke 075f3a0d64ca458afe72b8e064db219e94b9592a
+# lab-tres round 2 of the backtrace rounds. h*: the head 075f3a0d; p*: + poisoned entries, VMPTLIST and VMPSMC (a writer's walk of its fragment's also chain, with the free histories: freer, lock state, flush, fragment frees; lab-vmpoison3 2c2e364e).
+# Every failure: core or live backtraces with DR symbols.
 h1 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
 h2 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
 h3 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
 h4 bash lab/segv.sh arms 800 075f3a0d64ca458afe72b8e064db219e94b9592a
-p1 FORK=aefbe435f3591052ac75576b82e46497f075da6e bash lab/segv.sh vmp 800 1
-p2 FORK=aefbe435f3591052ac75576b82e46497f075da6e bash lab/segv.sh vmp 800 1
-p3 FORK=aefbe435f3591052ac75576b82e46497f075da6e bash lab/segv.sh vmp 800 1
-p4 FORK=aefbe435f3591052ac75576b82e46497f075da6e bash lab/segv.sh vmp 800 1
+p1 FORK=2c2e364e268dfee57885e41e0b4e8fe8fd051ef3 bash lab/segv.sh vmp 800 1
+p2 FORK=2c2e364e268dfee57885e41e0b4e8fe8fd051ef3 bash lab/segv.sh vmp 800 1
+p3 FORK=2c2e364e268dfee57885e41e0b4e8fe8fd051ef3 bash lab/segv.sh vmp 800 1
+p4 FORK=2c2e364e268dfee57885e41e0b4e8fe8fd051ef3 bash lab/segv.sh vmp 800 1
