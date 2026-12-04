@@ -78,7 +78,7 @@ vmp) # vmp RUNS ARM: DynamoRIO alone, traces on, -lab_poison ARM (1 multi entrie
     for i in $(seq $2); do
       timeout -s KILL 60 /tmp/dr-rel/bin64/drrun -no_enable_reset -no_ignore_syscalls -stderr_mask 15 -lab_poison $3 -- $RS 8 3 fmajit sig >/dev/null 2>/tmp/s.err; rc=$?
       [ $rc = 0 ] && continue; bad=$((bad+1)); grep -qE "VMPOISON|HPOISON" /tmp/s.err && hits=$((hits+1))
-      echo "--- run $i rc=$rc"; grep -E "VMPSTALE|VMPCROSS|VMPRING|VMPDIAG|VMPOISON|HPOISON|internal crash|Received SIG" /tmp/s.err | head -14
+      echo "--- run $i rc=$rc"; grep -E "VMPSYNCH|VMPSTALE|VMPCROSS|VMPRING|VMPDIAG|VMPOISON|HPOISON|internal crash|Received SIG" /tmp/s.err | head -14
     done
     echo "RESULT segv vmp arm $3: $bad of $2 bad, $hits with a poison report" ;;
 arms) # arms RUNS SHA...: DynamoRIO alone, traces on, each fork commit built and run in turn per round, so

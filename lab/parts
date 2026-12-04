@@ -1,14 +1,7 @@
-# lab-vmp3, round 4. s*: fork lab-vmpoison2 at db031dcc, VMPSTALE: the owner of each stale multi-init entry a
-# flush walk frees, and why its trace was not squashed. m*: DynamoRIO alone, traces on, interleaved per round:
-# arm0 base d4c96bd9, arm1 eabdbc94 (squash also on per-block lists), arm2 7e9321cf (the walk squashes the trace
-# that owns a stale entry). No poison in the arms.
-s1 FORK=db031dcc5f8de64d08a1ba3dcb4d6f4f6ea3a36a bash lab/segv.sh vmp 200 1
-s2 FORK=db031dcc5f8de64d08a1ba3dcb4d6f4f6ea3a36a bash lab/segv.sh vmp 200 1
-s3 FORK=db031dcc5f8de64d08a1ba3dcb4d6f4f6ea3a36a bash lab/segv.sh vmp 200 1
-m1 bash lab/segv.sh arms 400 d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 eabdbc94dc3c4e77ac5dda1f6848fd6cb96f7f4f 7e9321cf59ae66a5ef642ab0b7966c1ac7467088
-m2 bash lab/segv.sh arms 400 d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 eabdbc94dc3c4e77ac5dda1f6848fd6cb96f7f4f 7e9321cf59ae66a5ef642ab0b7966c1ac7467088
-m3 bash lab/segv.sh arms 400 d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 eabdbc94dc3c4e77ac5dda1f6848fd6cb96f7f4f 7e9321cf59ae66a5ef642ab0b7966c1ac7467088
-m4 bash lab/segv.sh arms 400 d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 eabdbc94dc3c4e77ac5dda1f6848fd6cb96f7f4f 7e9321cf59ae66a5ef642ab0b7966c1ac7467088
-# c*: the same arms under the client, traces on (arm1 can only matter where a client takes traces).
-c1 bash lab/segv.sh carms 300 d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 eabdbc94dc3c4e77ac5dda1f6848fd6cb96f7f4f 7e9321cf59ae66a5ef642ab0b7966c1ac7467088
-c2 bash lab/segv.sh carms 300 d4c96bd9a835e664fedbcbbed34c76ea22f49bd4 eabdbc94dc3c4e77ac5dda1f6848fd6cb96f7f4f 7e9321cf59ae66a5ef642ab0b7966c1ac7467088
+# lab-vmp3, round 5: fork lab-vmpoison2 at b7a8ad75, VMPSYNCH: for each stale multi-init entry a flush walk
+# frees, its owner's flush synch state now and at its squash check, and the flush stage when it last went
+# couldbelinking (round 4's arms ran on 59c0bec).
+y1 FORK=b7a8ad7551d3e40691e9cf467f38d5e3b30a8d7f bash lab/segv.sh vmp 200 1
+y2 FORK=b7a8ad7551d3e40691e9cf467f38d5e3b30a8d7f bash lab/segv.sh vmp 200 1
+y3 FORK=b7a8ad7551d3e40691e9cf467f38d5e3b30a8d7f bash lab/segv.sh vmp 200 1
+y4 FORK=b7a8ad7551d3e40691e9cf467f38d5e3b30a8d7f bash lab/segv.sh vmp 200 1
