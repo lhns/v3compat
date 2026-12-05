@@ -17,7 +17,7 @@ for i in $(seq $N); do for a in $ARMS; do
   timeout -s KILL 60 ${CMD[$a]} /tmp/storm 48 ${PACED:-} >/tmp/o.txt 2>/tmp/e.txt </dev/null; rc=$?
   if [ $rc = 0 ] && grep -q '^PASS' /tmp/o.txt; then ok[$a]=$(( ${ok[$a]:-0} + 1 ))
   else codes[$a]="${codes[$a]} $rc"
-    echo "== $a run $i: rc=$rc $(grep -o 'Cannot correctly handle.*\|internal crash at PC [0-9a-fx]*\|^Base: [0-9a-fx]*' /tmp/e.txt | tr '\n' ' ') $(head -1 /tmp/o.txt)"
+    echo "== $a run $i: rc=$rc $(grep -o 'Cannot correctly handle.*\|internal crash at PC [0-9a-fx]*\|^LABK.*\|^Base: [0-9a-fx]*' /tmp/e.txt | tr '\n' ' ') $(head -1 /tmp/o.txt)"
   fi
 done; done
 for a in $ARMS; do echo "RESULT $a: ${ok[$a]:-0} of ${n[$a]} ok (failures by status:${codes[$a]})"; done
