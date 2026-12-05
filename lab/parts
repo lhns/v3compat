@@ -1,7 +1,7 @@
 # storm48 unpaced under DynamoRIO alone on f6cb60d5: the hangs' thread states and stacks.
-s1 bash lab/stormhang.sh 60 3
-s2 bash lab/stormhang.sh 60 3
-s3 bash lab/stormhang.sh 60 3
-s4 bash lab/stormhang.sh 60 3
-s5 bash lab/stormhang.sh 60 3
-s6 bash lab/stormhang.sh 60 3
+s1 bash lab/stormhang.sh 60 2
+s2 bash lab/stormhang.sh 60 2
+s3 bash lab/stormhang.sh 60 2
+s4 bash lab/stormhang.sh 60 2
+s5 bash lab/stormhang.sh 60 2
+s6 bash lab/stormhang.sh 60 2
