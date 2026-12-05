@@ -54,12 +54,30 @@ flowchart TB
     fork_flush_synch_batch["✔ Flushes wait for<br/>threads together"]
     fork_vfork_false_89["✔ Concurrent vforks<br/>break"]
     fork_vfork_bare_status0["✔ Status 0 in bare<br/>vfork cells"]
-    fork_vfork_core_thread>"⚠ Wrong core thread in<br/>vfork cells"]
+    fork_vfork_core_thread["✔ Wrong core thread in<br/>vfork cells"]
     fork_group_end_park["✖ Park late threads<br/>with signals blocked"]
-    fork_jvm_crash_jspawn>"⚠ JVM crash under<br/>jspawn"]
-    fork_fmajit_bare>"⚠ fmajit failures on<br/>bare DynamoRIO"]
+    fork_jvm_crash_jspawn["✔ JVM crash while<br/>spawning"]
+    fork_fmajit_bare["✔ fmajit failures on<br/>bare DynamoRIO"]
     fork_kill_exit_status["✔ Status 0 after a<br/>fault"]
+    fork_vfork_kill_intent["✔ False 89 on a kill<br/>mid-acquire"]
     fork_eintr_stale_restart["✔ Restarted wait runs<br/>again"]
+    fork_jvm_trap_spawn["✔ JVM crash when<br/>children get SIGTERM"]
+    fork_exit_refuse_flush["✔ Refusal hangs during<br/>a flush"]
+    fork_exit_gone_thread["✔ Exit waits for<br/>vanished thread"]
+    fork_sigchld_flags["✔ SIGCHLD's no-wait<br/>flags"]
+    fork_fmajit_rare>"⚠ Rare bare-DynamoRIO<br/>crashes, traces on"]
+    fork_exit_suspend_lost["✔ Lost suspend signal<br/>at exit"]
+    fork_flush_last_fragment["✔ Flush freed a<br/>trace's last fragment"]
+    fork_mprotect_holes["✔ mprotect across<br/>holes in merged areas"]
+    fork_app_signal_48["✔ App's own signal 48<br/>after #35;54"]
+    fork_sent_signal_core_thread>"⚠ Core of a self-sent<br/>signal"]
+    fork_nested_signal_drop["✔ Signals dropped<br/>while another is<br/>delivered"]
+    fork_signal_lost_wakeup["✔ Lost wakeup before a<br/>blocking syscall"]
+    fork_ignored_signal_eintr>"⚠ Ignored signals end<br/>non-restarting<br/>syscalls"]
+    fork_java_spawn_rate>"⚠ Java spawns far<br/>slower under DynamoRIO"]
+    fork_squash_lock_order["✔ Lock-order inversion<br/>in the trace squash"]
+    fork_vfork_ledger_atomic["✔ Vfork lock ledger<br/>acquire window"]
+    fork_kernel_hold["▶ Kernel holds app-<br/>blocked signals"]
     fork_exit_lock_review("○ Review the fork's<br/>exit lock change")
     fork_reset_fix["⏸ Make the cache reset<br/>safe"]
     fork_signal_hang ~~~ fork_thread_private
@@ -116,9 +134,31 @@ flowchart TB
     fork_vfork_bare_status0 ~~~ fork_jvm_crash_jspawn
     fork_vfork_core_thread ~~~ fork_fmajit_bare
     fork_group_end_park ~~~ fork_kill_exit_status
-    fork_jvm_crash_jspawn ~~~ fork_eintr_stale_restart
-    fork_fmajit_bare ~~~ fork_exit_lock_review
-    fork_kill_exit_status ~~~ fork_reset_fix
+    fork_jvm_crash_jspawn ~~~ fork_vfork_kill_intent
+    fork_fmajit_bare ~~~ fork_eintr_stale_restart
+    fork_kill_exit_status ~~~ fork_jvm_trap_spawn
+    fork_vfork_kill_intent ~~~ fork_exit_refuse_flush
+    fork_eintr_stale_restart ~~~ fork_exit_gone_thread
+    fork_jvm_trap_spawn ~~~ fork_sigchld_flags
+    fork_exit_refuse_flush ~~~ fork_fmajit_rare
+    fork_exit_gone_thread ~~~ fork_exit_suspend_lost
+    fork_sigchld_flags ~~~ fork_flush_last_fragment
+    fork_fmajit_rare ~~~ fork_mprotect_holes
+    fork_exit_suspend_lost ~~~ fork_app_signal_48
+    fork_flush_last_fragment ~~~ fork_sent_signal_core_thread
+    fork_mprotect_holes ~~~ fork_nested_signal_drop
+    fork_app_signal_48 ~~~ fork_nested_signal_drop
+    fork_sent_signal_core_thread ~~~ fork_nested_signal_drop
+    fork_nested_signal_drop ~~~ fork_signal_lost_wakeup
+    fork_signal_lost_wakeup ~~~ fork_ignored_signal_eintr
+    fork_signal_lost_wakeup ~~~ fork_java_spawn_rate
+    fork_signal_lost_wakeup ~~~ fork_squash_lock_order
+    fork_ignored_signal_eintr ~~~ fork_vfork_ledger_atomic
+    fork_java_spawn_rate ~~~ fork_kernel_hold
+    fork_squash_lock_order ~~~ fork_exit_lock_review
+    fork_vfork_ledger_atomic ~~~ fork_reset_fix
+    fork_kernel_hold ~~~ fork_reset_fix
+    fork_exit_lock_review ~~~ fork_reset_fix
     fork_signal_hang --> fork_thread_private
     fork_signal_hang --> fork_build
     fork_build --> fork_clone3
@@ -166,8 +206,26 @@ flowchart TB
     fork_vfork_child_blocked --> fork_jvm_crash_jspawn
     fork_flush_synch_batch --> fork_fmajit_bare
     fork_vfork_window --> fork_kill_exit_status
+    fork_vfork_kill_gate --> fork_vfork_kill_intent
     fork_sigchld_eintr --> fork_eintr_stale_restart
     fork_vfork_false_89 --> fork_eintr_stale_restart
+    fork_jvm_crash_jspawn --> fork_jvm_trap_spawn
+    fork_exit_default_action --> fork_exit_refuse_flush
+    fork_bare_dr_hang --> fork_exit_gone_thread
+    fork_eintr_stale_restart --> fork_sigchld_flags
+    fork_fmajit_bare --> fork_fmajit_rare
+    fork_exit_gone_thread --> fork_exit_suspend_lost
+    fork_fmajit_bare --> fork_flush_last_fragment
+    fork_fmajit_bare --> fork_mprotect_holes
+    fork_exit_suspend_lost --> fork_app_signal_48
+    fork_vfork_core_thread --> fork_sent_signal_core_thread
+    fork_signal_deviations --> fork_nested_signal_drop
+    fork_nested_signal_drop --> fork_signal_lost_wakeup
+    fork_signal_lost_wakeup --> fork_ignored_signal_eintr
+    fork_jvm_trap_spawn --> fork_java_spawn_rate
+    fork_fmajit_bare --> fork_squash_lock_order
+    fork_vfork_kill_intent --> fork_vfork_ledger_atomic
+    fork_nested_signal_drop --> fork_kernel_hold
     fork_vfork_kill --> fork_exit_lock_review
     fork_safe_spot --> fork_reset_fix
     classDef vsucc fill:#2e9e4f,stroke:#1b6b34,color:#fff
@@ -184,13 +242,14 @@ flowchart TB
     classDef decided fill:#ece0f7,stroke:#7b3fb5,stroke-dasharray:2 2,color:#111
     classDef finding fill:#ffe0b2,stroke:#d84315,stroke-width:2px,color:#111
     classDef waiting fill:#e3f2fd,stroke:#1f6fc5,stroke-dasharray:5 5,color:#111
-    class fork_signal_hang,fork_ignore_syscalls,fork_vfork_signal,fork_signal_unlink,fork_map32bit,fork_torn_exit,fork_vfork_exit,fork_thread_create_fail,fork_kill_signal,fork_vfork_exit_race,fork_trace_teardown,fork_ibl_race,fork_trace_emit,fork_sig_thread_start,fork_sigxcpu,fork_selfmod_xl8,fork_exit_sigmask,fork_safe_spot,fork_flushed_sandboxed,fork_close_range,fork_selfwrite_flush,fork_heap_race,fork_selfmod_race,fork_sigchld_eintr,fork_vfork_child_blocked,fork_vfork_false_89,fork_vfork_bare_status0,fork_kill_exit_status,fork_eintr_stale_restart vsucc
+    class fork_signal_hang,fork_ignore_syscalls,fork_vfork_signal,fork_signal_unlink,fork_map32bit,fork_torn_exit,fork_vfork_exit,fork_thread_create_fail,fork_kill_signal,fork_vfork_exit_race,fork_trace_teardown,fork_ibl_race,fork_trace_emit,fork_sig_thread_start,fork_sigxcpu,fork_selfmod_xl8,fork_exit_sigmask,fork_safe_spot,fork_flushed_sandboxed,fork_close_range,fork_selfwrite_flush,fork_heap_race,fork_selfmod_race,fork_sigchld_eintr,fork_vfork_child_blocked,fork_vfork_false_89,fork_vfork_bare_status0,fork_vfork_core_thread,fork_fmajit_bare,fork_kill_exit_status,fork_vfork_kill_intent,fork_eintr_stale_restart,fork_exit_refuse_flush,fork_exit_gone_thread,fork_exit_suspend_lost,fork_app_signal_48,fork_nested_signal_drop,fork_signal_lost_wakeup vsucc
     class fork_thread_private,fork_vfork_state,fork_group_end_park dead
     class fork_build,fork_clone3,fork_exit_default_action,fork_exit_shift,fork_flush_synch_batch unrated
     class fork_cache_reset,fork_vfork_kill mixed
-    class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate succ
+    class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate,fork_jvm_crash_jspawn,fork_jvm_trap_spawn,fork_sigchld_flags,fork_flush_last_fragment,fork_mprotect_holes,fork_squash_lock_order,fork_vfork_ledger_atomic succ
     class fork_regstress_segv,fork_reset_fix parked
-    class fork_signal_deviations,fork_exit_synch_limit,fork_vfork_core_thread,fork_jvm_crash_jspawn,fork_fmajit_bare finding
+    class fork_signal_deviations,fork_exit_synch_limit,fork_fmajit_rare,fork_sent_signal_core_thread,fork_ignored_signal_eintr,fork_java_spawn_rate finding
+    class fork_kernel_hold inprog
     class fork_exit_lock_review next
 ```
 <!-- END GENERATED: track-fork -->
@@ -246,16 +305,34 @@ flowchart TB
 | `fork-exit-shift` | Exit offsets in one walk | fix | gh-runners | done | unrated | 2026-11-30 | 2026-12-01 | perf-profile-nt, fork-torn-exit |  |  |  | lhns/dynamorio#31; branch lab-perf-shift; branch lab-perf-shiftcheck; docs/plan.md |
 | `fork-vfork-89-limit` | Accept status 89 for outside kills | decision | owner | done | n/a | 2026-12-01 | 2026-12-01 | fork-signal-deviations |  |  |  | docs/plan.md; CHANGELOG.md |
 | `fork-vfork-kill-gate` | Delay kills of vfork children | fix | agent | done | successful | 2026-12-01 | 2026-12-01 | fork-vfork-window |  |  | 42 of 84 to 1 | lhns/dynamorio#34; docs/plan.md; branch lab-vfork-window7 |
+| `fork-vfork-kill-intent` | False 89 on a kill mid-acquire | fix | agent | done | very-successful | 2026-12-03 | 2026-12-03 | fork-vfork-kill-gate |  |  | 9 of 1200 to 0 of 3600 | lhns/dynamorio#42; branch fix-vfork-kill-intent; branch lab-vkill-ledger; branch lab-vkill-intent; docs/plan.md |
 | `fork-sigchld-eintr` | Ignored signals cut sleeps short | fix | agent | done | very-successful | 2026-12-01 | 2026-12-01 | fork-signal-deviations |  |  | 31 of 32 to 0 | lhns/dynamorio#35; docs/plan.md; branch lab-signals10 |
 | `fork-vfork-child-blocked` | Vfork children that ignore signals | fix | agent | done | very-successful | 2026-12-01 | 2026-12-01 | fork-signal-deviations |  |  | 780 of 800 children dead to 0 | lhns/dynamorio#38; docs/plan.md; branch lab-blocked-v3 |
 | `fork-flush-synch-batch` | Flushes wait for threads together | fix | agent | done | unrated | 2026-12-01 | 2026-12-01 | fork-exit-shift |  |  |  | lhns/dynamorio#37; docs/plan.md; branch lab-fmahang-fs |
 | `fork-vfork-false-89` | Concurrent vforks break | fix | agent | done | very-successful | 2026-12-01 | 2026-12-03 | fork-vfork-kill-gate |  |  | 45 of 45 to 0 false 89s | lhns/dynamorio#40; branch fix-vfork-watch-stale; branch lab-jspawn89; docs/plan.md |
 | `fork-eintr-stale-restart` | Restarted wait runs again | fix | agent | done | very-successful | 2026-12-03 | 2026-12-03 | fork-sigchld-eintr, fork-vfork-false-89 |  |  | 42 of 120 to 0 | lhns/dynamorio#41; branch fix-eintr-stale-restart; branch lab-eintr-diag; docs/plan.md |
 | `fork-vfork-bare-status0` | Status 0 in bare vfork cells | fix | agent | done | very-successful | 2026-12-01 | 2026-12-03 | fork-bare-dr-hang |  |  | 15 of 320 to 0 | lhns/dynamorio#39; branch lab-pin103; docs/plan.md |
-| `fork-vfork-core-thread` | Wrong core thread in vfork cells | defect | agent | next | unrated | 2026-12-01 |  | fork-vfork-window |  |  |  | docs/plan.md |
+| `fork-vfork-core-thread` | Wrong core thread in vfork cells | fix | agent | done | very-successful | 2026-12-01 | 2026-12-04 | fork-vfork-window |  |  | 44 to 62 of 80 to 0 | lhns/dynamorio#45; branch fix-vfork-core-thread; branch lab-coreab; docs/plan.md |
 | `fork-group-end-park` | Park late threads with signals blocked | fix | agent | abandoned | dead-end | 2026-12-01 | 2026-12-01 | fork-vfork-window |  |  |  | docs/plan.md; branch lab-park-ab |
-| `fork-jvm-crash-jspawn` | JVM crash under jspawn | defect | agent | in-progress | unrated | 2026-12-01 |  | fork-vfork-child-blocked |  |  |  | docs/plan.md |
-| `fork-fmajit-bare` | fmajit failures on bare DynamoRIO | defect | agent | in-progress | unrated | 2026-12-01 |  | fork-flush-synch-batch |  |  |  | docs/plan.md |
+| `fork-jvm-crash-jspawn` | JVM crash while spawning | fix | agent | done | successful | 2026-12-01 | 2026-12-04 | fork-vfork-child-blocked |  |  | 275 of 280 to 0 | lhns/dynamorio#43; branch fix-vfork-execve-flushtime; branch lab-jspawn-fix; docs/plan.md |
+| `fork-fmajit-bare` | fmajit failures on bare DynamoRIO | fix | agent | done | very-successful | 2026-12-01 | 2026-12-04 | fork-flush-synch-batch |  |  | 168 of 1,600 to 1 of 1,600 | lhns/dynamorio#48; branch fix-trace-abort-multi; branch lab-tsquash; branch lab-tres; docs/plan.md |
+| `fork-jvm-trap-spawn` | JVM crash when children get SIGTERM | fix | agent | done | successful | 2026-12-03 | 2026-12-04 | fork-jvm-crash-jspawn |  |  | 16 of 16 to 0 | lhns/dynamorio#46; branch fix-stale-restart-frame; branch lab-jspawn-sigdiag; docs/plan.md |
+| `fork-exit-refuse-flush` | Refusal hangs during a flush | fix | agent | done | very-successful | 2026-12-03 | 2026-12-04 | fork-exit-default-action |  |  | 22 of 900 to 0 | lhns/dynamorio#44; branch fix-exit-process-linking; branch lab-refab; docs/plan.md |
+| `fork-exit-gone-thread` | Exit waits for vanished thread | fix | agent | done | very-successful | 2026-12-03 | 2026-12-04 | fork-bare-dr-hang |  |  | 16 of 19,200 to 0 | lhns/dynamorio#47; branch fix-exit-synch-gone-thread; branch lab-phab; docs/plan.md |
+| `fork-sigchld-flags` | SIGCHLD's no-wait flags | fix | agent | done | successful | 2026-12-04 | 2026-12-04 | fork-eintr-stale-restart |  |  | 3 of 4 cases to 0 | lhns/dynamorio#49; branch fix-sigchld-flags; docs/plan.md |
+| `fork-fmajit-rare` | Rare bare-DynamoRIO crashes, traces on | defect | agent | in-progress | unrated | 2026-12-04 |  | fork-fmajit-bare |  |  |  | docs/plan.md; branch lab-tres; lhns/dynamorio#55; lhns/dynamorio#56; lhns/dynamorio#57 |
+| `fork-exit-suspend-lost` | Lost suspend signal at exit | fix | agent | done | very-successful | 2026-12-04 | 2026-12-04 | fork-exit-gone-thread |  |  | 2 of 2,112 to 0 | lhns/dynamorio#54; branch fix-suspend-rt-signal; branch lab-xl8ab; docs/adr/0013-real-time-suspend-signal.md; docs/plan.md |
+| `fork-flush-last-fragment` | Flush freed a trace's last fragment | fix | agent | done | successful | 2026-12-04 | 2026-12-04 | fork-fmajit-bare |  |  | debug asserts 3 and 10 to 0 | lhns/dynamorio#55; lhns/dynamorio#56; branch fix-private-flush-last-fragment; branch lab-pflush; docs/plan.md |
+| `fork-mprotect-holes` | mprotect across holes in merged areas | fix | agent | done | successful | 2026-12-04 | 2026-12-04 | fork-fmajit-bare |  |  | 1 of 6,400 to 0 | lhns/dynamorio#57; branch fix-mprotect-holes; branch lab-mprot; docs/plan.md |
+| `fork-app-signal-48` | App's own signal 48 after #54 | fix | agent | done | very-successful | 2026-12-04 | 2026-12-04 | fork-exit-suspend-lost |  |  | ign 7 of 48 to 48 of 48 | lhns/dynamorio#59; branch fix-app-signal-48; branch lab-sigign; docs/plan.md |
+| `fork-sent-signal-core-thread` | Core of a self-sent signal | defect | agent | next | unrated | 2026-12-04 |  | fork-vfork-core-thread |  |  |  | docs/plan.md; branch lab-coreab |
+| `fork-nested-signal-drop` | Signals dropped while another is delivered | fix | agent | done | very-successful | 2026-12-04 | 2026-12-04 | fork-signal-deviations |  |  | 0 of 150 rounds right to 150 of 150 | lhns/dynamorio#50; branch fix-nested-signal-drop; docs/plan.md |
+| `fork-signal-lost-wakeup` | Lost wakeup before a blocking syscall | fix | agent | done | very-successful | 2026-12-04 | 2026-12-04 | fork-nested-signal-drop |  |  | window widened: head 20 of 20 bad, fix 0 of 40 | lhns/dynamorio#58; branch fix-syscall-entry-window; branch lab-sew; docs/plan.md |
+| `fork-ignored-signal-eintr` | Ignored signals end non-restarting syscalls | defect | agent | next | unrated | 2026-12-04 |  | fork-signal-lost-wakeup |  |  |  | docs/plan.md |
+| `fork-java-spawn-rate` | Java spawns far slower under DynamoRIO | defect | agent | next | unrated | 2026-12-04 |  | fork-jvm-trap-spawn |  |  |  | docs/plan.md; branch lab-jspawn-xd |
+| `fork-squash-lock-order` | Lock-order inversion in the trace squash | fix | agent | done | successful | 2026-12-04 | 2026-12-04 | fork-fmajit-bare |  |  | argued from the lock ranks | lhns/dynamorio#51; branch fix-squash-lock-order; branch lab-tlock; docs/plan.md |
+| `fork-vfork-ledger-atomic` | Vfork lock ledger acquire window | fix | agent | done | successful | 2026-12-04 | 2026-12-04 | fork-vfork-kill-intent |  |  | 0 of 3,600 bad | lhns/dynamorio#52; branch fix-vfork-ledger-atomic; branch lab-vled; docs/plan.md |
+| `fork-kernel-hold` | Kernel holds app-blocked signals | fix | agent | in-progress | unrated | 2026-12-04 |  | fork-nested-signal-drop |  |  |  | docs/plan.md; branch lab-a-hold |
 
 ### Details per node
 
@@ -306,17 +383,35 @@ flowchart TB
 | `fork-vfork-state` | Vfork child state built before clone | So the 89 from outside kills needs another mechanism |  | Building the vfork child's state before the clone cannot close status 89: children killed from outside also die after their init holding DynamoRIO locks (heap, bb_building_lock and others). The owner accepted 89 for outside kills instead. |  |  |  |  |  |
 | `fork-exit-shift` | Exit offsets in one walk |  |  | The fork's torn-exit fix measured each block's exit offsets once per candidate shift; finding them once makes block building 3-13% faster. In the pin since the exit and vfork fixes. |  |  |  |  |  |
 | `fork-vfork-89-limit` | Accept status 89 for outside kills |  |  | The owner accepted exit status 89 as a documented limit when another process SIGKILLs a vfork child while it holds a DynamoRIO lock; robust locks and running the child natively were rejected. A single SIGTERM or SIGINT from outside and a SIGKILL to the whole group end as natively. | Checked 2026-12-01: one SIGTERM or SIGINT from outside 0 of 240 with #38, SIGKILL to the group always 137. |  |  |  |  |
-| `fork-vfork-kill-gate` | Delay kills of vfork children | 42 of 84 runs bad on base, 1 of 84 with the gate | 42 of 84 to 1 | When the program SIGKILLs its own vfork child, the kill now waits until the child holds no DynamoRIO lock: wrong statuses fell from 42 of 84 runs to 1 of 84. The one left is unexplained and stays open. |  |  |  |  |  |
+| `fork-vfork-kill-gate` | Delay kills of vfork children | 42 of 84 runs bad on base, 1 of 84 with the gate | 42 of 84 to 1 | When the program SIGKILLs its own vfork child, the kill now waits until the child holds no DynamoRIO lock: wrong statuses fell from 42 of 84 runs to 1 of 84. The one left was a false 89, fixed by #42 (`fork-vfork-kill-intent`). |  |  |  |  |  |
+| `fork-vfork-kill-intent` | False 89 on a kill mid-acquire | 0 of 3600 bad, no hang and 0 gate timeouts | 9 of 1200 to 0 of 3600 | The last status 89 from a program killing its own vfork child was false: a child killed while about to take a DynamoRIO lock was counted as holding it. Such a child is no longer counted, and 3,600 runs ended without a wrong status. |  |  |  |  |  |
 | `fork-sigchld-eintr` | Ignored signals cut sleeps short | 31 of 32 runs bad on base, 0 of 32 with the fix | 31 of 32 to 0 | Under DynamoRIO a signal the program ignores, such as a child's SIGCHLD, made a sleep or wait return early with EINTR, which never happens natively. A fixed list of such calls now restarts with the time left; the rest still return EINTR as before, which is bounded. |  |  |  |  |  |
 | `fork-vfork-child-blocked` | Vfork children that ignore signals | 20 of 20 runs bad, 780 of 800 children dead, against 0 of 20 and 0 | 780 of 800 children dead to 0 | A vfork child died of a signal it ignores or handles before its exec, and a storm of a signal the program ignores could starve the thread it went to. Vfork children now start with signals blocked and the kernel ignores what the program ignores: 780 of 800 children dead to 0, and no starved thread. |  |  |  |  |  |
 | `fork-flush-synch-batch` | Flushes wait for threads together | The flusher now asks every linking thread first and then waits, so the waits overlap. |  | Eight threads regenerating FMA code under signals took minutes instead of seconds because DynamoRIO's flushes waited for threads one at a time; they now wait for all at once. |  |  |  |  |  |
 | `fork-vfork-false-89` | Concurrent vforks break | the fix on each merge commit from d9aa6c7e to fcf363f8 no 89, hang or crash at any thread count | 45 of 45 to 0 false 89s | Threads starting programs at the same moment, as Java does, could end the process with status 89 for a child that held nothing, or make a child fail or hang: a child whose exec was still running had its DynamoRIO memory freed by another thread's vfork. That memory is now kept until the child's parent is back. |  |  |  |  |  |
 | `fork-eintr-stale-restart` | Restarted wait runs again | 42 of 120 runs bad with #40 alone, 0 of 120 with the fix | 42 of 120 to 0 | With #35, a wait cut short by a child's SIGCHLD was restarted twice: once at once, and again later from the pending signal, with the registers of then. Threads starting programs in a loop then saw posix_spawn fail for a child that ran fine. The second restart is gone. |  |  |  |  |  |
 | `fork-vfork-bare-status0` | Status 0 in bare vfork cells | status 0 in 5 and 10 of 160 runs on d9aa6c7e, 0 and 0 on b4264d09 | 15 of 320 to 0 | With a vfork child alive, a thread faulting on DynamoRIO alone or with the empty client ended the process with status 0 in 2 to 6 of 30 runs, never under our client. It was the race fixed in #39: none on the new pin. |  |  |  |  |  |
-| `fork-vfork-core-thread` | Wrong core thread in vfork cells |  |  | With a vfork child alive the exit status is native's, but the core is dumped from DynamoRIO's own syscall rather than the thread that faulted, because the thread ending the group re-raises the signal from there. |  |  |  |  |  |
+| `fork-vfork-core-thread` | Wrong core thread in vfork cells | on the fix 0 in all six, the faulting app pc as natively | 44 to 62 of 80 to 0 | With a vfork child alive the exit status was native's but the core came from DynamoRIO's own syscall instead of the thread that faulted. The group's other threads are now ended and the signal re-raised in the app's context, so the core is the faulting app pc, as natively. |  |  |  |  |  |
 | `fork-group-end-park` | Park late threads with signals blocked | it changed nothing measurable |  | A defensive change to how new threads of an ending process wait was tried against the vfork cells and changed nothing measurable, so it was dropped. |  |  |  |  |  |
-| `fork-jvm-crash-jspawn` | JVM crash under jspawn |  |  | Java spawning programs under a SIGTERM storm crashes about once in 200 runs, on the old fork pin as well as the new; the concurrent-vfork bug may be behind it. |  |  |  |  |  |
-| `fork-fmajit-bare` | fmajit failures on bare DynamoRIO |  |  | The FMA code-churn stress test fails in about 1 run in 10 on DynamoRIO alone and with the empty client, on every fork version tested, never under our client: DynamoRIO kills the process after a fault in its code cache or generated code. |  |  |  |  |  |
+| `fork-jvm-crash-jspawn` | JVM crash while spawning | base 275 of 280, the fix 0 of 280 | 275 of 280 to 0 | Java crashed while starting programs from several threads: a vfork child about to exec freed shared code one thread too early when it was cleaned up, so another thread ran freed code. The child now only drops what it was counted in. |  |  |  |  |  |
+| `fork-fmajit-bare` | fmajit failures on bare DynamoRIO | DynamoRIO alone 168 of 1,600 against 1 of 1,600; under the client 9 of 900 against 0 of 900 | 168 of 1,600 to 1 of 1,600 | With traces on, a flush could free part of a trace another thread was still building when a mapping grew into the flushed range; that thread freed it again later and DynamoRIO crashed or hung in about 1 run in 10 under code churn. The flush now ends such traces first. | Pin bundled with the other fork fixes of this round. |  |  |  |  |
+| `fork-jvm-trap-spawn` | JVM crash when children get SIGTERM | without the fix 16 of 16 crash, with it 0 of 16 | 16 of 16 to 0 | Java that handles SIGTERM crashed when a storm of it reached the programs it was starting: a delayed signal sent the thread back into a read it had long left, with that time's registers. Such a delayed signal now forgets the read. |  |  |  |  |  |
+| `fork-exit-refuse-flush` | Refusal hangs during a flush | 22 of 900 hang on base, 0 of 900 with the fix | 22 of 900 to 0 | When the client refused an instruction while another thread's flush was under way, the refusing thread waited on a lock the flush held, and the process hung. It now leaves DynamoRIO's linking state before it ends the process. |  |  |  |  |  |
+| `fork-exit-gone-thread` | Exit waits for vanished thread | 16 hangs of 19,200 (DynamoRIO alone 13, empty client 3), the fix 0 of 19,200 | 16 of 19,200 to 0 | A thread faulting as the process exited could end itself while the exit waited for its answer, and the exit waited forever. The wait now gives up on a thread the kernel no longer has. |  |  |  |  |  |
+| `fork-sigchld-flags` | SIGCHLD's no-wait flags | base fails 3 of 4 cases in 5 of 5 runs, the fix passes 5 of 5 | 3 of 4 cases to 0 | DynamoRIO installed SIGCHLD's handler without SA_NOCLDWAIT and SA_NOCLDSTOP, so zombies were reaped by waitpid instead of ECHILD and the handler ran for stops. The flags now reach the kernel. |  |  |  |  |  |
+| `fork-fmajit-rare` | Rare bare-DynamoRIO crashes, traces on |  |  | After the trace fix, DynamoRIO alone with traces on still failed about once in 5,000 runs of the FMA churn stress. The debug self-modifying-code asserts (#55, #56) and the SIGSEGV from a failed mprotect over a merged area (#57) are fixed; a crash on a freed trace-list entry and a SIGSEGV after the exit message may remain, being hunted. |  |  |  |  |  |
+| `fork-exit-suspend-lost` | Lost suspend signal at exit | base 2 hangs of 2,112, the fix 0 of 2,112 | 2 of 2,112 to 0 | DynamoRIO suspended threads with SIGILL, which does not queue, so a suspend sent while the target's own SIGILL was pending was lost and the exit waited forever. It now uses real-time signal 48, which queues (ADR 0013). |  |  |  |  |  |
+| `fork-flush-last-fragment` | Flush freed a trace's last fragment | the assert 3 on base, 0 with the fix | debug asserts 3 and 10 to 0 | A flush by another thread freed a trace builder's temporary block while the builder still pointed at it (a use-after-free on release, an assert on debug), and a debug assert wrongly rejected a deleted writer block. Both fixed. |  |  |  |  |  |
+| `fork-mprotect-holes` | mprotect across holes in merged areas | base 1 bad on DynamoRIO alone (a crash), 0 under the client; fix 0 and 0 | 1 of 6,400 to 0 | JIT mappings of different threads merge into one area; if one was unmapped, DynamoRIO's mprotect over the area failed half way and left a page read-only that it believed writable, so the app got a SIGSEGV (about 1 run in 3,200 of the FMA churn stress). It now redoes the change page by page. |  |  |  |  |  |
+| `fork-app-signal-48` | App's own signal 48 after #54 | `ign` fix 48 of 48 under the client and 47 of 48 on DynamoRIO alone, base 7 and 23 of 48 | ign 7 of 48 to 48 of 48 | Real-time signal 48 became DynamoRIO's suspend signal (#54), and an app using it itself then crashed: an ignored 48 in a native thread jumped to handler 0x1, and a stream of 48s overflowed the signal stack. Ignored ones are now dropped and 48 is blocked in its own handler. |  |  |  |  |  |
+| `fork-sent-signal-core-thread` | Core of a self-sent signal |  |  | A program's abort or raise ends with the right status but its core is dumped from DynamoRIO's syscall, not libc's raise. The signal has no app frame at dispatch, so a redesign is planned. |  |  |  |  |  |
+| `fork-nested-signal-drop` | Signals dropped while another is delivered | base 0 of 150 rounds right, the fix 150 of 150 | 0 of 150 rounds right to 150 of 150 | A signal arriving while DynamoRIO delivered another was dropped, and real-time signals ran newest first. They now wait in the kernel meanwhile and real-time signals are delivered in order. |  |  |  |  |  |
+| `fork-signal-lost-wakeup` | Lost wakeup before a blocking syscall | the first version of the fix 40 of 40 bad, this one 0 of 40 | window widened: head 20 of 20 bad, fix 0 of 40 | A signal arriving between DynamoRIO's last pending check and an app syscall waited for the syscall to return, for a blocking one possibly forever (i#6105; on base too). Such a syscall is now ended with EINTR as the kernel does, so the signal is delivered and the syscall restarts per SA_RESTART. |  |  |  |  |  |
+| `fork-ignored-signal-eintr` | Ignored signals end non-restarting syscalls |  |  | An ignored signal still ends epoll_wait, poll, select and nanosleep with EINTR where natively the kernel drops it. A fork option, off by default and turned on by the launcher, will leave app-ignored signals to the kernel. |  |  |  |  |  |
+| `fork-java-spawn-rate` | Java spawns far slower under DynamoRIO |  |  | Java starting programs from four threads manages about 45 spawns a run under DynamoRIO against about 11,000 natively, even without a signal: the first spawn of each thread stalls about 2.2 s. To profile after the correctness work. |  |  |  |  |  |
+| `fork-squash-lock-order` | Lock-order inversion in the trace squash | so the deadlock is argued from the lock ranks, not reproduced | argued from the lock ranks | The trace fix looked up a trace's owner under a lock ranked below the ones the flusher already held, a possible deadlock with a vfork child about to exec. The owner now comes from the thread list the flusher already took. |  |  |  |  |  |
+| `fork-vfork-ledger-atomic` | Vfork lock ledger acquire window | 6 parts x 3 cells x 200, 0 bad, 0 hangs in 3,600 | 0 of 3,600 bad | A vfork child killed between raising its lock flag and its lock count could be counted as holding no lock while it held one, hanging later waiters. Count and flag now change in one atomic step. |  |  |  |  |  |
+| `fork-kernel-hold` | Kernel holds app-blocked signals |  |  | DynamoRIO holds signals the app blocks in its own list, where sigwaitinfo, signalfd and sigpending cannot see them: a daemon waiting for SIGTERM cannot shut down (29 of 30 runs). The kernel will hold them instead; a prototype passes. |  |  |  |  |  |
 
 ### Folded items per node
 
@@ -358,7 +453,12 @@ flowchart TB
   - Bisected over 45bfae0f, 67401937, 2d2b4bf3, d9aa6c7e, fcf363f8: from #32 without the client, #33 with it (2026-12-02, lab run 46773639447)
 - `fork-bare-dr-hang`: Bare DynamoRIO hangs in control runs
   - Owner's Won't fix of 2026-11-18 reversed: fixed (2026-12-01)
+- `fork-vfork-kill-intent`: False 89 on a kill mid-acquire
+  - A lock ledger named the three locks the dead children 'held'; all were counted (2026-12-03, lab run 47171653424)
+  - An event log showed no acquire for that lock: the kill landed between the count and the stop check (2026-12-03, lab run 47189628472)
 - `fork-vfork-false-89`: Concurrent vforks break
   - First seen as status 89 under a SIGTERM storm from outside; no signal is needed (2026-12-01, session record)
   - A first fix marked an older watch slot stale: no 89s, but the freed memory still read (2026-12-02, session record)
+- `fork-jvm-crash-jspawn`: JVM crash while spawning
+  - Not concurrent vforks (#40) nor signals: Java spawning without any signal failed 36 of 400 on DynamoRIO alone; -Xint, one thread, FORK and C without code churn clean (runs 47177011403, 47195211011)
 <!-- END GENERATED: table-fork -->

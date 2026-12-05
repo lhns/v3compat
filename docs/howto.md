@@ -56,6 +56,7 @@ What is there:
 | `lab/stress.sh KIND RUNS` | The stress set (`duck`, `sig`, `regc`, `regd`, `short`) and process-level labs: `exit` (a process ending while a thread waits in `vfork`), `cap` (thread creation failing or churning at exit), `bigclient` (1,000 threads at exit), `xl` (signals sent with `kill` at emulated instructions), `segv` (the torn exit, 9V45 only); `lab/loop.sh` classifies each run |
 | `lab/pcache.sh MODE` | The translation cache ([design](translation-cache.md)): `time N` cold against warm per workload, `twolayout`, `stress KIND N` in verify mode, `ctest` plain, training and verify, `srab N` the cost of `-stable_reach`, `diag`, `xlsig N` |
 | `test/pcache_tool.py` | Reads a cache file: `check`, `diff A B` (two training runs must write the same entries), `corrupt FILE MODE OUT` |
+| `lab/refab.sh N ARM=COMMIT...` | `test/refuse_flush.c` (a refusal while 8 threads flush: must exit 86, never hang) under the client built on each fork COMMIT, interleaved (2.4% on the old fork, too rare for a ctest) |
 | `lab/javac.sh RUNS` | The javac crash: javac under the client, an empty client (`lab/nullclient`) and DynamoRIO alone, with each crash's offset |
 
 The stress set every PR that touches translation or the fork reports, in the plan's terms: duckdb 0 of 240, signal

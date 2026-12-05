@@ -336,6 +336,50 @@ target_link_libraries(spawn_mt PRIVATE pthread)
 v3test(spawn-mt stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:spawn_mt> 16 3)
 v3test(spawn-mt-native stdout-has PASS exit 0 -- $<TARGET_FILE:spawn_mt> 16 3)
 set_tests_properties(spawn-mt spawn-mt-native PROPERTIES TIMEOUT 60)
+# Four threads spawn while two run code a third keeps replacing: a vfork child hidden for execve freed shared code one thread
+# early (plan.md, "Java crashing while it spawns from several threads").
+v3test(spawn-mt-churn stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:spawn_mt> 4 3 churn)
+v3test(spawn-mt-churn-native stdout-has PASS exit 0 -- $<TARGET_FILE:spawn_mt> 4 3 churn)
+set_tests_properties(spawn-mt-churn spawn-mt-churn-native PROPERTIES TIMEOUT 60)
+# A read interrupted by signals returns what it does natively (a pending signal kept the syscall's restart context, #46).
+# Only the cases that passed 20 of 20 under DynamoRIO and natively are registered: the others (eintr, ign-restart, ign-eintr,
+# ign-storm, chld-io-eintr) depend on 20-30 ms sleeps and failed in local runs under load, natively too in part. Run all
+# with `sig_restart 60`.
+add_executable(sig_restart sig_restart.c)
+target_link_libraries(sig_restart PRIVATE pthread)
+foreach(c storm chld-storm chld-one)
+  v3test(sig-restart-${c} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:sig_restart> 30 ${c})
+  v3test(sig-restart-${c}-native stdout-has PASS exit 0 -- $<TARGET_FILE:sig_restart> 30 ${c})
+  set_tests_properties(sig-restart-${c} sig-restart-${c}-native PROPERTIES TIMEOUT 120)
+endforeach()
+# Signals arriving while another is delivered (pair, rt, held), and a handler that must run at once (#50; plan.md, "Signals under DynamoRIO").
+add_executable(sig_nested sig_nested.c)
+target_link_libraries(sig_nested PRIVATE pthread)
+v3test(sig-nested stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:sig_nested> 30)
+v3test(sig-nested-native stdout-has PASS exit 0 -- $<TARGET_FILE:sig_nested> 30)
+# sig_late is a delivery-latency test, not a proof there is no lost wakeup (i#6105, plan.md).
+add_executable(sig_late sig_late.c)
+target_link_libraries(sig_late PRIVATE pthread)
+foreach(c read futex epoll nanosleep wait4 mmap)
+  v3test(sig-late-${c} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:sig_late> ${c} 200)
+  v3test(sig-late-${c}-native stdout-has PASS exit 0 -- $<TARGET_FILE:sig_late> ${c} 200)
+  set_tests_properties(sig-late-${c} sig-late-${c}-native PROPERTIES TIMEOUT 120)
+endforeach()
+set_tests_properties(sig-nested sig-nested-native PROPERTIES TIMEOUT 120)
+# The app uses real-time signal 48, DynamoRIO's suspend signal, with a handler while the exit suspends its threads (#54, ADR 0013).
+# Paced. `wait` (sigwaitinfo) fails 8 to 12 of 20 on both pins until the kernel hold of blocked signals, so it is not registered; nor is the
+# unpaced burst (plan.md, Open items).
+add_executable(suspend_sig suspend_sig.c)
+target_link_libraries(suspend_sig PRIVATE pthread)
+foreach(m handler ign)
+  v3test(suspend-sig-${m} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:suspend_sig> ${m})
+  v3test(suspend-sig-${m}-native stdout-has PASS exit 0 -- $<TARGET_FILE:suspend_sig> ${m})
+  set_tests_properties(suspend-sig-${m} suspend-sig-${m}-native PROPERTIES TIMEOUT 120)
+endforeach()
+# SIGCHLD's SA_NOCLDSTOP and SA_NOCLDWAIT reach the kernel (#49).
+add_executable(sig_chld sig_chld.c)
+v3test(sig-chld stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:sig_chld>)
+v3test(sig-chld-native stdout-has PASS exit 0 -- $<TARGET_FILE:sig_chld>)
 # vfork-like syscalls that fail: the lock DynamoRIO takes for a vfork child must be given back without one.
 add_executable(vfork_fail vfork_fail.c)
 target_link_libraries(vfork_fail PRIVATE pthread)
