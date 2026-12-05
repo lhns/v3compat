@@ -822,7 +822,7 @@ real-time signals are delivered first in, first out; a debug check at each cache
 - Its first version cleared `signals_pending` after the unblock, over a signal released there: that, not i#6105, was
   `sig_restart`'s chld-one, now at native (lab run 47328000640).
 - i#6105 (a signal arriving between DynamoRIO's last pending check and an app syscall waits for the syscall to return;
-  for a blocking one, possibly forever): **fixed by #58** (`1793f3e5`, below). `test/sig_late` is a delivery-latency
+  for a blocking one, possibly forever): **fixed by #58** (`1793f3e5`, below) and #63, which closed the `jle` of the check. `test/sig_late` is a delivery-latency
   test, not a proof: its SIGCHLD stream wakes the sleeper every 50 us, which rescues the window, so it showed no late or
   lost handler on #50 in 90 runs (27,000 signals), nor on base `3acfae00` apart from the nested drop (1 to 5 lost per
   run in 46 of 90).
@@ -1016,6 +1016,120 @@ base (the known loss of queued real-time signals, `fork-rt-signal-burst`). The l
 47424815333, 2,112 runs per arm): both arms exit 3 every time, 0 hangs. DynamoRIO's suite (run 47424828638): no test fails
 only on the fix. Left open: "Cannot correctly handle received signal 11 ... default action in native thread" (status 40),
 DynamoRIO alone only, about 1 run in 50, on base too; fixed separately.
+
+**A fatal signal the app sends itself, re-raised from the app's context** (fork branch `fix-reraise-from-app`,
+[lhns/dynamorio#60](https://github.com/lhns/dynamorio/pull/60), merged as `1717554e`). `abort`, `raise` or a `kill` of the
+app's own pid is delayed to dispatch, and its default action ended the process from DynamoRIO's context, so the core showed
+DynamoRIO's pc and stack instead of libc's. `reraise_from_dispatch()` (the last thread group, signals that are not forged,
+Linux x86-64) builds the app's frame on the app's stack, runs `dynamo_process_exit()`, blocks all signals, sets `SIG_DFL` and
+requeues the signal with its siginfo (after the exit, because a debug exit restores the mask), and sigreturns onto the
+frame; if the signal is not pending at its default action by then it exits with 128+sig. Other threads in the window are
+terminated and cleaned if the exit synchs; in release with no synch they keep running in the cache under DynamoRIO until the
+signal lands, the same window as base's kill path (none runs natively). **[measured]**: local matrix (release and debug:
+abort, tgkill, an outside kill, alternate stack) matches native on status, core pc, `si_code` and sender; lab
+`lab-raisecore` (run 47374014576) abort and kernel-SEGV cores in libc 80 of 80, against DynamoRIO internals on base;
+`lab-raisepost` (run 47385002716) 0 hangs in 10,560 runs per arm; DynamoRIO's suite (run 47429380758) no test fails only on
+the fix. The fallback does not catch a signal whose delivery the kernel drops (a requeued blocked signal is queued
+anyway): for a pid namespace's init that is #62. Known difference, not fixed: when one thread `tgkill`s another with a fatal
+signal the core has only the target thread (natively every thread).
+
+**A namespace's init ignores a default-action signal, as natively** (fork branch `fix-init-ignores`,
+[lhns/dynamorio#62](https://github.com/lhns/dynamorio/pull/62), merged as `00e74c65`). The kernel drops a signal sent to a
+pid namespace's init when its action is the default; only a fault the kernel forces ends init. Under DynamoRIO the action is
+our handler, so init died of a SIGTERM it survives natively, and DynamoRIO's own kill was then dropped too and it ran on
+(a 255 with "stack smashing detected" in release). As pid 1, `execute_default_action()` treats such a signal as ignored
+unless it is a kernel fault (`si_code > 0` or `SI_KERNEL` for SEGV/BUS/ILL/FPE/TRAP). **[measured]**, local Docker with
+`unshare --pid --fork --mount-proc --kill-child`, release: ok 0, term 7, abrt 139 with the core at libc+0x289a2, tgkill and
+an outside kill timing out, all as native (base gives 255 for term and abrt); suite (run 47446064195) no test fails only on
+the fix. Found on the way, pre-existing and debug only: a kernel fault's default action hits the `heap.c:2029` assert
+(unfreed blocks at exit), on base and fix, as init or not; open as its own small item.
+
+**Reroute once** (fork branch `fix-reroute-once`, [lhns/dynamorio#61](https://github.com/lhns/dynamorio/pull/61), merged as
+`74f8ec22`). `reroute_to_unmasked_thread()` sent a new copy of a blocked process-wide signal to every other thread where it is
+unblocked, so the app got that one signal once per such thread; a copy sent with `SI_QUEUE` counts as process-wide again, so one
+that lands on a thread inside the app's handler was rerouted once more (the same code upstream). It stops after the first thread
+the signal is sent to. That was the cause of the SI_KERNEL SIGSEGV at `main_signal_handler`'s first instruction in
+`suspend_sig handler 48` and of the 255 in `record_pending_signal`: the core (lab run 47404564221) shows the crashing thread's
+32K sigaltstack holding seven nested signal-48 frames, six of them reroute copies, and the app's `seen[]` the rerouted values
+arriving 2 to 4 times. **[measured]** (lab `lab-reroute-once`, run 47434544800, base `0ea1ad04` against the fix, interleaved;
+Xeon 6975P-C x5, EPYC 7763 x2, Xeon 8573C, EPYC 9V74): `suspend_sig handler 48` paced 60 of 400 bad against 0 of 400 (native 0 of
+400); with a 200 us linger in the app's handler 276 of 400 against 0 of 400; `reroute_once` 400 of 400 against 0 of 400 (the
+suite's `linux.signal_reroute_once`: the main thread blocks SIGUSR1 and sends it 100 times to 4 threads, 107 to 142 arrivals
+before, 100 after); first signal before the threads start 120 of 120 against 0; under the client sp1 / linger / `reroute_once`
+10 / 34 / 50 of 50 against 0; no hang and no overflowed sigaltstack in any job; 200 queued 48 and 40 at one thread 0 of 240 on
+base, fix and native. DynamoRIO's suite (run 47434584164): the same failures after rerun on both sides, apart from known
+flakes; `linux.signal_reroute_once` passes in all four builds.
+
+**A new thread keeps the mask it inherits at the clone** (fork branch `fix-thread-start-mask`,
+[lhns/dynamorio#64](https://github.com/lhns/dynamorio/pull/64), merged as `d7d9c4eb`). A new thread's view of the app's mask
+was empty at inherit; its first swap to DynamoRIO then filled it from the kernel mask, which lacks what DynamoRIO does not
+block there for the app. Until the thread's first `sigprocmask` it was taken to accept signals the app blocks everywhere: a
+process-wide one was rerouted there and default-acted (`suspend_sig wait` 40 exit 168, `wait 48` exit 176, or a hang at
+exit), and an app handler could run in a thread glibc had not set up. For an app clone (`start_blocked`),
+`signal_thread_inherit()` copies the parent's view from the clone record and the first swap keeps it
+(`app_mask_inherited`); client threads (i#2337) and taken-over threads are unchanged. **[measured]**: lab `lab-sp3a` (run
+47451173022) no 168 or 176 on the fix, its hangs all lost waits (the held-signal problem, #53); `lab-sp3ab` (run 47454644562,
+Xeon 6975P-C x4) wait 48 and wait 40, DynamoRIO alone and the client: base 137 of 160, #64 131 of 160, #64 with the sigwait
+change (lab only) 160 of 160; suite (run 47451184474) no test fails only on the fix.
+
+**The kernel holds every asynchronous signal the app blocks, and a signal before a blocking syscall ends it with EINTR**
+(fork branch `fix-kernel-hold`, [lhns/dynamorio#53](https://github.com/lhns/dynamorio/pull/53), merged as `4b4c19e6`, with
+#58 and [#63](https://github.com/lhns/dynamorio/pull/63), merged as `15352432`, under it).
+
+*Syscall-entry window (#58, #63; i#6105).* #58 (above) ended a blocking syscall that a signal reached between the last check
+of `signals_pending` and the syscall instruction. It began after the `ret` of `fcache_enter`'s check and missed the `jle` of
+`cmp signals_pending, 0`: a signal arriving with the pc at the `jle`, after the compare had read 0, was recorded but not seen
+by the check, and the syscall slept with it pending. #63 widens the range to the `jle` itself plus [`no_signals`,
+`fcache_return`); the path that returns to the caller stays excluded (the thread is already on its way back to dispatch,
+where the pre-entry check runs). The labels are found by decoding (the emitter does not return them). **[measured]** with
+`syswin` (lab `lab-sew`) at natural width, 640 runs per arm of 6,000 signals each over 8 jobs: head 18 hangs, 17 in `ppoll` or
+`sigsuspend` (with `-no_ignore_syscalls`, what the launcher uses, 8 of 320; with DynamoRIO's default 10 of 320), this change
+0 of 640. A wider variant (a loop of about 7 us after the compare; lab only): head 40 of 40 hangs, fix 0 of 40. Suite, base
+against the fix, debug and release on two CPU models: the same failing sets after rerun, known flakes.
+
+*Kernel hold (#53).* One owner of the kernel's signal mask: `kernel_mask_compute()` (the app's blocked set restricted to the
+signals the kernel may hold, plus DynamoRIO's temporary holds) applied absolutely with `kernel_mask_apply()` outside our
+handler and `kernel_mask_to_frame()` inside it; it replaces the relative block/unblock pairs of #38 and #50. So `sigwaitinfo`,
+`sigtimedwait`, `sigwait`, `sigpending` and a signalfd of such signals work unemulated, in order and counted. Not held:
+SIGSEGV/BUS/ILL/FPE/TRAP, the alarms DynamoRIO multiplexes, the suspend signal, the nudge signal; a signalfd with one of those
+keeps the pipe emulation. DynamoRIO-held instances move to the kernel when the app blocks a signal (drain, requeue
+DynamoRIO's, then drained), under `receive_block()`/`accessing_sigpending` like `receive_pending_signal()`. An app thread keeps
+the mask it inherits at the clone (#64), also at #53's first swap to DynamoRIO. This is ADR 0012's planned widening; ADR 0012
+stays as it is.
+
+Gate (lhns/v3compat labs and suite, 60 runs per arm over five CPU models; head `d7d9c4eb` against #53, also through the
+launcher) **[measured]**:
+
+| Cell | Head | #53 | Note |
+|---|---|---|---|
+| sd1-sd6 (`sig_daemon`: sigwaitinfo, sigtimedwait, sigwait, proc and thread) | 60/60 bad | 0/60 | fixed |
+| hld, nsr (`sig_hold`, `sig_nested` held) | 60/60 bad | 0/60 | fixed |
+| sif (signalfd) | 60/60 bad | 0/60 | fixed |
+| ron (`reroute_once` nowait) | 32-34/60 bad, all hangs | 0/60 | fixed |
+| sd7, sd8, sp1, sp5 (ign), sp6 (ign burst), spl (sp1 linger), nst, sc, stc, si, sus, sup | 0 | 0 | |
+| `sig_late`: read, futex, epoll, nanosleep, wait4, mmap | 0 | 0 | |
+| `spawn_mt` c, cc, ch, cp, ct; Java trap, nostorm (30 each) | 0 | 0 | |
+| `sig_pile` pl, plc, pl2, plc2; `reroute_once` ro | 0 | 0 | |
+| `syswin` natural width (5 sleepers incl. ppoll and sigsuspend, 80 runs, native 0 too) | 0 after #63 (18/640 hangs before it) | 0 | |
+| sp3 (`suspend_sig wait` with the app's own 48) | 27-38/60 hangs | 21-22/60 hangs | the 48 problem, not worse |
+| sr (`sig_restart`, 900 per arm) | 6-8 bad | 4-12 bad | none a hang; a flake of head |
+| DynamoRIO suite, debug and release, two CPU models | | same failing sets as head after rerun | known flakes |
+
+Known limits of #53:
+- In-handler DynamoRIO-held instances stay in DynamoRIO; a waiter in another thread for a process-wide instance held in
+  DynamoRIO misses it; a blocked alarm is invisible to `sigwait`; a sender racing within microseconds of the app's mask change
+  can slip an RT instance ahead; a pending signal does not survive `execve` (DynamoRIO's start ignores delayable signals);
+  clients see blocked signals at unblock.
+- A signal the app blocks across `execve` that DynamoRIO needs unblocked until the exec (the suspend signal 48, SIGSEGV,
+  SIGBUS) is unblocked in the new image (`signal_exec_pre`).
+- A signalfd closed from another thread is applied by its owner at the next cache entry, not while it sleeps in a syscall.
+- Natively `nanosleep` returns EINTR with a handler whatever `SA_RESTART` says; under `SA_RESTART` DynamoRIO restarts it from
+  the start (a full sleep again). Not a hang.
+- At natural width the entry window is tens of ns: only widened lab arms discriminate (lab-only widening patches, not kept).
+  `-no_ignore_syscalls` is what the launcher passes, so labs through `v3compat-run` exercise the non-ignorable path;
+  DynamoRIO's default (inline ignorable) was run with `drrun` arms, 0 hangs after #63.
+- `sig_toggle` and `sig_sfdclose` do not separate #53's first commit from the reviewed one (the races are too narrow at
+  natural width); they show no regression, and that the signalfd-close case holds (head fails it 40 of 40).
 
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
 `fix-group-end-park`, `ef6c6001`, not merged). After #33 a thread past the unlocked check of a claimed group end could
@@ -1559,7 +1673,12 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
   backtrace for the second.
 - **Signals under DynamoRIO** (fork, one PR each) **[measured]**:
   - The nested-signal drop and real-time order are fixed by #50, and **i#6105** (a signal arriving between DynamoRIO's
-    last pending check and an app syscall) by #58 (both above).
+    last pending check and an app syscall) by #58 and #63 (above), the kernel hold by #53.
+  - Left after #53 **[measured]**: `suspend_sig wait` with the app's own signal 48 (sp3) still hangs 21 to 22 of 60 (the
+    suspend signal is never held, so a `sigwaitinfo` on 48 can miss one; native 0); status 40 ("Cannot correctly handle
+    received signal 11 ... default action in native thread") on DynamoRIO alone, about 1 run in 50, on base too; a kernel
+    fault's default action hits the `heap.c:2029` assert in debug builds (unfreed blocks at exit), as init or not; a core
+    after one thread `tgkill`s another with a fatal signal lists only the target thread.
   - *An ignored signal still ends a syscall that never restarts* (`epoll_wait`, `poll`, `select`, `nanosleep` beyond
     #35's): natively the kernel drops it. The fix is a fork option, off by default, that leaves app-ignored signals to
     the kernel (moving #38's SIG_IGN handling under it), turned on by the launcher, with an ADR on what clients lose.
@@ -1568,22 +1687,6 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
 - **A leak from #43** (found by review, no reproducer yet): a vfork child hidden from a flush and then unhidden by a
   failed `execve` between the flusher's thread listing and `flush_fragments_end_synch()` leaves that deletion's ref count
   undecremented, so its fragments are never freed. A leak, not a crash; failed execs are routine (PATH searches).
-- **The kernel should hold what the app blocks** (in progress; direction approved; a planned ADR widens ADR 0012
-  (proposed)). DynamoRIO keeps every signal unblocked in the kernel and holds app-blocked ones in a per-thread list that
-  `sigwaitinfo`, signalfd and `sigpending` cannot see. A daemon that blocks SIGTERM and waits for it with `sigwaitinfo`
-  cannot shut down: 29 of 30 fail on `3acfae00` (`test/sig_daemon`, native 30 of 30); `suspend_sig wait` burst 0 of 5
-  **[measured]**. It is also the source of thread-directed `SI_QUEUE` signals rerouted to other threads and of duplicated
-  deliveries. A prototype (fork `proto-kernel-hold`) passes all 8 daemon cells 20 of 20 and `suspend_sig wait` 5 of 5; on
-  top of #50 (`lab-a-hold`) every `suspend_sig` cell and `sig_daemon` are 10 of 10, with no duplicate (base delivers some
-  values 4 or 5 times), and `sigsuspend` and `ppoll` still work (lab run 47328066452). The unpaced `suspend_sig` burst (1,000 real-time signals at once) still fails on base and needs it. The build-out is a separate PR
-  branched from #50.
-- **A signal the app sends itself dumps its core from DynamoRIO's syscall** (`fork-sent-signal-core-thread`): `abort`
-  and `raise(SIGSEGV)` end with the right status, with or without a vfork child, but the core is from DynamoRIO's
-  `tkill` after the exit where natively it is libc's `raise` (lab `lab-coreab`, run 47233693616). `kill`, `tkill` and
-  `tgkill` are not ignorable, so the signal lands on the syscall's return in gencode and is delivered from dispatch,
-  where the default action takes the "Terminating via kill" path. The first idea, requeueing it blocked and returning
-  past the app's syscall, fails: there is no app frame at dispatch, so the frame would have to be built, and the return
-  runs after `dynamo_process_exit` has freed the stack. A redesign is planned; not built.
 - **Java spawns 150 to 250 times slower under DynamoRIO even without a signal** (`nostorm`, 3 s from four threads)
   **[measured]**: not a lost wakeup. The first spawn of each of four threads stalls about 2.2 s, all together (one
   thread: 0.7 s), which takes most of the 3 s window; then `start()` takes 20 to 100 ms and `waitFor()` 2 to 40 ms (native

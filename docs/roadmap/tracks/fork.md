@@ -70,14 +70,17 @@ flowchart TB
     fork_flush_last_fragment["✔ Flush freed a<br/>trace's last fragment"]
     fork_mprotect_holes["✔ mprotect across<br/>holes in merged areas"]
     fork_app_signal_48["✔ App's own signal 48<br/>after #35;54"]
-    fork_sent_signal_core_thread>"⚠ Core of a self-sent<br/>signal"]
+    fork_sent_signal_core_thread["✔ Core of a self-sent<br/>signal"]
     fork_nested_signal_drop["✔ Signals dropped<br/>while another is<br/>delivered"]
     fork_signal_lost_wakeup["✔ Lost wakeup before a<br/>blocking syscall"]
     fork_ignored_signal_eintr>"⚠ Ignored signals end<br/>non-restarting<br/>syscalls"]
     fork_java_spawn_rate>"⚠ Java spawns far<br/>slower under DynamoRIO"]
     fork_squash_lock_order["✔ Lock-order inversion<br/>in the trace squash"]
     fork_vfork_ledger_atomic["✔ Vfork lock ledger<br/>acquire window"]
-    fork_kernel_hold["▶ Kernel holds app-<br/>blocked signals"]
+    fork_kernel_hold["✔ Kernel holds app-<br/>blocked signals"]
+    fork_reroute_once["✔ Reroute a signal to<br/>one thread"]
+    fork_init_ignores["✔ Init ignores<br/>default-action signals"]
+    fork_thread_start_mask["✔ New threads keep the<br/>inherited mask"]
     fork_exit_lock_review("○ Review the fork's<br/>exit lock change")
     fork_reset_fix["⏸ Make the cache reset<br/>safe"]
     fork_signal_hang ~~~ fork_thread_private
@@ -155,9 +158,12 @@ flowchart TB
     fork_signal_lost_wakeup ~~~ fork_squash_lock_order
     fork_ignored_signal_eintr ~~~ fork_vfork_ledger_atomic
     fork_java_spawn_rate ~~~ fork_kernel_hold
-    fork_squash_lock_order ~~~ fork_exit_lock_review
-    fork_vfork_ledger_atomic ~~~ fork_reset_fix
-    fork_kernel_hold ~~~ fork_reset_fix
+    fork_squash_lock_order ~~~ fork_reroute_once
+    fork_vfork_ledger_atomic ~~~ fork_init_ignores
+    fork_kernel_hold ~~~ fork_thread_start_mask
+    fork_reroute_once ~~~ fork_exit_lock_review
+    fork_init_ignores ~~~ fork_reset_fix
+    fork_thread_start_mask ~~~ fork_reset_fix
     fork_exit_lock_review ~~~ fork_reset_fix
     fork_signal_hang --> fork_thread_private
     fork_signal_hang --> fork_build
@@ -226,6 +232,9 @@ flowchart TB
     fork_fmajit_bare --> fork_squash_lock_order
     fork_vfork_kill_intent --> fork_vfork_ledger_atomic
     fork_nested_signal_drop --> fork_kernel_hold
+    fork_app_signal_48 --> fork_reroute_once
+    fork_sent_signal_core_thread --> fork_init_ignores
+    fork_kernel_hold --> fork_thread_start_mask
     fork_vfork_kill --> fork_exit_lock_review
     fork_safe_spot --> fork_reset_fix
     classDef vsucc fill:#2e9e4f,stroke:#1b6b34,color:#fff
@@ -242,14 +251,13 @@ flowchart TB
     classDef decided fill:#ece0f7,stroke:#7b3fb5,stroke-dasharray:2 2,color:#111
     classDef finding fill:#ffe0b2,stroke:#d84315,stroke-width:2px,color:#111
     classDef waiting fill:#e3f2fd,stroke:#1f6fc5,stroke-dasharray:5 5,color:#111
-    class fork_signal_hang,fork_ignore_syscalls,fork_vfork_signal,fork_signal_unlink,fork_map32bit,fork_torn_exit,fork_vfork_exit,fork_thread_create_fail,fork_kill_signal,fork_vfork_exit_race,fork_trace_teardown,fork_ibl_race,fork_trace_emit,fork_sig_thread_start,fork_sigxcpu,fork_selfmod_xl8,fork_exit_sigmask,fork_safe_spot,fork_flushed_sandboxed,fork_close_range,fork_selfwrite_flush,fork_heap_race,fork_selfmod_race,fork_sigchld_eintr,fork_vfork_child_blocked,fork_vfork_false_89,fork_vfork_bare_status0,fork_vfork_core_thread,fork_fmajit_bare,fork_kill_exit_status,fork_vfork_kill_intent,fork_eintr_stale_restart,fork_exit_refuse_flush,fork_exit_gone_thread,fork_exit_suspend_lost,fork_app_signal_48,fork_nested_signal_drop,fork_signal_lost_wakeup vsucc
+    class fork_signal_hang,fork_ignore_syscalls,fork_vfork_signal,fork_signal_unlink,fork_map32bit,fork_torn_exit,fork_vfork_exit,fork_thread_create_fail,fork_kill_signal,fork_vfork_exit_race,fork_trace_teardown,fork_ibl_race,fork_trace_emit,fork_sig_thread_start,fork_sigxcpu,fork_selfmod_xl8,fork_exit_sigmask,fork_safe_spot,fork_flushed_sandboxed,fork_close_range,fork_selfwrite_flush,fork_heap_race,fork_selfmod_race,fork_sigchld_eintr,fork_vfork_child_blocked,fork_vfork_false_89,fork_vfork_bare_status0,fork_vfork_core_thread,fork_fmajit_bare,fork_kill_exit_status,fork_vfork_kill_intent,fork_eintr_stale_restart,fork_exit_refuse_flush,fork_exit_gone_thread,fork_exit_suspend_lost,fork_app_signal_48,fork_sent_signal_core_thread,fork_nested_signal_drop,fork_signal_lost_wakeup,fork_kernel_hold,fork_reroute_once vsucc
     class fork_thread_private,fork_vfork_state,fork_group_end_park dead
     class fork_build,fork_clone3,fork_exit_default_action,fork_exit_shift,fork_flush_synch_batch unrated
     class fork_cache_reset,fork_vfork_kill mixed
-    class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate,fork_jvm_crash_jspawn,fork_jvm_trap_spawn,fork_sigchld_flags,fork_flush_last_fragment,fork_mprotect_holes,fork_squash_lock_order,fork_vfork_ledger_atomic succ
+    class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate,fork_jvm_crash_jspawn,fork_jvm_trap_spawn,fork_sigchld_flags,fork_flush_last_fragment,fork_mprotect_holes,fork_squash_lock_order,fork_vfork_ledger_atomic,fork_init_ignores,fork_thread_start_mask succ
     class fork_regstress_segv,fork_reset_fix parked
-    class fork_signal_deviations,fork_exit_synch_limit,fork_fmajit_rare,fork_sent_signal_core_thread,fork_ignored_signal_eintr,fork_java_spawn_rate finding
-    class fork_kernel_hold inprog
+    class fork_signal_deviations,fork_exit_synch_limit,fork_fmajit_rare,fork_ignored_signal_eintr,fork_java_spawn_rate finding
     class fork_exit_lock_review next
 ```
 <!-- END GENERATED: track-fork -->
@@ -325,14 +333,17 @@ flowchart TB
 | `fork-flush-last-fragment` | Flush freed a trace's last fragment | fix | agent | done | successful | 2026-12-04 | 2026-12-04 | fork-fmajit-bare |  |  | debug asserts 3 and 10 to 0 | lhns/dynamorio#55; lhns/dynamorio#56; branch fix-private-flush-last-fragment; branch lab-pflush; docs/plan.md |
 | `fork-mprotect-holes` | mprotect across holes in merged areas | fix | agent | done | successful | 2026-12-04 | 2026-12-04 | fork-fmajit-bare |  |  | 1 of 6,400 to 0 | lhns/dynamorio#57; branch fix-mprotect-holes; branch lab-mprot; docs/plan.md |
 | `fork-app-signal-48` | App's own signal 48 after #54 | fix | agent | done | very-successful | 2026-12-04 | 2026-12-04 | fork-exit-suspend-lost |  |  | ign 7 of 48 to 48 of 48 | lhns/dynamorio#59; branch fix-app-signal-48; branch lab-sigign; docs/plan.md |
-| `fork-sent-signal-core-thread` | Core of a self-sent signal | defect | agent | next | unrated | 2026-12-04 |  | fork-vfork-core-thread |  |  |  | docs/plan.md; branch lab-coreab |
+| `fork-sent-signal-core-thread` | Core of a self-sent signal | fix | agent | done | very-successful | 2026-12-04 | 2026-12-05 | fork-vfork-core-thread |  |  | cores in libc 80 of 80 | lhns/dynamorio#60; branch fix-reraise-from-app; branch lab-raisecore; docs/plan.md |
 | `fork-nested-signal-drop` | Signals dropped while another is delivered | fix | agent | done | very-successful | 2026-12-04 | 2026-12-04 | fork-signal-deviations |  |  | 0 of 150 rounds right to 150 of 150 | lhns/dynamorio#50; branch fix-nested-signal-drop; docs/plan.md |
-| `fork-signal-lost-wakeup` | Lost wakeup before a blocking syscall | fix | agent | done | very-successful | 2026-12-04 | 2026-12-04 | fork-nested-signal-drop |  |  | window widened: head 20 of 20 bad, fix 0 of 40 | lhns/dynamorio#58; branch fix-syscall-entry-window; branch lab-sew; docs/plan.md |
+| `fork-signal-lost-wakeup` | Lost wakeup before a blocking syscall | fix | agent | done | very-successful | 2026-12-04 | 2026-12-05 | fork-nested-signal-drop |  |  | window widened: head 20 of 20 bad, fix 0 of 40 | lhns/dynamorio#58; lhns/dynamorio#63; branch fix-syscall-entry-window; branch lab-sew; docs/plan.md |
 | `fork-ignored-signal-eintr` | Ignored signals end non-restarting syscalls | defect | agent | next | unrated | 2026-12-04 |  | fork-signal-lost-wakeup |  |  |  | docs/plan.md |
 | `fork-java-spawn-rate` | Java spawns far slower under DynamoRIO | defect | agent | next | unrated | 2026-12-04 |  | fork-jvm-trap-spawn |  |  |  | docs/plan.md; branch lab-jspawn-xd |
 | `fork-squash-lock-order` | Lock-order inversion in the trace squash | fix | agent | done | successful | 2026-12-04 | 2026-12-04 | fork-fmajit-bare |  |  | argued from the lock ranks | lhns/dynamorio#51; branch fix-squash-lock-order; branch lab-tlock; docs/plan.md |
 | `fork-vfork-ledger-atomic` | Vfork lock ledger acquire window | fix | agent | done | successful | 2026-12-04 | 2026-12-04 | fork-vfork-kill-intent |  |  | 0 of 3,600 bad | lhns/dynamorio#52; branch fix-vfork-ledger-atomic; branch lab-vled; docs/plan.md |
-| `fork-kernel-hold` | Kernel holds app-blocked signals | fix | agent | in-progress | unrated | 2026-12-04 |  | fork-nested-signal-drop |  |  |  | docs/plan.md; branch lab-a-hold |
+| `fork-reroute-once` | Reroute a signal to one thread | fix | agent | done | very-successful | 2026-12-05 | 2026-12-05 | fork-app-signal-48 |  |  | 400 of 400 to 0 | lhns/dynamorio#61; branch fix-reroute-once; branch lab-reroute-once; docs/plan.md |
+| `fork-init-ignores` | Init ignores default-action signals | fix | agent | done | successful | 2026-12-05 | 2026-12-05 | fork-sent-signal-core-thread |  |  | 255 to native | lhns/dynamorio#62; branch fix-init-ignores; docs/plan.md |
+| `fork-thread-start-mask` | New threads keep the inherited mask | fix | agent | done | successful | 2026-12-05 | 2026-12-05 | fork-kernel-hold |  |  | 137 to 131 of 160, 160 with #53 | lhns/dynamorio#64; branch fix-thread-start-mask; branch lab-sp3ab; docs/plan.md |
+| `fork-kernel-hold` | Kernel holds app-blocked signals | fix | agent | done | very-successful | 2026-12-04 | 2026-12-05 | fork-nested-signal-drop |  |  | 0/60 | docs/plan.md; lhns/dynamorio#53; lhns/dynamorio#64; branch lab-a-hold |
 
 ### Details per node
 
@@ -404,14 +415,17 @@ flowchart TB
 | `fork-flush-last-fragment` | Flush freed a trace's last fragment | the assert 3 on base, 0 with the fix | debug asserts 3 and 10 to 0 | A flush by another thread freed a trace builder's temporary block while the builder still pointed at it (a use-after-free on release, an assert on debug), and a debug assert wrongly rejected a deleted writer block. Both fixed. |  |  |  |  |  |
 | `fork-mprotect-holes` | mprotect across holes in merged areas | base 1 bad on DynamoRIO alone (a crash), 0 under the client; fix 0 and 0 | 1 of 6,400 to 0 | JIT mappings of different threads merge into one area; if one was unmapped, DynamoRIO's mprotect over the area failed half way and left a page read-only that it believed writable, so the app got a SIGSEGV (about 1 run in 3,200 of the FMA churn stress). It now redoes the change page by page. |  |  |  |  |  |
 | `fork-app-signal-48` | App's own signal 48 after #54 | `ign` fix 48 of 48 under the client and 47 of 48 on DynamoRIO alone, base 7 and 23 of 48 | ign 7 of 48 to 48 of 48 | Real-time signal 48 became DynamoRIO's suspend signal (#54), and an app using it itself then crashed: an ignored 48 in a native thread jumped to handler 0x1, and a stream of 48s overflowed the signal stack. Ignored ones are now dropped and 48 is blocked in its own handler. |  |  |  |  |  |
-| `fork-sent-signal-core-thread` | Core of a self-sent signal |  |  | A program's abort or raise ends with the right status but its core is dumped from DynamoRIO's syscall, not libc's raise. The signal has no app frame at dispatch, so a redesign is planned. |  |  |  |  |  |
+| `fork-sent-signal-core-thread` | Core of a self-sent signal | abort and kernel-SEGV cores in libc 80 of 80, against DynamoRIO internals on base | cores in libc 80 of 80 | A program's abort or raise ended with the right status but its core was dumped from DynamoRIO's syscall, not libc's raise. DynamoRIO now builds the app's frame, exits, and re-raises the signal from it, so the core shows libc. |  |  |  |  |  |
 | `fork-nested-signal-drop` | Signals dropped while another is delivered | base 0 of 150 rounds right, the fix 150 of 150 | 0 of 150 rounds right to 150 of 150 | A signal arriving while DynamoRIO delivered another was dropped, and real-time signals ran newest first. They now wait in the kernel meanwhile and real-time signals are delivered in order. |  |  |  |  |  |
-| `fork-signal-lost-wakeup` | Lost wakeup before a blocking syscall | the first version of the fix 40 of 40 bad, this one 0 of 40 | window widened: head 20 of 20 bad, fix 0 of 40 | A signal arriving between DynamoRIO's last pending check and an app syscall waited for the syscall to return, for a blocking one possibly forever (i#6105; on base too). Such a syscall is now ended with EINTR as the kernel does, so the signal is delivered and the syscall restarts per SA_RESTART. |  |  |  |  |  |
+| `fork-signal-lost-wakeup` | Lost wakeup before a blocking syscall | the first version of the fix 40 of 40 bad, this one 0 of 40 | window widened: head 20 of 20 bad, fix 0 of 40 | A signal arriving between DynamoRIO's last pending check and an app syscall waited for the syscall to return, for a blocking one possibly forever (i#6105; on base too). Such a syscall is now ended with EINTR as the kernel does, also when the signal lands on the check's jump (#63). |  |  |  |  |  |
 | `fork-ignored-signal-eintr` | Ignored signals end non-restarting syscalls |  |  | An ignored signal still ends epoll_wait, poll, select and nanosleep with EINTR where natively the kernel drops it. A fork option, off by default and turned on by the launcher, will leave app-ignored signals to the kernel. |  |  |  |  |  |
 | `fork-java-spawn-rate` | Java spawns far slower under DynamoRIO |  |  | Java starting programs from four threads manages about 45 spawns a run under DynamoRIO against about 11,000 natively, even without a signal: the first spawn of each thread stalls about 2.2 s. To profile after the correctness work. |  |  |  |  |  |
 | `fork-squash-lock-order` | Lock-order inversion in the trace squash | so the deadlock is argued from the lock ranks, not reproduced | argued from the lock ranks | The trace fix looked up a trace's owner under a lock ranked below the ones the flusher already held, a possible deadlock with a vfork child about to exec. The owner now comes from the thread list the flusher already took. |  |  |  |  |  |
 | `fork-vfork-ledger-atomic` | Vfork lock ledger acquire window | 6 parts x 3 cells x 200, 0 bad, 0 hangs in 3,600 | 0 of 3,600 bad | A vfork child killed between raising its lock flag and its lock count could be counted as holding no lock while it held one, hanging later waiters. Count and flag now change in one atomic step. |  |  |  |  |  |
-| `fork-kernel-hold` | Kernel holds app-blocked signals |  |  | DynamoRIO holds signals the app blocks in its own list, where sigwaitinfo, signalfd and sigpending cannot see them: a daemon waiting for SIGTERM cannot shut down (29 of 30 runs). The kernel will hold them instead; a prototype passes. |  |  |  |  |  |
+| `fork-reroute-once` | Reroute a signal to one thread | `reroute_once` 400 of 400 against 0 of 400 | 400 of 400 to 0 | A blocked process-wide signal was sent on to every thread that had it unblocked, so the app got it several times, and the copies nested on the 24K signal stack of one thread until it crashed. It now goes to one thread. |  |  |  |  |  |
+| `fork-init-ignores` | Init ignores default-action signals | all as native (base gives 255 for term and abrt) | 255 to native | The kernel drops a default-action signal sent to a pid namespace's init, but under DynamoRIO init died of a SIGTERM it survives natively. Init now ignores such signals unless the kernel forced them. |  |  |  |  |  |
+| `fork-thread-start-mask` | New threads keep the inherited mask | base 137 of 160, #64 131 of 160, #64 with the sigwait change (lab only) 160 of 160 | 137 to 131 of 160, 160 with #53 | A new thread's view of the app's signal mask was empty until its first sigprocmask, so it accepted signals the app blocks everywhere and a rerouted one was default-acted there. It now starts with the mask it inherited at the clone. |  |  |  |  |  |
+| `fork-kernel-hold` | Kernel holds app-blocked signals | 60/60 bad \| 0/60 \| fixed | 0/60 | DynamoRIO held the signals the app blocks in its own list, where sigwaitinfo, sigtimedwait, sigwait, sigpending and signalfd could not see them, so a daemon waiting for SIGTERM could not shut down. The kernel now holds them; the app's own signal 48 and execve remain. |  |  |  |  |  |
 
 ### Folded items per node
 

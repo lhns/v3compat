@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fork pin `4b4c19e6` (lhns/dynamorio#60 to #64, #53): the kernel now holds the signals the app blocks, so `sigwaitinfo`,
+  `sigtimedwait`, `sigwait`, `sigpending` and signalfd work as natively (a daemon that blocks SIGTERM and waits for it shuts
+  down); a signal that lands on `fcache_enter`'s pending check no longer leaves a blocking syscall asleep; a blocked
+  process-wide signal reaches one thread once, not several (the crash of `suspend_sig handler 48`); a new thread keeps the
+  signal mask it inherits; `abort` and `raise` leave a core from libc, not from DynamoRIO; a container's init ignores
+  default-action signals as natively.
 - Fork pin `0ea1ad04` (lhns/dynamorio#42 to #59): Java and `posix_spawn` from several threads no longer crash (a vfork
   child freed shared code early; a delayed signal restarted a syscall with old registers); a refusal while another
   thread flushes, and a fault as the process exits, no longer hang; a fault with a `vfork` child alive dumps its core from
