@@ -3166,7 +3166,7 @@ nodes:
   kind: "fix"
   state: "done"
   outcome: "successful"
-  evidence: ["lhns/dynamorio#65", "branch fix-exit-requeue", "branch lab-storm48", "docs/plan.md"]
+  evidence: ["lhns/dynamorio#65", "lhns/dynamorio#70", "branch fix-exit-requeue", "branch fix-exit-requeue-vfork", "branch lab-storm48", "docs/plan.md"]
   verdict_quote: "base 0 of 90 per arm, the fix 90 of 90"
   headline: "0 of 90 to 90 of 90"
   depends_on: [fork-app-48-no-dcontext]
@@ -3176,7 +3176,7 @@ nodes:
   end: "2026-12-05"
   folded: []
   overview: false
-  plain: "A thread that ended threw away the process-wide signals it held, which natively stay pending on the process. They now go back to the process."
+  plain: "A thread that ended threw away the process-wide signals it held, which natively stay pending on the process. They now go back to the process, except for a vfork child's, which dies with its own group (#70)."
 
 - id: "fork-sigtimedwait-order"
   title: "sigtimedwait takes as natively"
