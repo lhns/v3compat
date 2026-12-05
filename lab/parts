@@ -1,7 +1,7 @@
 # suspend_sig paced (ign, handler, wait) and ignall: fork head 28df87e7 against fix-native-sig-ign, native, DR alone, client.
-sk1 bash lab/storm48.sh 40 5d80553f920aaf0b7eded446ded6a1584f03bba6 29348bf31c3d4b18aa9c15a5b0bb8aacece3b600
-sk2 bash lab/storm48.sh 40 5d80553f920aaf0b7eded446ded6a1584f03bba6 29348bf31c3d4b18aa9c15a5b0bb8aacece3b600
-sk3 bash lab/storm48.sh 40 5d80553f920aaf0b7eded446ded6a1584f03bba6 29348bf31c3d4b18aa9c15a5b0bb8aacece3b600
-sk4 bash lab/storm48.sh 40 5d80553f920aaf0b7eded446ded6a1584f03bba6 29348bf31c3d4b18aa9c15a5b0bb8aacece3b600
-sk5 bash lab/storm48.sh 40 5d80553f920aaf0b7eded446ded6a1584f03bba6 29348bf31c3d4b18aa9c15a5b0bb8aacece3b600
-sk6 bash lab/storm48.sh 40 5d80553f920aaf0b7eded446ded6a1584f03bba6 29348bf31c3d4b18aa9c15a5b0bb8aacece3b600
+sk1 bash lab/storm48.sh 40 5d80553f920aaf0b7eded446ded6a1584f03bba6 97d566f7fd219244d4172b551b55fd5e93f2626d
+sk2 bash lab/storm48.sh 40 5d80553f920aaf0b7eded446ded6a1584f03bba6 97d566f7fd219244d4172b551b55fd5e93f2626d
+sk3 bash lab/storm48.sh 40 5d80553f920aaf0b7eded446ded6a1584f03bba6 97d566f7fd219244d4172b551b55fd5e93f2626d
+sk4 bash lab/storm48.sh 40 5d80553f920aaf0b7eded446ded6a1584f03bba6 97d566f7fd219244d4172b551b55fd5e93f2626d
+sk5 bash lab/storm48.sh 40 5d80553f920aaf0b7eded446ded6a1584f03bba6 97d566f7fd219244d4172b551b55fd5e93f2626d
+sk6 bash lab/storm48.sh 40 5d80553f920aaf0b7eded446ded6a1584f03bba6 97d566f7fd219244d4172b551b55fd5e93f2626d
