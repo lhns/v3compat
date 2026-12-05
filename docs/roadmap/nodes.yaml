@@ -2965,20 +2965,20 @@ nodes:
 - id: "fork-sent-signal-core-thread"
   title: "Core of a self-sent signal"
   track: "fork"
-  kind: "defect"
-  state: "next"
-  outcome: "unrated"
-  evidence: ["docs/plan.md", "branch lab-coreab"]
-  verdict_quote: ""
-  headline: ""
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#60", "branch fix-reraise-from-app", "branch lab-raisecore", "docs/plan.md"]
+  verdict_quote: "abort and kernel-SEGV cores in libc 80 of 80, against DynamoRIO internals on base"
+  headline: "cores in libc 80 of 80"
   depends_on: [fork-vfork-core-thread]
   replaced_by: []
   lane: "agent"
   start: "2026-12-04"
-  end: ""
+  end: "2026-12-05"
   folded: []
   overview: false
-  plain: "A program's abort or raise ends with the right status but its core is dumped from DynamoRIO's syscall, not libc's raise. The signal has no app frame at dispatch, so a redesign is planned."
+  plain: "A program's abort or raise ended with the right status but its core was dumped from DynamoRIO's syscall, not libc's raise. DynamoRIO now builds the app's frame, exits, and re-raises the signal from it, so the core shows libc."
 
 - id: "fork-nested-signal-drop"
   title: "Signals dropped while another is delivered"
@@ -3004,17 +3004,17 @@ nodes:
   kind: "fix"
   state: "done"
   outcome: "very-successful"
-  evidence: ["lhns/dynamorio#58", "branch fix-syscall-entry-window", "branch lab-sew", "docs/plan.md"]
+  evidence: ["lhns/dynamorio#58", "lhns/dynamorio#63", "branch fix-syscall-entry-window", "branch lab-sew", "docs/plan.md"]
   verdict_quote: "the first version of the fix 40 of 40 bad, this one 0 of 40"
   headline: "window widened: head 20 of 20 bad, fix 0 of 40"
   depends_on: [fork-nested-signal-drop]
   replaced_by: []
   lane: "agent"
   start: "2026-12-04"
-  end: "2026-12-04"
+  end: "2026-12-05"
   folded: []
   overview: false
-  plain: "A signal arriving between DynamoRIO's last pending check and an app syscall waited for the syscall to return, for a blocking one possibly forever (i#6105; on base too). Such a syscall is now ended with EINTR as the kernel does, so the signal is delivered and the syscall restarts per SA_RESTART."
+  plain: "A signal arriving between DynamoRIO's last pending check and an app syscall waited for the syscall to return, for a blocking one possibly forever (i#6105; on base too). Such a syscall is now ended with EINTR as the kernel does, also when the signal lands on the check's jump (#63)."
 
 - id: "fork-ignored-signal-eintr"
   title: "Ignored signals end non-restarting syscalls"
@@ -3088,20 +3088,74 @@ nodes:
   overview: false
   plain: "A vfork child killed between raising its lock flag and its lock count could be counted as holding no lock while it held one, hanging later waiters. Count and flag now change in one atomic step."
 
+- id: "fork-reroute-once"
+  title: "Reroute a signal to one thread"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#61", "branch fix-reroute-once", "branch lab-reroute-once", "docs/plan.md"]
+  verdict_quote: "`reroute_once` 400 of 400 against 0 of 400"
+  headline: "400 of 400 to 0"
+  depends_on: [fork-app-signal-48]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-05"
+  end: "2026-12-05"
+  folded: []
+  overview: false
+  plain: "A blocked process-wide signal was sent on to every thread that had it unblocked, so the app got it several times, and the copies nested on the 24K signal stack of one thread until it crashed. It now goes to one thread."
+
+- id: "fork-init-ignores"
+  title: "Init ignores default-action signals"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#62", "branch fix-init-ignores", "docs/plan.md"]
+  verdict_quote: "all as native (base gives 255 for term and abrt)"
+  headline: "255 to native"
+  depends_on: [fork-sent-signal-core-thread]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-05"
+  end: "2026-12-05"
+  folded: []
+  overview: false
+  plain: "The kernel drops a default-action signal sent to a pid namespace's init, but under DynamoRIO init died of a SIGTERM it survives natively. Init now ignores such signals unless the kernel forced them."
+
+- id: "fork-thread-start-mask"
+  title: "New threads keep the inherited mask"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#64", "branch fix-thread-start-mask", "branch lab-sp3ab", "docs/plan.md"]
+  verdict_quote: "base 137 of 160, #64 131 of 160, #64 with the sigwait change (lab only) 160 of 160"
+  headline: "137 to 131 of 160, 160 with #53"
+  depends_on: [fork-kernel-hold]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-05"
+  end: "2026-12-05"
+  folded: []
+  overview: false
+  plain: "A new thread's view of the app's signal mask was empty until its first sigprocmask, so it accepted signals the app blocks everywhere and a rerouted one was default-acted there. It now starts with the mask it inherited at the clone."
+
 - id: "fork-kernel-hold"
   title: "Kernel holds app-blocked signals"
   track: "fork"
   kind: "fix"
-  state: "in-progress"
-  outcome: "unrated"
-  evidence: ["docs/plan.md", "branch lab-a-hold"]
-  verdict_quote: ""
-  headline: ""
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["docs/plan.md", "lhns/dynamorio#53", "lhns/dynamorio#64", "branch lab-a-hold"]
+  verdict_quote: "60/60 bad | 0/60 | fixed"
+  headline: "0/60"
   depends_on: [fork-nested-signal-drop]
   replaced_by: []
   lane: "agent"
   start: "2026-12-04"
-  end: ""
+  end: "2026-12-05"
   folded: []
   overview: false
-  plain: "DynamoRIO holds signals the app blocks in its own list, where sigwaitinfo, signalfd and sigpending cannot see them: a daemon waiting for SIGTERM cannot shut down (29 of 30 runs). The kernel will hold them instead; a prototype passes."
+  plain: "DynamoRIO held the signals the app blocks in its own list, where sigwaitinfo, sigtimedwait, sigwait, sigpending and signalfd could not see them, so a daemon waiting for SIGTERM could not shut down. The kernel now holds them; the app's own signal 48 and execve remain."

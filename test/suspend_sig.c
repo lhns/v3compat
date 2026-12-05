@@ -13,10 +13,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #define N 1000
-static int sig = 48, bad, ignored, burst;
+static int sig = 48, bad, ignored, burst, linger; /* linger (lab only): the handler stays 200 us after taking a signal, so the next lands on a thread that blocks it */
 static volatile int seen[N], count, taken;
 static void check(const char *what, int ok) {
     printf("%s %s\n", what, ok ? "ok" : "FAIL");
@@ -29,6 +30,7 @@ static void on_sig(int s, siginfo_t *si, void *uc) {
     if (v >= 0 && v < N) seen[v]++;
     __atomic_add_fetch(&count, 1, __ATOMIC_SEQ_CST);
     __atomic_add_fetch(&taken, 1, __ATOMIC_SEQ_CST);
+    if (linger) { struct timespec t0, t1; clock_gettime(CLOCK_MONOTONIC, &t0); do clock_gettime(CLOCK_MONOTONIC, &t1); while ((t1.tv_sec - t0.tv_sec) * 1000000000L + t1.tv_nsec - t0.tv_nsec < 200000); }
 }
 
 static void *spin(void *arg) {
@@ -51,6 +53,7 @@ int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "handler";
     if (argc > 2) sig = atoi(argv[2]);
     burst = argc > 3 && !strcmp(argv[3], "burst");
+    linger = argc > 3 && !strcmp(argv[3], "linger");
     sigset_t set;
     sigemptyset(&set);
     sigaddset(&set, sig);
