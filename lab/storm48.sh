@@ -1,6 +1,6 @@
 #!/bin/bash
 # storm48.sh N BASE FIX: lab/storm48.c natively, under DynamoRIO alone and the client on fork commits BASE and FIX,
-# N runs each, interleaved. RESULT arm: ok of N, by status; the first failures' stderr.
+# N runs each, interleaved; PACED=paced paces the sender. RESULT arm: ok of N, by status; the first failures' stderr.
 cd "$(dirname "$0")/.." || exit 1
 grep -m1 "model name" /proc/cpuinfo
 N=$1; shift; declare -A CMD=([native]=""); ARMS="native"
@@ -14,10 +14,10 @@ gcc -O2 -pthread lab/storm48.c -o /tmp/storm || exit 1
 declare -A ok n codes
 for i in $(seq $N); do for a in $ARMS; do
   n[$a]=$(( ${n[$a]:-0} + 1 ))
-  timeout -s KILL 60 ${CMD[$a]} /tmp/storm 48 >/tmp/o.txt 2>/tmp/e.txt </dev/null; rc=$?
+  timeout -s KILL 60 ${CMD[$a]} /tmp/storm 48 ${PACED:-} >/tmp/o.txt 2>/tmp/e.txt </dev/null; rc=$?
   if [ $rc = 0 ] && grep -q '^PASS' /tmp/o.txt; then ok[$a]=$(( ${ok[$a]:-0} + 1 ))
   else codes[$a]="${codes[$a]} $rc"
-    [ $(echo ${codes[$a]} | wc -w) -le 3 ] && { echo "== $a run $i: rc=$rc"; grep -v WARNING /tmp/e.txt | head -3; head -2 /tmp/o.txt; }
+    echo "== $a run $i: rc=$rc $(grep -o 'Cannot correctly handle.*\|internal crash at PC [0-9a-fx]*\|^Base: [0-9a-fx]*' /tmp/e.txt | tr '\n' ' ') $(head -1 /tmp/o.txt)"
   fi
 done; done
 for a in $ARMS; do echo "RESULT $a: ${ok[$a]:-0} of ${n[$a]} ok (failures by status:${codes[$a]})"; done
