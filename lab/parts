@@ -1,9 +1,11 @@
-# AMD 255 (tls_thread_preinit, NULL dcontext): #53 against the fix, unpaced; only AMD jobs count.
-a1 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
-a2 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
-a3 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
-a4 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
-a5 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
-a6 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
-a7 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
-a8 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
+# rc 40 PR (both commits) on #53: unpaced (AMD jobs show the 255 and rc 40), and paced.
+a1 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe d1589d7f090d95b80a4a6a774e80a73a92edbae4
+a2 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe d1589d7f090d95b80a4a6a774e80a73a92edbae4
+a3 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe d1589d7f090d95b80a4a6a774e80a73a92edbae4
+a4 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe d1589d7f090d95b80a4a6a774e80a73a92edbae4
+a5 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe d1589d7f090d95b80a4a6a774e80a73a92edbae4
+a6 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe d1589d7f090d95b80a4a6a774e80a73a92edbae4
+a7 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe d1589d7f090d95b80a4a6a774e80a73a92edbae4
+a8 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe d1589d7f090d95b80a4a6a774e80a73a92edbae4
+ap1 PACED=paced bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe d1589d7f090d95b80a4a6a774e80a73a92edbae4
+ap2 PACED=paced bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe d1589d7f090d95b80a4a6a774e80a73a92edbae4
