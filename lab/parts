@@ -1,7 +1,6 @@
-# Order (inversions) on #53: exit requeue paced (rc40 vs +exit); defer unpaced and paced (+exit vs +defer).
-oe1 PACED=paced bash lab/storm48.sh 30 c1c0f23c6e97701dabba5061de5915bd73023f97 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1
-oe2 PACED=paced bash lab/storm48.sh 30 c1c0f23c6e97701dabba5061de5915bd73023f97 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1
-od1 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 2415bc588b395f9408228e37f56c8240b06c608f
-od2 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 2415bc588b395f9408228e37f56c8240b06c608f
-od3 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 2415bc588b395f9408228e37f56c8240b06c608f
-op1 PACED=paced bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 2415bc588b395f9408228e37f56c8240b06c608f
+# Unpaced storm48 hangs: e15bda82 against the starting thread's lookup fix.
+lk1 bash lab/storm48.sh 30 e15bda82867617ebbc7e924a9f23d28d8b7f31bd 176f813931c17288937f7bcdb8ee05060033fa6d
+lk2 bash lab/storm48.sh 30 e15bda82867617ebbc7e924a9f23d28d8b7f31bd 176f813931c17288937f7bcdb8ee05060033fa6d
+lk3 bash lab/storm48.sh 30 e15bda82867617ebbc7e924a9f23d28d8b7f31bd 176f813931c17288937f7bcdb8ee05060033fa6d
+lk4 bash lab/storm48.sh 30 e15bda82867617ebbc7e924a9f23d28d8b7f31bd 176f813931c17288937f7bcdb8ee05060033fa6d
+lp1 PACED=paced bash lab/storm48.sh 30 e15bda82867617ebbc7e924a9f23d28d8b7f31bd 176f813931c17288937f7bcdb8ee05060033fa6d
