@@ -1182,6 +1182,41 @@ fix (Xeon 6975P-C, 40 runs): client `sig jit` signals 3577 to 3561, iterations 1
 DynamoRIO alone `sig jit` 5746 to 5801 signals; the 1 s short loop 9032 to 9008; `bench/ab.sh 6` medians duckdb compute
 0.81 to 0.805 s, varied 7.24 to 7.61 s (ranges overlap), Java 8.16 to 8.15 s, Node 2.89 to 2.91 s, digests equal native.
 
+**The pin moved on to `4b4c19e6`** (#60 to #64 and #53) against `0ea1ad04`, interleaved in each job (labs `lab-pin-4b4c19e`, runs
+47476819607 and 47494551392; Xeon 6975P-C, EPYC 9V74, 7763, 9V45) **[measured]**, bad of runs, old then new:
+- *Kernel hold and the new tests, under the client* (20 runs a cell, two jobs where marked 40): `sig_daemon` with sigwaitinfo,
+  sigtimedwait and sigwait, from a process and from a thread, 20 of 20 against 0 in each of the six cells (the thread cells 40 of
+  40 against 0); the signalfd cells 0 and 0; on DynamoRIO alone sigwaitinfo from a process 40 of 40 against 0, sigwait from a
+  thread 20 of 20 against 0, sigwaitinfo from a thread 40 of 40 against 0; `sig_hold` 40 of 40 against 0; `sig_ign signalfd` 40 of
+  40 against 0; `sig_sfdclose` 40 of 40 against 0; `reroute_once` 40 of 40 against 0 (`nowait` 40 of 40, DynamoRIO alone 40 of 40);
+  `suspend_sig handler 48 linger` 29 of 40 against 0 (DynamoRIO alone 23 of 40 against 0); no difference, 0 and 0, in `sig_pile`
+  (48 and 40, with and without hold), `sig_toggle`, `suspend_sig ign`, `sig_late futex`, and `sig_suspend` with sigsuspend, ppoll,
+  pselect and epoll_pwait; `syswin` (5 sleepers, native sender, 400 rounds) 1 of 40 against 0 under the client, 0 of 40 and 0 on
+  DynamoRIO alone: at natural width it does not discriminate, as the entry says.
+- *`suspend_sig`, 20 runs a cell* (EPYC 9V74): `handler` 16 of 20 ok on the old pin (the duplicates of #61) against 20 of 20, under
+  the client and on DynamoRIO alone, native 20 of 20; `ign` 20 of 20 in every arm; `wait` 8 (client) and 10 (DynamoRIO alone) of 20
+  against 12 and 16 of 20, native 20 of 20: the failures are hangs, the exit statuses 168 and 176 of the old pin are gone, and the
+  hangs stay (open).
+- *Stress set*: signal stress 0 of 130 on both arms (Xeon 6975P-C); `regc` and `regd` 0 of 50 per kind on both (Xeon 6975P-C, EPYC
+  9V74); traces on, all six cells 0 of 40 on both; short loop 0 of 400 and 0 (EPYC 7763); `vkill` 0 of 150 and 0; duckdb 0 of 30 and
+  0; `exit_faulting` `ill` and `fpe` at 20 and 200 ms, the client and DynamoRIO alone, 0 of 400 per cell on both (EPYC 7763);
+  `exits` cells 0 of 8 on both (`te64` and `tenproc` exit 3 on both arms, the test's status), `suspend_sig handler` 1 of 8 against 0;
+  refab the same on both arms (exit 86 in all 60 runs of each form, no hang).
+- *ctest, 20 runs each, under the new pin* (lab `newtests`, EPYC 9V74 class runners, 430 cases): 0 failed except `setuid` (a lab
+  runner without access for uid 65534) and the first `syswin` (a defect in its script, fixed; `syswin`, `syswin-native` and the
+  `sig-daemon` thread cells 0 of 20 in the second run, 47494551392). The exit-status tests (`signal-*` including `signal-abrt` and
+  `signal-exec-abrt`, `exit-fault-*`, `status-*`, `exit-code`): 30 cases, 0 of 20 failed. They are the check of #60 and #62:
+  abort and `raise` still end with SIGABRT.
+- *DynamoRIO's suite* (`suite-pin-4b4c19e`, run 47476827189, run twice, release and debug): no test fails only on the fix after the
+  20 reruns; the new `linux.signal_reroute_once` passes in all four builds. One run showed `tool.drcachesim.threads` 5 of 20 against
+  0 and `windows-simple` 7 against 3; the second run `threads` 0 and 0, `windows-simple` 6 against 12 (known flakes).
+- *Timing*, one job each, old to new: signals handled a second are lower where the kernel hold costs two more mask syscalls at each
+  delivery, while the work done is the same or higher. Client `sig jit` 3686 to 3400 signals and 1203 to 1234 iterations
+  (Xeon 6975P-C, 40 runs), 3572 to 3308 and 1187 to 1214 (130 runs); DynamoRIO alone 5562 to 5434; `regd sig jit` (EPYC 9V74) 3639
+  to 3025 signals and 2349 to 2554 iterations; `regd sig` 10,020 to 9,265 signals. `jit` iterations 827 to 843; the 1 s short loop
+  7991 to 8074 signals. `bench/ab.sh 6` medians (digests equal native): duckdb compute 0.815 to 0.81 s, varied 7.29 to 7.34 s
+  (ranges overlap), Java 8.24 to 8.25 s, Node 2.91 to 2.93 s.
+
 **The pin moved on to `0ea1ad04`** (#42 to #59) against `b4264d09`, interleaved in each job (lab `lab-pin-0ea1ad04`, run
 47429583524; Xeon 6975P-C, 8370C, 8573C, 6973P-C, EPYC 7763, 9V45, 9V74) **[measured]**: the exit, vfork and signal cells
 (`exits`, 8 runs) `churn` and `churnd` 8 of 8 bad against 0, `sigchldflags`, `signested` 8 of 8 against 0, `siglate` 7 of 8
