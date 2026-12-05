@@ -1,7 +1,6 @@
-# Order (inversions) on #53: exit requeue paced (rc40 vs +exit); defer unpaced and paced (+exit vs +defer).
-oe1 PACED=paced bash lab/storm48.sh 30 c1c0f23c6e97701dabba5061de5915bd73023f97 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1
-oe2 PACED=paced bash lab/storm48.sh 30 c1c0f23c6e97701dabba5061de5915bd73023f97 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1
-od1 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 2415bc588b395f9408228e37f56c8240b06c608f
-od2 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 2415bc588b395f9408228e37f56c8240b06c608f
-od3 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 2415bc588b395f9408228e37f56c8240b06c608f
-op1 PACED=paced bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 2415bc588b395f9408228e37f56c8240b06c608f
+# storm48: 1406c90b against the O(1) pending append (507c5ca9).
+tl1 bash lab/storm48.sh 30 1406c90b3125621d3b2daaab21a46e095d9bcfcc 507c5ca995b646361bc81678728d584d79fd90e3
+tl2 bash lab/storm48.sh 30 1406c90b3125621d3b2daaab21a46e095d9bcfcc 507c5ca995b646361bc81678728d584d79fd90e3
+tl3 bash lab/storm48.sh 30 1406c90b3125621d3b2daaab21a46e095d9bcfcc 507c5ca995b646361bc81678728d584d79fd90e3
+tl4 bash lab/storm48.sh 30 1406c90b3125621d3b2daaab21a46e095d9bcfcc 507c5ca995b646361bc81678728d584d79fd90e3
+tp1 PACED=paced bash lab/storm48.sh 30 1406c90b3125621d3b2daaab21a46e095d9bcfcc 507c5ca995b646361bc81678728d584d79fd90e3
