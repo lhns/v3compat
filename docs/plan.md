@@ -1248,6 +1248,32 @@ fix (Xeon 6975P-C, 40 runs): client `sig jit` signals 3577 to 3561, iterations 1
 DynamoRIO alone `sig jit` 5746 to 5801 signals; the 1 s short loop 9032 to 9008; `bench/ab.sh 6` medians duckdb compute
 0.81 to 0.805 s, varied 7.24 to 7.61 s (ranges overlap), Java 8.16 to 8.15 s, Node 2.89 to 2.91 s, digests equal native.
 
+**The pin moved on to `f6cb60d5`** (#65 to #70) against `4b4c19e6`, interleaved in each job (lab `lab-pin-f6cb60d`, run
+47509542934; Xeon 6975P-C, Xeon 8573C, EPYC 7763), plus the earlier measurement on `1406c90b` (lab run 47500433007, suite
+47500438811; Xeon 6975P-C, EPYC 9V45) **[measured]**, bad of runs, old then new:
+- *Exits and vfork* (`exits` 8 runs, two jobs, Xeon 6975P-C): `churn`, `churnd`, `sigchld`, `sigchldflags`, `siglate`, `signested`,
+  `sigrestart`, `spawn`, `suspendsig`, `vfexit`, `vfsig` 0 of 8 and 0 in both jobs; `te64` and `tenproc` 8 of 8 on both arms (the
+  test's status). `vf` (20 runs, two jobs): `vfsig-dyn`, `vfsig-static`, `vfsigd-dyn`, `vfexit`, `vfkill` 0 of 20 and 0 (the
+  `vfork_sig` regression of #65 is gone, #70); `vfsig-term` 20 of 20 on both arms (the parent dies of its own SIGTERM, the test's
+  status). `vkill` 0 of 150 and 0; `exit_faulting` `fpe`/`ill` at 20 and 200 ms, client and DynamoRIO alone, 0 of 400 per cell and 0.
+- *`storm48`* (40 runs, four jobs, Xeon 6975P-C): paced, client and DynamoRIO alone, 40 of 40 bad against 0 in every job. Unpaced both
+  arms lose one 48 in every run (the receive-time drop, `fork-receive-defer`, open); under the client no hang on either arm (the
+  new arm takes up to 5.6 s to give up, the old one 0.2 s); on DynamoRIO alone the new arm hangs in 9, 2, 7 and 8 of 40 against 0
+  (the livelock left after #68 and #69, open item below; on `1406c90b` the same cell hung 5, 3, 2 and 2 of 40 on EPYC 7763 and the
+  pin before #65 did not reach it, as it dropped the 48 at once).
+- *`suspend_sig`* (20 runs a cell, Xeon 6975P-C): `handler` and `ign` 20 of 20 in all five arms; `wait` (the app's own 48) 15, 17
+  of 20 on the old pin (client, alone), 13, 18 on the new, native 20 of 20: hangs, status 137, open. On `1406c90b`, `wait 48` hung
+  9 to 25 of 40 on both arms, `wait 40` 0 of 40.
+- *ctest* (lab `newtests`): the vfork, exec, spawn and sigchld cases (181 cases, 10 runs each, Xeon 8573C) 0 failed, with
+  `vfork-sig-*`, `vfork-sig-term-*` and `vfork-sigign-*`; the exit-status cases (30, 20 runs, Xeon 8573C) 0 failed; the signal
+  cases (78, 10 runs, EPYC 7763) 0 failed. On `1406c90b` 78 signal cases at 20 runs: all passed except `suspend-sig-wait` 4 of 20
+  (not registered), and `vfork-sig-*` 10 of 10 failed, which found #70.
+- *Stress set on `1406c90b`*, 0 bad on both arms: signal stress 130 (Xeon 6975P-C), `regc` and `regd` 50 per kind, short loop 400,
+  `vkill` 150 (EPYC 9V45), traces on 40 per cell, duckdb 30, `exit_faulting` 400 per cell, the `kh` cells 20; refab identical.
+- *DynamoRIO's suite* (run 47509553743, release and debug, EPYC 9V74 and 9V45): nothing fails only on the fix; first-pass failures
+  after rerun on the old pin and the new: 3 and 2, 11 and 9, 9 and 9, 3 and 2 (the known flakes). On `1406c90b` (run 47500438811)
+  nothing failed only on the fix either.
+
 **The pin moved on to `4b4c19e6`** (#60 to #64 and #53) against `0ea1ad04`, interleaved in each job (labs `lab-pin-4b4c19e`, runs
 47476819607 and 47494551392; Xeon 6975P-C, EPYC 9V74, 7763, 9V45) **[measured]**, bad of runs, old then new:
 - *Kernel hold and the new tests, under the client* (20 runs a cell in each of two jobs, Xeon 6975P-C): `sig_daemon` with sigwaitinfo,
