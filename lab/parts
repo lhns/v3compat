@@ -1,9 +1,9 @@
-# suspend_sig wait 48/40 and sigwaitall: #53 against #53 + B (05526c623e8b7baea85cfad4fa77db03557e959f, window widened); then wait 48 alone, B before and after the widening.
-sb1 bash lab/sp3ab.sh 10 base=4b4c19e671b99c2973893cefc6bdd7fb6e685ffe b=05526c623e8b7baea85cfad4fa77db03557e959f
-sb2 bash lab/sp3ab.sh 10 base=4b4c19e671b99c2973893cefc6bdd7fb6e685ffe b=05526c623e8b7baea85cfad4fa77db03557e959f
-sb3 bash lab/sp3ab.sh 10 base=4b4c19e671b99c2973893cefc6bdd7fb6e685ffe b=05526c623e8b7baea85cfad4fa77db03557e959f
-sb4 bash lab/sp3ab.sh 10 base=4b4c19e671b99c2973893cefc6bdd7fb6e685ffe b=05526c623e8b7baea85cfad4fa77db03557e959f
-sw1 TESTS=48 bash lab/sp3ab.sh 30 old=45ed1d4e1969006e3e54a2522829d0c2c175454f new=05526c623e8b7baea85cfad4fa77db03557e959f
-sw2 TESTS=48 bash lab/sp3ab.sh 30 old=45ed1d4e1969006e3e54a2522829d0c2c175454f new=05526c623e8b7baea85cfad4fa77db03557e959f
-sw3 TESTS=48 bash lab/sp3ab.sh 30 old=45ed1d4e1969006e3e54a2522829d0c2c175454f new=05526c623e8b7baea85cfad4fa77db03557e959f
-sw4 TESTS=48 bash lab/sp3ab.sh 30 old=45ed1d4e1969006e3e54a2522829d0c2c175454f new=05526c623e8b7baea85cfad4fa77db03557e959f
+# suspend_sig wait 48/40 and sigwaitall: #53 against #53 + B (c54a54f3b2bb89630e82fb26fa26062b85b63996, final head); then wait 48 alone, B before and after the syscall-instruction commit.
+sb1 bash lab/sp3ab.sh 10 base=4b4c19e671b99c2973893cefc6bdd7fb6e685ffe b=c54a54f3b2bb89630e82fb26fa26062b85b63996
+sb2 bash lab/sp3ab.sh 10 base=4b4c19e671b99c2973893cefc6bdd7fb6e685ffe b=c54a54f3b2bb89630e82fb26fa26062b85b63996
+sb3 bash lab/sp3ab.sh 10 base=4b4c19e671b99c2973893cefc6bdd7fb6e685ffe b=c54a54f3b2bb89630e82fb26fa26062b85b63996
+sb4 bash lab/sp3ab.sh 10 base=4b4c19e671b99c2973893cefc6bdd7fb6e685ffe b=c54a54f3b2bb89630e82fb26fa26062b85b63996
+sw1 TESTS=48 bash lab/sp3ab.sh 30 old=05526c623e8b7baea85cfad4fa77db03557e959f new=c54a54f3b2bb89630e82fb26fa26062b85b63996
+sw2 TESTS=48 bash lab/sp3ab.sh 30 old=05526c623e8b7baea85cfad4fa77db03557e959f new=c54a54f3b2bb89630e82fb26fa26062b85b63996
+sw3 TESTS=48 bash lab/sp3ab.sh 30 old=05526c623e8b7baea85cfad4fa77db03557e959f new=c54a54f3b2bb89630e82fb26fa26062b85b63996
+sw4 TESTS=48 bash lab/sp3ab.sh 30 old=05526c623e8b7baea85cfad4fa77db03557e959f new=c54a54f3b2bb89630e82fb26fa26062b85b63996
