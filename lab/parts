@@ -1,17 +1,4 @@
-# One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
-# /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-ab bash bench/ab.sh 6
-duck bash lab/stress.sh duck 240
-siga bash lab/stress.sh sig 434
-sigb bash lab/stress.sh sig 433
-sigc bash lab/stress.sh sig 433
-regc bash lab/stress.sh regc 340
-regd bash lab/stress.sh regd 340
-shorta bash lab/stress.sh short 1500
-shortb bash lab/stress.sh short 1500
-shortc bash lab/stress.sh short 1500
-vkill bash lab/stress.sh vkill 100
-# The javac crash under any client (plan, Open items): uncomment on a lab branch.
-# javac bash lab/javac.sh 8
-# vfork_exit and a lost SIGCHLD, base (origin/main) against this branch, EPYC 7763 only: over-launch, most runners skip.
-# ab-vfx bash lab/vfxab.sh 500
+# The process's held list: f6cb60d5 (#69) against fix-process-held.
+h1 bash lab/heldab.sh 10 f6cb60d569ea0b107b5f862ccd7bdf992252e9c9 39b4cb9d720bcdb9f3c7487b586bda9453143285
+h2 bash lab/heldab.sh 10 f6cb60d569ea0b107b5f862ccd7bdf992252e9c9 39b4cb9d720bcdb9f3c7487b586bda9453143285
+h3 bash lab/heldab.sh 10 f6cb60d569ea0b107b5f862ccd7bdf992252e9c9 39b4cb9d720bcdb9f3c7487b586bda9453143285
