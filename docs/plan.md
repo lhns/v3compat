@@ -1184,10 +1184,9 @@ DynamoRIO alone `sig jit` 5746 to 5801 signals; the 1 s short loop 9032 to 9008;
 
 **The pin moved on to `4b4c19e6`** (#60 to #64 and #53) against `0ea1ad04`, interleaved in each job (labs `lab-pin-4b4c19e`, runs
 47476819607 and 47494551392; Xeon 6975P-C, EPYC 9V74, 7763, 9V45) **[measured]**, bad of runs, old then new:
-- *Kernel hold and the new tests, under the client* (20 runs a cell, two jobs where marked 40): `sig_daemon` with sigwaitinfo,
-  sigtimedwait and sigwait, from a process and from a thread, 20 of 20 against 0 in each of the six cells (the thread cells 40 of
-  40 against 0); the signalfd cells 0 and 0; on DynamoRIO alone sigwaitinfo from a process 40 of 40 against 0, sigwait from a
-  thread 20 of 20 against 0, sigwaitinfo from a thread 40 of 40 against 0; `sig_hold` 40 of 40 against 0; `sig_ign signalfd` 40 of
+- *Kernel hold and the new tests, under the client* (20 runs a cell in each of two jobs, Xeon 6975P-C): `sig_daemon` with sigwaitinfo,
+  sigtimedwait and sigwait, from a process and from a thread, 40 of 40 against 0 in each of the six cells; the signalfd cells 0
+  and 0; on DynamoRIO alone sigwaitinfo from a process, sigwaitinfo from a thread and sigwait from a thread 40 of 40 against 0; `sig_hold` 40 of 40 against 0; `sig_ign signalfd` 40 of
   40 against 0; `sig_sfdclose` 40 of 40 against 0; `reroute_once` 40 of 40 against 0 (`nowait` 40 of 40, DynamoRIO alone 40 of 40);
   `suspend_sig handler 48 linger` 29 of 40 against 0 (DynamoRIO alone 23 of 40 against 0); no difference, 0 and 0, in `sig_pile`
   (48 and 40, with and without hold), `sig_toggle`, `suspend_sig ign`, `sig_late futex`, and `sig_suspend` with sigsuspend, ppoll,
@@ -1202,7 +1201,7 @@ DynamoRIO alone `sig jit` 5746 to 5801 signals; the 1 s short loop 9032 to 9008;
   0; `exit_faulting` `ill` and `fpe` at 20 and 200 ms, the client and DynamoRIO alone, 0 of 400 per cell on both (EPYC 7763);
   `exits` cells 0 of 8 on both (`te64` and `tenproc` exit 3 on both arms, the test's status), `suspend_sig handler` 1 of 8 against 0;
   refab the same on both arms (exit 86 in all 60 runs of each form, no hang).
-- *ctest, 20 runs each, under the new pin* (lab `newtests`, EPYC 9V74 class runners, 430 cases): 0 failed except `setuid` (a lab
+- *ctest, 20 runs each, under the new pin* (lab `newtests`, Xeon 6975P-C, 430 cases): 0 failed except `setuid` (a lab
   runner without access for uid 65534) and the first `syswin` (a defect in its script, fixed; `syswin`, `syswin-native` and the
   `sig-daemon` thread cells 0 of 20 in the second run, 47494551392). The exit-status tests (`signal-*` including `signal-abrt` and
   `signal-exec-abrt`, `exit-fault-*`, `status-*`, `exit-code`): 30 cases, 0 of 20 failed. They are the check of #60 and #62:
