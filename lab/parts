@@ -1,13 +1,9 @@
-# On #53: rc 40 fix (unpaced, paced), exit requeue (paced), receive defer (unpaced).
-r1 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe c1c0f23c6e97701dabba5061de5915bd73023f97
-r2 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe c1c0f23c6e97701dabba5061de5915bd73023f97
-r3 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe c1c0f23c6e97701dabba5061de5915bd73023f97
-p1 PACED=paced bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe c1c0f23c6e97701dabba5061de5915bd73023f97
-p2 PACED=paced bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe c1c0f23c6e97701dabba5061de5915bd73023f97
-e1 PACED=paced bash lab/storm48.sh 30 c1c0f23c6e97701dabba5061de5915bd73023f97 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1
-e2 PACED=paced bash lab/storm48.sh 30 c1c0f23c6e97701dabba5061de5915bd73023f97 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1
-e3 PACED=paced bash lab/storm48.sh 30 c1c0f23c6e97701dabba5061de5915bd73023f97 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1
-d1 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 04a2144c96709dde92439085e72ba6a9f3c465c9
-d2 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 04a2144c96709dde92439085e72ba6a9f3c465c9
-d3 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 04a2144c96709dde92439085e72ba6a9f3c465c9
-d4 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 04a2144c96709dde92439085e72ba6a9f3c465c9
+# AMD 255 (tls_thread_preinit, NULL dcontext): #53 against the fix, unpaced; only AMD jobs count.
+a1 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
+a2 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
+a3 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
+a4 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
+a5 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
+a6 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
+a7 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
+a8 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe 7862e6e682a1afb65743bc04bfc3ce5a72c00f90
