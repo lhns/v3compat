@@ -1,5 +1,13 @@
-# suspend_sig paced (ign, handler, wait) and ignall: fork head 28df87e7 against fix-native-sig-ign, native, DR alone, client.
-se1 PACED=paced bash lab/storm48.sh 30 5d80553f920aaf0b7eded446ded6a1584f03bba6 916d16338c4bf47d34a0947d8bc62713a812c6c1
-se2 PACED=paced bash lab/storm48.sh 30 5d80553f920aaf0b7eded446ded6a1584f03bba6 916d16338c4bf47d34a0947d8bc62713a812c6c1
-se3 PACED=paced bash lab/storm48.sh 30 5d80553f920aaf0b7eded446ded6a1584f03bba6 916d16338c4bf47d34a0947d8bc62713a812c6c1
-se4 PACED=paced bash lab/storm48.sh 30 5d80553f920aaf0b7eded446ded6a1584f03bba6 916d16338c4bf47d34a0947d8bc62713a812c6c1
+# On #53: rc 40 fix (unpaced, paced), exit requeue (paced), receive defer (unpaced).
+r1 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe c1c0f23c6e97701dabba5061de5915bd73023f97
+r2 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe c1c0f23c6e97701dabba5061de5915bd73023f97
+r3 bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe c1c0f23c6e97701dabba5061de5915bd73023f97
+p1 PACED=paced bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe c1c0f23c6e97701dabba5061de5915bd73023f97
+p2 PACED=paced bash lab/storm48.sh 30 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe c1c0f23c6e97701dabba5061de5915bd73023f97
+e1 PACED=paced bash lab/storm48.sh 30 c1c0f23c6e97701dabba5061de5915bd73023f97 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1
+e2 PACED=paced bash lab/storm48.sh 30 c1c0f23c6e97701dabba5061de5915bd73023f97 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1
+e3 PACED=paced bash lab/storm48.sh 30 c1c0f23c6e97701dabba5061de5915bd73023f97 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1
+d1 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 04a2144c96709dde92439085e72ba6a9f3c465c9
+d2 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 04a2144c96709dde92439085e72ba6a9f3c465c9
+d3 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 04a2144c96709dde92439085e72ba6a9f3c465c9
+d4 bash lab/storm48.sh 30 138d3d6a9aa3cdad6a18becfacb5cef67ca6a6d1 04a2144c96709dde92439085e72ba6a9f3c465c9
