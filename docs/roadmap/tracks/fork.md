@@ -81,6 +81,11 @@ flowchart TB
     fork_reroute_once["✔ Reroute a signal to<br/>one thread"]
     fork_init_ignores["✔ Init ignores<br/>default-action signals"]
     fork_thread_start_mask["✔ New threads keep the<br/>inherited mask"]
+    fork_app_48_no_dcontext["✔ App's 48 in a<br/>starting thread"]
+    fork_exit_requeue["✔ Exiting thread's<br/>signals back to<br/>process"]
+    fork_sigtimedwait_order["✔ sigtimedwait takes<br/>as natively"]
+    fork_pending_tail>"⚠ Livelock with 30,000<br/>queued 48s"]
+    fork_receive_defer>"⚠ Receive-time drop of<br/>a held 48"]
     fork_exit_lock_review("○ Review the fork's<br/>exit lock change")
     fork_reset_fix["⏸ Make the cache reset<br/>safe"]
     fork_signal_hang ~~~ fork_thread_private
@@ -161,10 +166,13 @@ flowchart TB
     fork_squash_lock_order ~~~ fork_reroute_once
     fork_vfork_ledger_atomic ~~~ fork_init_ignores
     fork_kernel_hold ~~~ fork_thread_start_mask
-    fork_reroute_once ~~~ fork_exit_lock_review
-    fork_init_ignores ~~~ fork_reset_fix
-    fork_thread_start_mask ~~~ fork_reset_fix
-    fork_exit_lock_review ~~~ fork_reset_fix
+    fork_reroute_once ~~~ fork_app_48_no_dcontext
+    fork_init_ignores ~~~ fork_exit_requeue
+    fork_thread_start_mask ~~~ fork_sigtimedwait_order
+    fork_app_48_no_dcontext ~~~ fork_pending_tail
+    fork_exit_requeue ~~~ fork_receive_defer
+    fork_sigtimedwait_order ~~~ fork_exit_lock_review
+    fork_pending_tail ~~~ fork_reset_fix
     fork_signal_hang --> fork_thread_private
     fork_signal_hang --> fork_build
     fork_build --> fork_clone3
@@ -235,6 +243,11 @@ flowchart TB
     fork_app_signal_48 --> fork_reroute_once
     fork_sent_signal_core_thread --> fork_init_ignores
     fork_kernel_hold --> fork_thread_start_mask
+    fork_reroute_once --> fork_app_48_no_dcontext
+    fork_app_48_no_dcontext --> fork_exit_requeue
+    fork_kernel_hold --> fork_sigtimedwait_order
+    fork_app_48_no_dcontext --> fork_pending_tail
+    fork_app_48_no_dcontext --> fork_receive_defer
     fork_vfork_kill --> fork_exit_lock_review
     fork_safe_spot --> fork_reset_fix
     classDef vsucc fill:#2e9e4f,stroke:#1b6b34,color:#fff
@@ -251,13 +264,13 @@ flowchart TB
     classDef decided fill:#ece0f7,stroke:#7b3fb5,stroke-dasharray:2 2,color:#111
     classDef finding fill:#ffe0b2,stroke:#d84315,stroke-width:2px,color:#111
     classDef waiting fill:#e3f2fd,stroke:#1f6fc5,stroke-dasharray:5 5,color:#111
-    class fork_signal_hang,fork_ignore_syscalls,fork_vfork_signal,fork_signal_unlink,fork_map32bit,fork_torn_exit,fork_vfork_exit,fork_thread_create_fail,fork_kill_signal,fork_vfork_exit_race,fork_trace_teardown,fork_ibl_race,fork_trace_emit,fork_sig_thread_start,fork_sigxcpu,fork_selfmod_xl8,fork_exit_sigmask,fork_safe_spot,fork_flushed_sandboxed,fork_close_range,fork_selfwrite_flush,fork_heap_race,fork_selfmod_race,fork_sigchld_eintr,fork_vfork_child_blocked,fork_vfork_false_89,fork_vfork_bare_status0,fork_vfork_core_thread,fork_fmajit_bare,fork_kill_exit_status,fork_vfork_kill_intent,fork_eintr_stale_restart,fork_exit_refuse_flush,fork_exit_gone_thread,fork_exit_suspend_lost,fork_app_signal_48,fork_sent_signal_core_thread,fork_nested_signal_drop,fork_signal_lost_wakeup,fork_kernel_hold,fork_reroute_once vsucc
+    class fork_signal_hang,fork_ignore_syscalls,fork_vfork_signal,fork_signal_unlink,fork_map32bit,fork_torn_exit,fork_vfork_exit,fork_thread_create_fail,fork_kill_signal,fork_vfork_exit_race,fork_trace_teardown,fork_ibl_race,fork_trace_emit,fork_sig_thread_start,fork_sigxcpu,fork_selfmod_xl8,fork_exit_sigmask,fork_safe_spot,fork_flushed_sandboxed,fork_close_range,fork_selfwrite_flush,fork_heap_race,fork_selfmod_race,fork_sigchld_eintr,fork_vfork_child_blocked,fork_vfork_false_89,fork_vfork_bare_status0,fork_vfork_core_thread,fork_fmajit_bare,fork_kill_exit_status,fork_vfork_kill_intent,fork_eintr_stale_restart,fork_exit_refuse_flush,fork_exit_gone_thread,fork_exit_suspend_lost,fork_app_signal_48,fork_sent_signal_core_thread,fork_nested_signal_drop,fork_signal_lost_wakeup,fork_kernel_hold,fork_reroute_once,fork_app_48_no_dcontext vsucc
     class fork_thread_private,fork_vfork_state,fork_group_end_park dead
     class fork_build,fork_clone3,fork_exit_default_action,fork_exit_shift,fork_flush_synch_batch unrated
     class fork_cache_reset,fork_vfork_kill mixed
-    class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate,fork_jvm_crash_jspawn,fork_jvm_trap_spawn,fork_sigchld_flags,fork_flush_last_fragment,fork_mprotect_holes,fork_squash_lock_order,fork_vfork_ledger_atomic,fork_init_ignores,fork_thread_start_mask succ
+    class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate,fork_jvm_crash_jspawn,fork_jvm_trap_spawn,fork_sigchld_flags,fork_flush_last_fragment,fork_mprotect_holes,fork_squash_lock_order,fork_vfork_ledger_atomic,fork_init_ignores,fork_thread_start_mask,fork_exit_requeue,fork_sigtimedwait_order succ
     class fork_regstress_segv,fork_reset_fix parked
-    class fork_signal_deviations,fork_exit_synch_limit,fork_fmajit_rare,fork_ignored_signal_eintr,fork_java_spawn_rate finding
+    class fork_signal_deviations,fork_exit_synch_limit,fork_fmajit_rare,fork_ignored_signal_eintr,fork_java_spawn_rate,fork_pending_tail,fork_receive_defer finding
     class fork_exit_lock_review next
 ```
 <!-- END GENERATED: track-fork -->
@@ -343,6 +356,11 @@ flowchart TB
 | `fork-reroute-once` | Reroute a signal to one thread | fix | agent | done | very-successful | 2026-12-05 | 2026-12-05 | fork-app-signal-48 |  |  | 400 of 400 to 0 | lhns/dynamorio#61; branch fix-reroute-once; branch lab-reroute-once; docs/plan.md |
 | `fork-init-ignores` | Init ignores default-action signals | fix | agent | done | successful | 2026-12-05 | 2026-12-05 | fork-sent-signal-core-thread |  |  | 255 to native | lhns/dynamorio#62; branch fix-init-ignores; docs/plan.md |
 | `fork-thread-start-mask` | New threads keep the inherited mask | fix | agent | done | successful | 2026-12-05 | 2026-12-05 | fork-kernel-hold |  |  | 137 to 131 of 160, 160 with #53 | lhns/dynamorio#64; branch fix-thread-start-mask; branch lab-sp3ab; docs/plan.md |
+| `fork-app-48-no-dcontext` | App's 48 in a starting thread | fix | agent | done | very-successful | 2026-12-05 | 2026-12-05 | fork-reroute-once |  |  | exit 40 470 of 600 to 0 | lhns/dynamorio#66; lhns/dynamorio#68; branch fix-app-48-no-dcontext; branch lab-storm48; docs/plan.md |
+| `fork-exit-requeue` | Exiting thread's signals back to process | fix | agent | done | successful | 2026-12-05 | 2026-12-05 | fork-app-48-no-dcontext |  |  | 0 of 90 to 90 of 90 | lhns/dynamorio#65; branch fix-exit-requeue; branch lab-storm48; docs/plan.md |
+| `fork-sigtimedwait-order` | sigtimedwait takes as natively | fix | agent | done | successful | 2026-12-05 | 2026-12-05 | fork-kernel-hold |  |  | 0 of 80 to 80 of 80 | lhns/dynamorio#67; branch fix-sigtimedwait-order; docs/plan.md |
+| `fork-pending-tail` | Livelock with 30,000 queued 48s | defect | agent | next | unrated | 2026-12-05 |  | fork-app-48-no-dcontext |  |  |  | docs/plan.md |
+| `fork-receive-defer` | Receive-time drop of a held 48 | defect | agent | next | unrated | 2026-12-05 |  | fork-app-48-no-dcontext |  |  |  | docs/plan.md |
 | `fork-kernel-hold` | Kernel holds app-blocked signals | fix | agent | done | very-successful | 2026-12-04 | 2026-12-05 | fork-nested-signal-drop |  |  | 0/60 | docs/plan.md; lhns/dynamorio#53; lhns/dynamorio#64; branch lab-a-hold |
 
 ### Details per node
@@ -425,6 +443,11 @@ flowchart TB
 | `fork-reroute-once` | Reroute a signal to one thread | `reroute_once` 400 of 400 against 0 of 400 | 400 of 400 to 0 | A blocked process-wide signal was sent on to every thread that had it unblocked, so the app got it several times, and the copies nested on the 24K signal stack of one thread until it crashed. It now goes to one thread. |  |  |  |  |  |
 | `fork-init-ignores` | Init ignores default-action signals | all as native (base gives 255 for term and abrt) | 255 to native | The kernel drops a default-action signal sent to a pid namespace's init, but under DynamoRIO init died of a SIGTERM it survives natively. Init now ignores such signals unless the kernel forced them. |  |  |  |  |  |
 | `fork-thread-start-mask` | New threads keep the inherited mask | base 137 of 160, #64 131 of 160, #64 with the sigwait change (lab only) 160 of 160 | 137 to 131 of 160, 160 with #53 | A new thread's view of the app's signal mask was empty until its first sigprocmask, so it accepted signals the app blocks everywhere and a rerouted one was default-acted there. It now starts with the mask it inherited at the clone. |  |  |  |  |  |
+| `fork-app-48-no-dcontext` | App's 48 in a starting thread | exit 40 in 470 of 600 runs on base and 0 of 600 on the fix | exit 40 470 of 600 to 0 | An app that uses real-time signal 48 itself, DynamoRIO's suspend signal, crashed a thread that was starting or ending (exit 40 or 255) or deadlocked it on a lock; DynamoRIO now takes 48 as its own only when it is its suspend, and sends the app's back to the process. |  |  |  |  |  |
+| `fork-exit-requeue` | Exiting thread's signals back to process | base 0 of 90 per arm, the fix 90 of 90 | 0 of 90 to 90 of 90 | A thread that ended threw away the process-wide signals it held, which natively stay pending on the process. They now go back to the process. |  |  |  |  |  |
+| `fork-sigtimedwait-order` | sigtimedwait takes as natively | `sigwaitall` base 0 of 80, the fix 80 of 80 | 0 of 80 to 80 of 80 | The app's sigtimedwait now takes signals in the kernel's order, never takes DynamoRIO's own suspend, and ends with EINTR for a signal of its set that arrives in the window before the syscall. |  |  |  |  |  |
+| `fork-pending-tail` | Livelock with 30,000 queued 48s |  |  | With about 30,000 signal-48 instances queued to one thread, each arrival and delivery walks the whole list and the thread livelocks; the unpaced storm still hangs in 21 of 120 runs on DynamoRIO alone. |  |  |  |  |  |
+| `fork-receive-defer` | Receive-time drop of a held 48 |  |  | An unpaced storm of the app's own 48 still loses one instance in most runs (99 and 117 of 120 on the fix): the receive-time drop. Not fixed yet. |  |  |  |  |  |
 | `fork-kernel-hold` | Kernel holds app-blocked signals | 60/60 bad \| 0/60 \| fixed | 0/60 | DynamoRIO held the signals the app blocks in its own list, where sigwaitinfo, sigtimedwait, sigwait, sigpending and signalfd could not see them, so a daemon waiting for SIGTERM could not shut down. The kernel now holds them; the app's own signal 48 and execve remain. |  |  |  |  |  |
 
 ### Folded items per node

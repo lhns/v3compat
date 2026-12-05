@@ -92,9 +92,9 @@ Owner calls are the purple shape. A decided owner call is drawn in the overview 
 ## Ratings
 
 <!-- BEGIN GENERATED: ratings -->
-0 of 101 rated nodes are confirmed by the owner.
+0 of 104 rated nodes are confirmed by the owner.
 
-Not yet confirmed: `emu-preload`, `emu-gathers`, `emu-intel-nan`, `emu-mxcsr`, `client-forms`, `client-allowlist`, `client-seg-operands`, `client-block-end`, `client-seq-rwx`, `client-store-xl8`, `client-safe-translate-flushed`, `fork-signal-hang`, `fork-thread-private`, `fork-cache-reset`, `fork-ignore-syscalls`, `fork-vfork-signal`, `fork-signal-unlink`, `fork-map32bit`, `fork-torn-exit`, `fork-vfork-exit`, `fork-thread-create-fail`, `fork-kill-signal`, `fork-rebase`, `fork-vfork-exit-race`, `fork-trace-teardown`, `fork-ibl-race`, `fork-trace-emit`, `fork-sig-thread-start`, `fork-sigxcpu`, `fork-selfmod-xl8`, `fork-exit-sigmask`, `fork-safe-spot`, `fork-flushed-sandboxed`, `fork-vfork-kill`, `fork-close-range`, `fork-refuse-untranslatable`, `fork-selfwrite-flush`, `fork-heap-race`, `fork-selfmod-race`, `fork-kill-exit-status`, `launch-static`, `launch-refused-exec`, `cache-phase2`, `cache-debug-fix`, `perf-startup-options`, `perf-memo-classify`, `perf-persist`, `perf-speed-inline`, `perf-inline-scalar`, `perf-inline-vec`, `perf-inline-xmm`, `perf-lean-call`, `perf-gencode-prot`, `perf-procmap`, `perf-protect-mask`, `perf-fma-scalar`, `perf-fma-packed`, `runtime-sde`, `runtime-v3compat-run`, `prod-release`, `lab-phase0`, `lab-ivy-ab`, `lab-ivy-gate`, `lab-ivy-traces`, `lab-ivy-traces-signal`, `lab-thread-exit-test`, `client-kernel-module`, `perf-fast-decode`, `client-phase1-gate`, `fork-vfork-state`, `perf-module-ranges`, `perf-allow-memo`, `perf-fma-inline`, `fork-vfork-kill-gate`, `fork-vfork-kill-intent`, `fork-sigchld-eintr`, `fork-vfork-child-blocked`, `fork-vfork-false-89`, `fork-eintr-stale-restart`, `fork-vfork-bare-status0`, `fork-vfork-core-thread`, `fork-group-end-park`, `fork-jvm-crash-jspawn`, `fork-fmajit-bare`, `fork-jvm-trap-spawn`, `fork-exit-refuse-flush`, `fork-exit-gone-thread`, `fork-sigchld-flags`, `fork-exit-suspend-lost`, `fork-flush-last-fragment`, `fork-mprotect-holes`, `fork-app-signal-48`, `fork-sent-signal-core-thread`, `fork-nested-signal-drop`, `fork-signal-lost-wakeup`, `fork-squash-lock-order`, `fork-vfork-ledger-atomic`, `fork-reroute-once`, `fork-init-ignores`, `fork-thread-start-mask`, `fork-kernel-hold`.
+Not yet confirmed: `emu-preload`, `emu-gathers`, `emu-intel-nan`, `emu-mxcsr`, `client-forms`, `client-allowlist`, `client-seg-operands`, `client-block-end`, `client-seq-rwx`, `client-store-xl8`, `client-safe-translate-flushed`, `fork-signal-hang`, `fork-thread-private`, `fork-cache-reset`, `fork-ignore-syscalls`, `fork-vfork-signal`, `fork-signal-unlink`, `fork-map32bit`, `fork-torn-exit`, `fork-vfork-exit`, `fork-thread-create-fail`, `fork-kill-signal`, `fork-rebase`, `fork-vfork-exit-race`, `fork-trace-teardown`, `fork-ibl-race`, `fork-trace-emit`, `fork-sig-thread-start`, `fork-sigxcpu`, `fork-selfmod-xl8`, `fork-exit-sigmask`, `fork-safe-spot`, `fork-flushed-sandboxed`, `fork-vfork-kill`, `fork-close-range`, `fork-refuse-untranslatable`, `fork-selfwrite-flush`, `fork-heap-race`, `fork-selfmod-race`, `fork-kill-exit-status`, `launch-static`, `launch-refused-exec`, `cache-phase2`, `cache-debug-fix`, `perf-startup-options`, `perf-memo-classify`, `perf-persist`, `perf-speed-inline`, `perf-inline-scalar`, `perf-inline-vec`, `perf-inline-xmm`, `perf-lean-call`, `perf-gencode-prot`, `perf-procmap`, `perf-protect-mask`, `perf-fma-scalar`, `perf-fma-packed`, `runtime-sde`, `runtime-v3compat-run`, `prod-release`, `lab-phase0`, `lab-ivy-ab`, `lab-ivy-gate`, `lab-ivy-traces`, `lab-ivy-traces-signal`, `lab-thread-exit-test`, `client-kernel-module`, `perf-fast-decode`, `client-phase1-gate`, `fork-vfork-state`, `perf-module-ranges`, `perf-allow-memo`, `perf-fma-inline`, `fork-vfork-kill-gate`, `fork-vfork-kill-intent`, `fork-sigchld-eintr`, `fork-vfork-child-blocked`, `fork-vfork-false-89`, `fork-eintr-stale-restart`, `fork-vfork-bare-status0`, `fork-vfork-core-thread`, `fork-group-end-park`, `fork-jvm-crash-jspawn`, `fork-fmajit-bare`, `fork-jvm-trap-spawn`, `fork-exit-refuse-flush`, `fork-exit-gone-thread`, `fork-sigchld-flags`, `fork-exit-suspend-lost`, `fork-flush-last-fragment`, `fork-mprotect-holes`, `fork-app-signal-48`, `fork-sent-signal-core-thread`, `fork-nested-signal-drop`, `fork-signal-lost-wakeup`, `fork-squash-lock-order`, `fork-vfork-ledger-atomic`, `fork-reroute-once`, `fork-init-ignores`, `fork-thread-start-mask`, `fork-app-48-no-dcontext`, `fork-exit-requeue`, `fork-sigtimedwait-order`, `fork-kernel-hold`.
 <!-- END GENERATED: ratings -->
 
 ## Overview
@@ -208,6 +208,8 @@ flowchart TB
 | Rare bare-DynamoRIO crashes, traces on | ⚠ open | After the trace fix, DynamoRIO alone with traces on still failed about once in 5,000 runs of the FMA churn stress. The debug self-modifying-code asserts (#55, #56) and the SIGSEGV from a failed mprotect over a merged area (#57) are fixed; a crash on a freed trace-list entry and a SIGSEGV after the exit message may remain, being hunted. |
 | Ignored signals end non-restarting syscalls | ⚠ open | An ignored signal still ends epoll_wait, poll, select and nanosleep with EINTR where natively the kernel drops it. A fork option, off by default and turned on by the launcher, will leave app-ignored signals to the kernel. |
 | Java spawns far slower under DynamoRIO | ⚠ open | Java starting programs from four threads manages about 45 spawns a run under DynamoRIO against about 11,000 natively, even without a signal: the first spawn of each thread stalls about 2.2 s. To profile after the correctness work. |
+| Livelock with 30,000 queued 48s | ⚠ open | With about 30,000 signal-48 instances queued to one thread, each arrival and delivery walks the whole list and the thread livelocks; the unpaced storm still hangs in 21 of 120 runs on DynamoRIO alone. |
+| Receive-time drop of a held 48 | ⚠ open | An unpaced storm of the app's own 48 still loses one instance in most runs (99 and 117 of 120 on the fix): the receive-time drop. Not fixed yet. |
 | Two untested exec cases | ○ next | Not measured yet: exec with argv[0] set to /proc/self/exe, and /proc/self/exe relative to a directory fd. |
 | Where the cache lives | ✔ done · n/a | The owner agreed: one root-owned cache directory per node and image digest, written by a training Job, mounted read-only. |
 | Phase 3: fast warm start | ⛔ blocked | Phase 3's go/no-go: warm duckdb start under 2 s on Ivy Bridge and 40% below cold, under 180 MB, bad entries rejected; met so far only with traces off. |
@@ -258,6 +260,8 @@ flowchart TB
 - `fork-exit-lock-review`: Review the fork's exit lock change
 - `fork-ignored-signal-eintr`: Ignored signals end non-restarting syscalls
 - `fork-java-spawn-rate`: Java spawns far slower under DynamoRIO
+- `fork-pending-tail`: Livelock with 30,000 queued 48s
+- `fork-receive-defer`: Receive-time drop of a held 48
 <!-- END GENERATED: ready-now -->
 
 ## Running
@@ -306,7 +310,7 @@ Generated on 2026-12-05.
 ## Done, by month
 
 <!-- BEGIN GENERATED: done-by-month -->
-<details><summary><b>Dec 2026</b>: 37 done, 2 abandoned</summary>
+<details><summary><b>Dec 2026</b>: 40 done, 2 abandoned</summary>
 
 - `fork-bare-dr-hang`: Bare DynamoRIO hangs in control runs (✔ fixed). DynamoRIO without our client, and with an empty client, hung at exit in about 1 of 8 runs while threads started; the exit flag is now set under the lock new threads take.
 - `fork-exit-default-action`: Default action after the exit; first ender decides (✔ done · unrated). A fatal signal's default action is installed only once the other threads are gone, and the first thread to end the process decides how it ends, so no thread crashes in DynamoRIO's init and a later fault no longer changes the exit status.
@@ -344,11 +348,14 @@ Generated on 2026-12-05.
 - `fork-squash-lock-order`: Lock-order inversion in the trace squash (✔ done · successful). The trace fix looked up a trace's owner under a lock ranked below the ones the flusher already held, a possible deadlock with a vfork child about to exec. The owner now comes from the thread list the flusher already took.
 - `fork-vfork-core-thread`: Wrong core thread in vfork cells (✔ done · very-successful). With a vfork child alive the exit status was native's but the core came from DynamoRIO's own syscall instead of the thread that faulted. The group's other threads are now ended and the signal re-raised in the app's context, so the core is the faulting app pc, as natively.
 - `fork-vfork-ledger-atomic`: Vfork lock ledger acquire window (✔ done · successful). A vfork child killed between raising its lock flag and its lock count could be counted as holding no lock while it held one, hanging later waiters. Count and flag now change in one atomic step.
+- `fork-app-48-no-dcontext`: App's 48 in a starting thread (✔ done · very-successful). An app that uses real-time signal 48 itself, DynamoRIO's suspend signal, crashed a thread that was starting or ending (exit 40 or 255) or deadlocked it on a lock; DynamoRIO now takes 48 as its own only when it is its suspend, and sends the app's back to the process.
+- `fork-exit-requeue`: Exiting thread's signals back to process (✔ done · successful). A thread that ended threw away the process-wide signals it held, which natively stay pending on the process. They now go back to the process.
 - `fork-init-ignores`: Init ignores default-action signals (✔ done · successful). The kernel drops a default-action signal sent to a pid namespace's init, but under DynamoRIO init died of a SIGTERM it survives natively. Init now ignores such signals unless the kernel forced them.
 - `fork-kernel-hold`: Kernel holds app-blocked signals (✔ done · very-successful). DynamoRIO held the signals the app blocks in its own list, where sigwaitinfo, sigtimedwait, sigwait, sigpending and signalfd could not see them, so a daemon waiting for SIGTERM could not shut down. The kernel now holds them; the app's own signal 48 and execve remain.
 - `fork-reroute-once`: Reroute a signal to one thread (✔ done · very-successful). A blocked process-wide signal was sent on to every thread that had it unblocked, so the app got it several times, and the copies nested on the 24K signal stack of one thread until it crashed. It now goes to one thread.
 - `fork-sent-signal-core-thread`: Core of a self-sent signal (✔ done · very-successful). A program's abort or raise ended with the right status but its core was dumped from DynamoRIO's syscall, not libc's raise. DynamoRIO now builds the app's frame, exits, and re-raises the signal from it, so the core shows libc.
 - `fork-signal-lost-wakeup`: Lost wakeup before a blocking syscall (✔ done · very-successful). A signal arriving between DynamoRIO's last pending check and an app syscall waited for the syscall to return, for a blocking one possibly forever (i#6105; on base too). Such a syscall is now ended with EINTR as the kernel does, also when the signal lands on the check's jump (#63).
+- `fork-sigtimedwait-order`: sigtimedwait takes as natively (✔ done · successful). The app's sigtimedwait now takes signals in the kernel's order, never takes DynamoRIO's own suspend, and ends with EINTR for a signal of its set that arrives in the window before the syscall.
 - `fork-thread-start-mask`: New threads keep the inherited mask (✔ done · successful). A new thread's view of the app's signal mask was empty until its first sigprocmask, so it accepted signals the app blocks everywhere and a rerouted one was default-acted there. It now starts with the mask it inherited at the clone.
 
 </details>
@@ -517,7 +524,7 @@ Each track has its own page with its tree, node table and per-node details.
 
 - [emu - instruction emulation](roadmap/tracks/emu.md): 10 nodes (7 done, 1 next, 1 parked, 1 abandoned)
 - [client - translator client](roadmap/tracks/client.md): 12 nodes (10 done, 2 abandoned)
-- [fork - DynamoRIO fork](roadmap/tracks/fork.md): 77 nodes (66 done, 3 in progress, 3 next, 2 parked, 3 abandoned)
+- [fork - DynamoRIO fork](roadmap/tracks/fork.md): 82 nodes (69 done, 3 in progress, 5 next, 2 parked, 3 abandoned)
 - [launch - launcher and exec](roadmap/tracks/launch.md): 4 nodes (3 done, 1 next)
 - [cache - translation cache](roadmap/tracks/cache.md): 10 nodes (5 done, 1 in progress, 1 next, 3 blocked)
 - [perf - performance](roadmap/tracks/perf.md): 29 nodes (21 done, 2 in progress, 1 next, 5 abandoned)

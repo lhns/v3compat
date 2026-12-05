@@ -3142,6 +3142,96 @@ nodes:
   overview: false
   plain: "A new thread's view of the app's signal mask was empty until its first sigprocmask, so it accepted signals the app blocks everywhere and a rerouted one was default-acted there. It now starts with the mask it inherited at the clone."
 
+- id: "fork-app-48-no-dcontext"
+  title: "App's 48 in a starting thread"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "very-successful"
+  evidence: ["lhns/dynamorio#66", "lhns/dynamorio#68", "branch fix-app-48-no-dcontext", "branch lab-storm48", "docs/plan.md"]
+  verdict_quote: "exit 40 in 470 of 600 runs on base and 0 of 600 on the fix"
+  headline: "exit 40 470 of 600 to 0"
+  depends_on: [fork-reroute-once]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-05"
+  end: "2026-12-05"
+  folded: []
+  overview: false
+  plain: "An app that uses real-time signal 48 itself, DynamoRIO's suspend signal, crashed a thread that was starting or ending (exit 40 or 255) or deadlocked it on a lock; DynamoRIO now takes 48 as its own only when it is its suspend, and sends the app's back to the process."
+
+- id: "fork-exit-requeue"
+  title: "Exiting thread's signals back to process"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#65", "branch fix-exit-requeue", "branch lab-storm48", "docs/plan.md"]
+  verdict_quote: "base 0 of 90 per arm, the fix 90 of 90"
+  headline: "0 of 90 to 90 of 90"
+  depends_on: [fork-app-48-no-dcontext]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-05"
+  end: "2026-12-05"
+  folded: []
+  overview: false
+  plain: "A thread that ended threw away the process-wide signals it held, which natively stay pending on the process. They now go back to the process."
+
+- id: "fork-sigtimedwait-order"
+  title: "sigtimedwait takes as natively"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#67", "branch fix-sigtimedwait-order", "docs/plan.md"]
+  verdict_quote: "`sigwaitall` base 0 of 80, the fix 80 of 80"
+  headline: "0 of 80 to 80 of 80"
+  depends_on: [fork-kernel-hold]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-05"
+  end: "2026-12-05"
+  folded: []
+  overview: false
+  plain: "The app's sigtimedwait now takes signals in the kernel's order, never takes DynamoRIO's own suspend, and ends with EINTR for a signal of its set that arrives in the window before the syscall."
+
+- id: "fork-pending-tail"
+  title: "Livelock with 30,000 queued 48s"
+  track: "fork"
+  kind: "defect"
+  state: "next"
+  outcome: "unrated"
+  evidence: ["docs/plan.md"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-app-48-no-dcontext]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-05"
+  end: ""
+  folded: []
+  overview: false
+  plain: "With about 30,000 signal-48 instances queued to one thread, each arrival and delivery walks the whole list and the thread livelocks; the unpaced storm still hangs in 21 of 120 runs on DynamoRIO alone."
+
+- id: "fork-receive-defer"
+  title: "Receive-time drop of a held 48"
+  track: "fork"
+  kind: "defect"
+  state: "next"
+  outcome: "unrated"
+  evidence: ["docs/plan.md"]
+  verdict_quote: ""
+  headline: ""
+  depends_on: [fork-app-48-no-dcontext]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-05"
+  end: ""
+  folded: []
+  overview: false
+  plain: "An unpaced storm of the app's own 48 still loses one instance in most runs (99 and 117 of 120 on the fix): the receive-time drop. Not fixed yet."
+
 - id: "fork-kernel-hold"
   title: "Kernel holds app-blocked signals"
   track: "fork"
