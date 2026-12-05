@@ -11,10 +11,11 @@ for e in base=$1 fix=$2; do n=${e%%=*}; c=${e#*=}
   ARMS="$ARMS $n-dr $n-client"
 done
 gcc -O2 -pthread lab/storm48.c -o /tmp/storm || exit 1
-declare -A ok n codes
+declare -A ok n codes inv
 for i in $(seq $N); do for a in $ARMS; do
   n[$a]=$(( ${n[$a]:-0} + 1 ))
   timeout -s KILL 60 ${CMD[$a]} /tmp/storm 48 ${PACED:-} >/tmp/o.txt 2>/tmp/e.txt </dev/null; rc=$?
+  v=$(grep -o "inv [0-9]*" /tmp/o.txt | cut -d" " -f2); inv[$a]=$(( ${inv[$a]:-0} + ${v:-0} ))
   if [ $rc = 0 ] && grep -q '^PASS' /tmp/o.txt; then ok[$a]=$(( ${ok[$a]:-0} + 1 ))
   else codes[$a]="${codes[$a]} $rc"
     echo "== $a run $i: rc=$rc $(grep -o 'Cannot correctly handle.*\|internal crash at PC [0-9a-fx]*\|^LABK.*\|^Base: [0-9a-fx]*' /tmp/e.txt | head -4 | tr '
@@ -22,4 +23,4 @@ for i in $(seq $N); do for a in $ARMS; do
 ' ' ') $(head -1 /tmp/o.txt)"
   fi
 done; done
-for a in $ARMS; do echo "RESULT $a: ${ok[$a]:-0} of ${n[$a]} ok (failures by status:${codes[$a]})"; done
+for a in $ARMS; do echo "RESULT $a: ${ok[$a]:-0} of ${n[$a]} ok, inversions ${inv[$a]:-0} (failures by status:${codes[$a]})"; done
