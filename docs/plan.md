@@ -1131,6 +1131,72 @@ Known limits of #53:
 - `sig_toggle` and `sig_sfdclose` do not separate #53's first commit from the reviewed one (the races are too narrow at
   natural width); they show no regression, and that the signalfd-close case holds (head fails it 40 of 40).
 
+**The app's signal 48 in a thread with no dcontext** (fork branch `fix-app-48-no-dcontext`,
+[lhns/dynamorio#66](https://github.com/lhns/dynamorio/pull/66), merged as `893c16fc`). A starting or exiting thread keeps 48
+unblocked for DynamoRIO's synch, and the app's 48 reached it. `main_signal_handler_C()` took any 48 there as its own takeover,
+and `os_thread_take_over()` crashed on thread data not yet built (exit 40, "default action in native thread"). On AMD, the
+i#3356 gs workaround also reset the clone-window child's segment (a copy of the parent's): exit 40, or, with no dcontext for the
+segment, a NULL dereference in `tls_thread_preinit()` (exit 255, `tls_linux_x86.c:601`). The takeover and the workaround now
+run only on our own suspend (`is_signal_for_us()`); the app's 48 goes back to the process (`rt_sigqueueinfo`, `kill()` fallback);
+`tls_thread_preinit()` reads the owner safely. **[measured]**: lab 47477627181, `storm48` (the app sends itself a stream of 48s
+while it creates and joins 300 short threads), base `4b4c19e6` against the fix: exit 40 in 470 of 600 runs on base and 0 of 600 on
+the fix, exit 255 in 20 of 240 AMD unpaced runs (all at +0x14b7de) against 0; EPYC 9V45, 9V74 x3, 7763 x2, Xeon 6975P-C x3, 8573C.
+Suites 47474486211 and 47477671190 clean.
+
+**An exiting thread's held process-wide signals go back to the process** (fork branch `fix-exit-requeue`,
+[lhns/dynamorio#65](https://github.com/lhns/dynamorio/pull/65), merged as `e15bda82`). `signal_thread_exit()` freed the thread's
+pending list, losing process-wide signals that natively stay pending on the process. Before the free each process-wide entry is
+requeued to the process (`rt_sigqueueinfo`, `kill()` fallback for EPERM off the leader), the list detached first; a failure counts
+in `num_signals_dropped`. **[measured]**: `storm48` paced, lab 47474439611: base 0 of 90 per arm, the fix 90 of 90 (Xeon
+6975P-C x2, EPYC 9V74); order, lab 47476983962: 0 inversions in every arm, native included, the fix 119 of 120 against base 2 of
+120. Suite 47474494233 clean. A requeue that comes back to the exiting thread is dropped by the `is_exiting` branch, as before
+(its own item). #65 had a regression, fixed by #70 (below).
+
+**The app's 48 in a starting thread takes no DynamoRIO lock** (fork branch `fix-thread-lookup-own-suspend`,
+[lhns/dynamorio#68](https://github.com/lhns/dynamorio/pull/68), merged as `73755cb9`). A thread with no dcontext called
+`thread_lookup()` on any 48. Arriving inside `add_thread()`, the app's 48 made the lookup wait for the `all_threads_lock` its own
+thread held, and main then waited forever on that thread's `thread_initexit_lock` (in reroute): the main cause of `storm48`'s
+unpaced hangs. The lookup now runs only for our own suspend (the initiator holds `thread_initexit_lock`, so its target is never
+mid-`add_thread()`); the app's 48 in a thread whose signal data is not set up goes back to the process, as #66 does with no
+dcontext. **[measured]**: lab 47492163035, `storm48` unpaced, 120 runs per arm (Xeon 6975P-C x3, EPYC 9V45), hangs and runs that
+lost one 48: base on DynamoRIO alone 82 and 37, base under the client 90 and 29, fix alone 21 and 99, fix under the client 3 and
+117; paced clean. Suite 47492170133: nothing fails on the fix alone. Left: the remaining hangs are a livelock, about 30,000 48s in
+a thread's list walked at each arrival and delivery (fixed by #69, below); the losses are the receive-time drop
+(`fork-receive-defer`).
+
+**The app's `sigtimedwait` takes as natively** (fork branch `fix-sigtimedwait-order`,
+[lhns/dynamorio#67](https://github.com/lhns/dynamorio/pull/67), merged as `1406c90b`). The take follows the kernel's order
+(synchronous signals first, then the lowest number, and the kernel's own pending first); a DynamoRIO suspend that the wait takes
+goes back to the thread and the wait restarts; a signal of the set that arrives between the wait's pre-syscall and the kernel ends
+the wait with EINTR and the post takes it from DynamoRIO's list. That covers `fcache_enter`'s window before the check
+(`signals_pending`, then `signal_interrupt_syscall_before_entry()`) and the syscall instruction. **[measured]**: lab 47489860363
+(EPYC 9V45, 9V74 x2, Xeon 6975P-C x5): `sigwaitall` base 0 of 80, the fix 80 of 80; `wait 40` 80 of 80 on both; `wait 48` base 80
+of 80, fix 78 of 80. Suite 47490787929 clean. Residual: `wait 48` loses one instance in 1 to 2% of runs on both arms (a
+process-wide 48 held in a thread that does not wait).
+
+**A vfork child's record is not ours for the exit requeue** (fork branch `fix-exit-requeue-vfork`,
+[lhns/dynamorio#70](https://github.com/lhns/dynamorio/pull/70), merged as `8eea781b`). Found by this round's exits cells: #65
+made `vfork_sig` fail every run (exit 143, the parent killed by SIGTERM). When a vfork child dies of a signal its record is cleaned
+up by its parent (`cleanup_after_vfork_child_death()` calls `dynamo_other_thread_exit()`), so `requeue_held_at_exit()` ran in the
+parent, and `get_process_id()` (a raw `getpid`) was the parent's: the child's held SIGTERM, which it had sent itself, went to the
+parent's group. `is_last_app_thread()` did not stop it (the parent's threads are in the same table). The requeue is skipped for a
+record whose `owning_process` is not ours (what the dead child held died with its group, as natively), and the reroute of a blocked
+process-wide signal skips such records too (a `tgkill` to a vfork child's thread fails with ESRCH but counted as found, so the
+signal was lost; the window is narrow and this part has no test of its own). **[measured]** by the fork's lab 47506622225
+(`lab-vfreq`, three CPUs, 10 runs a cell and arm): `vfork_sig` client dynamic, static, `term`, and DynamoRIO alone, `1406c90b` 0 of 30
+ok in every cell (status 143), the fix 30 of 30; suite 47506628247 green. The pin round's lab on `1406c90b` found it (the
+`vfork-sig-*` and `vfork-sig-term-*` ctests failed 10 of 10).
+
+**The pending lists in constant time** (fork branch `fix-pending-tail`,
+[lhns/dynamorio#69](https://github.com/lhns/dynamorio/pull/69), merged as `f6cb60d5`). In the unpaced `storm48` main's pending list
+for 48 reached about 30,000 entries and main spent its time walking: `record_pending_signal()` walked to the tail on every append,
+and `carry_syscall_restart()` and `signal_forget_syscall_restart()` walked every list for a `use_sigcontext` entry. A per-signal
+tail pointer (an array apart from `thread_sig_info_t`, which the clone record copies) makes appends O(1), every list edit goes
+through a few helpers, `num_restart` lets the restart walks return at once, and debug builds check the tail and the count after
+each edit. **[measured]** by the fork's lab 47500636826 (`lab-tail`, 120 unpaced `storm48` runs per arm, 4 jobs, interleaved):
+hangs (137) on DynamoRIO alone 44 on `1406c90b` against 9 with the change, the client 0 and 0; the rest lost one 48
+(`fork-receive-defer`); paced 30 of 30 on every arm; suite 47500643723 clean. The 9 left are being diagnosed as their own item.
+
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
 `fix-group-end-park`, `ef6c6001`, not merged). After #33 a thread past the unlocked check of a claimed group end could
 in principle run its locked init after the default action, and a parked thread left its signals unblocked. The branch
@@ -1181,6 +1247,32 @@ bad against 0 (alone and under the client); `sig_chld`, `sig_nested` 6 of 6 agai
 fix (Xeon 6975P-C, 40 runs): client `sig jit` signals 3577 to 3561, iterations 1229 to 1232; `jit` iterations 891 to 880;
 DynamoRIO alone `sig jit` 5746 to 5801 signals; the 1 s short loop 9032 to 9008; `bench/ab.sh 6` medians duckdb compute
 0.81 to 0.805 s, varied 7.24 to 7.61 s (ranges overlap), Java 8.16 to 8.15 s, Node 2.89 to 2.91 s, digests equal native.
+
+**The pin moved on to `f6cb60d5`** (#65 to #70) against `4b4c19e6`, interleaved in each job (lab `lab-pin-f6cb60d`, run
+47509542934; Xeon 6975P-C, Xeon 8573C, EPYC 7763), plus the earlier measurement on `1406c90b` (lab run 47500433007, suite
+47500438811; Xeon 6975P-C, EPYC 9V45) **[measured]**, bad of runs, old then new:
+- *Exits and vfork* (`exits` 8 runs, two jobs, Xeon 6975P-C): `churn`, `churnd`, `sigchld`, `sigchldflags`, `siglate`, `signested`,
+  `sigrestart`, `spawn`, `suspendsig`, `vfexit`, `vfsig` 0 of 8 and 0 in both jobs; `te64` and `tenproc` 8 of 8 on both arms (the
+  test's status). `vf` (20 runs, two jobs): `vfsig-dyn`, `vfsig-static`, `vfsigd-dyn`, `vfexit`, `vfkill` 0 of 20 and 0 (the
+  `vfork_sig` regression of #65 is gone, #70); `vfsig-term` 20 of 20 on both arms (the parent dies of its own SIGTERM, the test's
+  status). `vkill` 0 of 150 and 0; `exit_faulting` `fpe`/`ill` at 20 and 200 ms, client and DynamoRIO alone, 0 of 400 per cell and 0.
+- *`storm48`* (40 runs, four jobs, Xeon 6975P-C): paced, client and DynamoRIO alone, 40 of 40 bad against 0 in every job. Unpaced both
+  arms lose one 48 in every run (the receive-time drop, `fork-receive-defer`, open); under the client no hang on either arm (the
+  new arm takes up to 5.6 s to give up, the old one 0.2 s); on DynamoRIO alone the new arm hangs in 9, 2, 7 and 8 of 40 against 0
+  (the livelock left after #68 and #69, open item below; on `1406c90b` the same cell hung 5, 3, 2 and 2 of 40 on EPYC 7763 and the
+  pin before #65 did not reach it, as it dropped the 48 at once).
+- *`suspend_sig`* (20 runs a cell, Xeon 6975P-C): `handler` and `ign` 20 of 20 in all five arms; `wait` (the app's own 48) 15, 17
+  of 20 on the old pin (client, alone), 13, 18 on the new, native 20 of 20: hangs, status 137, open. On `1406c90b`, `wait 48` hung
+  9 to 25 of 40 on both arms, `wait 40` 0 of 40.
+- *ctest* (lab `newtests`): the vfork, exec, spawn and sigchld cases (181 cases, 10 runs each, Xeon 8573C) 0 failed, with
+  `vfork-sig-*`, `vfork-sig-term-*` and `vfork-sigign-*`; the exit-status cases (30, 20 runs, Xeon 8573C) 0 failed; the signal
+  cases (78, 10 runs, EPYC 7763) 0 failed. On `1406c90b` 78 signal cases at 20 runs: all passed except `suspend-sig-wait` 4 of 20
+  (not registered), and `vfork-sig-*` 10 of 10 failed, which found #70.
+- *Stress set on `1406c90b`*, 0 bad on both arms: signal stress 130 (Xeon 6975P-C), `regc` and `regd` 50 per kind, short loop 400,
+  `vkill` 150 (EPYC 9V45), traces on 40 per cell, duckdb 30, `exit_faulting` 400 per cell, the `kh` cells 20; refab identical.
+- *DynamoRIO's suite* (run 47509553743, release and debug, EPYC 9V74 and 9V45): nothing fails only on the fix; first-pass failures
+  after rerun on the old pin and the new: 3 and 2, 11 and 9, 9 and 9, 3 and 2 (the known flakes). On `1406c90b` (run 47500438811)
+  nothing failed only on the fix either.
 
 **The pin moved on to `4b4c19e6`** (#60 to #64 and #53) against `0ea1ad04`, interleaved in each job (labs `lab-pin-4b4c19e`, runs
 47476819607 and 47494551392; Xeon 6975P-C, EPYC 9V74, 7763, 9V45) **[measured]**, bad of runs, old then new:
@@ -1708,11 +1800,14 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
 - **Signals under DynamoRIO** (fork, one PR each) **[measured]**:
   - The nested-signal drop and real-time order are fixed by #50, and **i#6105** (a signal arriving between DynamoRIO's
     last pending check and an app syscall) by #58 and #63 (above), the kernel hold by #53.
-  - Left after #53 **[measured]**: `suspend_sig wait` with the app's own signal 48 (sp3) still hangs 21 to 22 of 60 (the
-    suspend signal is never held, so a `sigwaitinfo` on 48 can miss one; native 0); status 40 ("Cannot correctly handle
-    received signal 11 ... default action in native thread") on DynamoRIO alone, about 1 run in 50, on base too; a kernel
-    fault's default action hits the `heap.c:2029` assert in debug builds (unfreed blocks at exit), as init or not; a core
-    after one thread `tgkill`s another with a fatal signal lists only the target thread.
+  - Left after #53 to #70 **[measured]**: `suspend_sig wait` with the app's own signal 48 still hangs: 9 to 25 of 40 on the pin
+    `1406c90b` (client 18 and 25, DynamoRIO alone 12 and 9, EPYC 9V74; 18 and 18, 16 and 12 on Xeon 8573C), no better than base; `wait
+    40` is 0 of 40 (native 0). It is not a ctest. Being diagnosed: mostly the app's 48 held privately in a spinning thread. Status 40
+    ("default action in native thread") on DynamoRIO alone is fixed by #66. The unpaced `storm48` still loses an instance in every run
+    (the receive-time drop, `fork-receive-defer`) and, on DynamoRIO alone, hangs in a livelock of about 30,000 queued 48s
+    (#68 cut the hangs from 82 to 21 of 120, #69 to 9 of 120; the 9 are the remaining item). A kernel fault's default action hits the `heap.c:2029` assert in
+    debug builds (unfreed blocks at exit), as init or not; a core after one thread `tgkill`s another with a fatal signal lists only
+    the target thread.
   - *An ignored signal still ends a syscall that never restarts* (`epoll_wait`, `poll`, `select`, `nanosleep` beyond
     #35's): natively the kernel drops it. The fix is a fork option, off by default, that leaves app-ignored signals to
     the kernel (moving #38's SIG_IGN handling under it), turned on by the launcher, with an ADR on what clients lose.
