@@ -10,7 +10,7 @@ permissions:
 
 env:
   BASE: 4b4c19e671b99c2973893cefc6bdd7fb6e685ffe
-  FIX: 45ed1d4e1969006e3e54a2522829d0c2c175454f
+  FIX: 05526c623e8b7baea85cfad4fa77db03557e959f
 jobs:
   suite:
     runs-on: ubuntu-22.04
