@@ -1161,7 +1161,7 @@ mid-`add_thread()`); the app's 48 in a thread whose signal data is not set up go
 dcontext. **[measured]**: lab 47492163035, `storm48` unpaced, 120 runs per arm (Xeon 6975P-C x3, EPYC 9V45), hangs and runs that
 lost one 48: base on DynamoRIO alone 82 and 37, base under the client 90 and 29, fix alone 21 and 99, fix under the client 3 and
 117; paced clean. Suite 47492170133: nothing fails on the fix alone. Left: the remaining hangs are a livelock, about 30,000 48s in
-a thread's list walked at each arrival and delivery (`fork-pending-tail`); the losses are the receive-time drop
+a thread's list walked at each arrival and delivery (fixed by #69, below); the losses are the receive-time drop
 (`fork-receive-defer`).
 
 **The app's `sigtimedwait` takes as natively** (fork branch `fix-sigtimedwait-order`,
@@ -1186,6 +1186,16 @@ signal was lost; the window is narrow and this part has no test of its own). **[
 (`lab-vfreq`, three CPUs, 10 runs a cell and arm): `vfork_sig` client dynamic, static, `term`, and DynamoRIO alone, `1406c90b` 0 of 30
 ok in every cell (status 143), the fix 30 of 30; suite 47506628247 green. The pin round's lab on `1406c90b` found it (the
 `vfork-sig-*` and `vfork-sig-term-*` ctests failed 10 of 10).
+
+**The pending lists in constant time** (fork branch `fix-pending-tail`,
+[lhns/dynamorio#69](https://github.com/lhns/dynamorio/pull/69), merged as `f6cb60d5`). In the unpaced `storm48` main's pending list
+for 48 reached about 30,000 entries and main spent its time walking: `record_pending_signal()` walked to the tail on every append,
+and `carry_syscall_restart()` and `signal_forget_syscall_restart()` walked every list for a `use_sigcontext` entry. A per-signal
+tail pointer (an array apart from `thread_sig_info_t`, which the clone record copies) makes appends O(1), every list edit goes
+through a few helpers, `num_restart` lets the restart walks return at once, and debug builds check the tail and the count after
+each edit. **[measured]** by the fork's lab 47500636826 (`lab-tail`, 120 unpaced `storm48` runs per arm, 4 jobs, interleaved):
+hangs (137) on DynamoRIO alone 44 on `1406c90b` against 9 with the change, the client 0 and 0; the rest lost one 48
+(`fork-receive-defer`); paced 30 of 30 on every arm; suite 47500643723 clean. The 9 left are being diagnosed as their own item.
 
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
 `fix-group-end-park`, `ef6c6001`, not merged). After #33 a thread past the unlocked check of a claimed group end could
@@ -1769,7 +1779,7 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
     40` is 0 of 40 (native 0). It is not a ctest. Being diagnosed: mostly the app's 48 held privately in a spinning thread. Status 40
     ("default action in native thread") on DynamoRIO alone is fixed by #66. The unpaced `storm48` still loses an instance in every run
     (the receive-time drop, `fork-receive-defer`) and, on DynamoRIO alone, hangs in a livelock of about 30,000 queued 48s
-    (`fork-pending-tail`; #68 cut the hangs from 82 to 21 of 120). A kernel fault's default action hits the `heap.c:2029` assert in
+    (#68 cut the hangs from 82 to 21 of 120, #69 to 9 of 120; the 9 are the remaining item). A kernel fault's default action hits the `heap.c:2029` assert in
     debug builds (unfreed blocks at exit), as init or not; a core after one thread `tgkill`s another with a fatal signal lists only
     the target thread.
   - *An ignored signal still ends a syscall that never restarts* (`epoll_wait`, `poll`, `select`, `nanosleep` beyond

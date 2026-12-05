@@ -84,7 +84,7 @@ flowchart TB
     fork_app_48_no_dcontext["✔ App's 48 in a<br/>starting thread"]
     fork_exit_requeue["✔ Exiting thread's<br/>signals back to<br/>process"]
     fork_sigtimedwait_order["✔ sigtimedwait takes<br/>as natively"]
-    fork_pending_tail>"⚠ Livelock with 30,000<br/>queued 48s"]
+    fork_pending_tail["✔ Pending lists in<br/>constant time"]
     fork_receive_defer>"⚠ Receive-time drop of<br/>a held 48"]
     fork_exit_lock_review("○ Review the fork's<br/>exit lock change")
     fork_reset_fix["⏸ Make the cache reset<br/>safe"]
@@ -268,9 +268,9 @@ flowchart TB
     class fork_thread_private,fork_vfork_state,fork_group_end_park dead
     class fork_build,fork_clone3,fork_exit_default_action,fork_exit_shift,fork_flush_synch_batch unrated
     class fork_cache_reset,fork_vfork_kill mixed
-    class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate,fork_jvm_crash_jspawn,fork_jvm_trap_spawn,fork_sigchld_flags,fork_flush_last_fragment,fork_mprotect_holes,fork_squash_lock_order,fork_vfork_ledger_atomic,fork_init_ignores,fork_thread_start_mask,fork_exit_requeue,fork_sigtimedwait_order succ
+    class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate,fork_jvm_crash_jspawn,fork_jvm_trap_spawn,fork_sigchld_flags,fork_flush_last_fragment,fork_mprotect_holes,fork_squash_lock_order,fork_vfork_ledger_atomic,fork_init_ignores,fork_thread_start_mask,fork_exit_requeue,fork_sigtimedwait_order,fork_pending_tail succ
     class fork_regstress_segv,fork_reset_fix parked
-    class fork_signal_deviations,fork_exit_synch_limit,fork_fmajit_rare,fork_ignored_signal_eintr,fork_java_spawn_rate,fork_pending_tail,fork_receive_defer finding
+    class fork_signal_deviations,fork_exit_synch_limit,fork_fmajit_rare,fork_ignored_signal_eintr,fork_java_spawn_rate,fork_receive_defer finding
     class fork_exit_lock_review next
 ```
 <!-- END GENERATED: track-fork -->
@@ -359,7 +359,7 @@ flowchart TB
 | `fork-app-48-no-dcontext` | App's 48 in a starting thread | fix | agent | done | very-successful | 2026-12-05 | 2026-12-05 | fork-reroute-once |  |  | exit 40 470 of 600 to 0 | lhns/dynamorio#66; lhns/dynamorio#68; branch fix-app-48-no-dcontext; branch lab-storm48; docs/plan.md |
 | `fork-exit-requeue` | Exiting thread's signals back to process | fix | agent | done | successful | 2026-12-05 | 2026-12-05 | fork-app-48-no-dcontext |  |  | 0 of 90 to 90 of 90 | lhns/dynamorio#65; lhns/dynamorio#70; branch fix-exit-requeue; branch fix-exit-requeue-vfork; branch lab-storm48; docs/plan.md |
 | `fork-sigtimedwait-order` | sigtimedwait takes as natively | fix | agent | done | successful | 2026-12-05 | 2026-12-05 | fork-kernel-hold |  |  | 0 of 80 to 80 of 80 | lhns/dynamorio#67; branch fix-sigtimedwait-order; docs/plan.md |
-| `fork-pending-tail` | Livelock with 30,000 queued 48s | defect | agent | next | unrated | 2026-12-05 |  | fork-app-48-no-dcontext |  |  |  | docs/plan.md |
+| `fork-pending-tail` | Pending lists in constant time | fix | agent | done | successful | 2026-12-05 | 2026-12-05 | fork-app-48-no-dcontext |  |  | 44 to 9 hangs of 120 | lhns/dynamorio#69; branch fix-pending-tail; docs/plan.md |
 | `fork-receive-defer` | Receive-time drop of a held 48 | defect | agent | next | unrated | 2026-12-05 |  | fork-app-48-no-dcontext |  |  |  | docs/plan.md |
 | `fork-kernel-hold` | Kernel holds app-blocked signals | fix | agent | done | very-successful | 2026-12-04 | 2026-12-05 | fork-nested-signal-drop |  |  | 0/60 | docs/plan.md; lhns/dynamorio#53; lhns/dynamorio#64; branch lab-a-hold |
 
@@ -446,7 +446,7 @@ flowchart TB
 | `fork-app-48-no-dcontext` | App's 48 in a starting thread | exit 40 in 470 of 600 runs on base and 0 of 600 on the fix | exit 40 470 of 600 to 0 | An app that uses real-time signal 48 itself, DynamoRIO's suspend signal, crashed a thread that was starting or ending (exit 40 or 255) or deadlocked it on a lock; DynamoRIO now takes 48 as its own only when it is its suspend, and sends the app's back to the process. |  |  |  |  |  |
 | `fork-exit-requeue` | Exiting thread's signals back to process | base 0 of 90 per arm, the fix 90 of 90 | 0 of 90 to 90 of 90 | A thread that ended threw away the process-wide signals it held, which natively stay pending on the process. They now go back to the process, except for a vfork child's, which dies with its own group (#70). |  |  |  |  |  |
 | `fork-sigtimedwait-order` | sigtimedwait takes as natively | `sigwaitall` base 0 of 80, the fix 80 of 80 | 0 of 80 to 80 of 80 | The app's sigtimedwait now takes signals in the kernel's order, never takes DynamoRIO's own suspend, and ends with EINTR for a signal of its set that arrives in the window before the syscall. |  |  |  |  |  |
-| `fork-pending-tail` | Livelock with 30,000 queued 48s |  |  | With about 30,000 signal-48 instances queued to one thread, each arrival and delivery walks the whole list and the thread livelocks; the unpaced storm still hangs in 21 of 120 runs on DynamoRIO alone. |  |  |  |  |  |
+| `fork-pending-tail` | Pending lists in constant time | unpaced DR-alone hangs 44 of 120 to 9 of 120 | 44 to 9 hangs of 120 | A thread's pending signal lists were walked on every arrival and delivery, so a storm of one signal (about 30,000 queued) livelocked it. Appends are now constant time and restart walks are skipped when none is set; the unpaced storm hangs 9 of 120 runs on DynamoRIO alone instead of 44. |  |  |  |  |  |
 | `fork-receive-defer` | Receive-time drop of a held 48 |  |  | An unpaced storm of the app's own 48 still loses one instance in most runs (99 and 117 of 120 on the fix): the receive-time drop. Not fixed yet. |  |  |  |  |  |
 | `fork-kernel-hold` | Kernel holds app-blocked signals | 60/60 bad \| 0/60 \| fixed | 0/60 | DynamoRIO held the signals the app blocks in its own list, where sigwaitinfo, sigtimedwait, sigwait, sigpending and signalfd could not see them, so a daemon waiting for SIGTERM could not shut down. The kernel now holds them; the app's own signal 48 and execve remain. |  |  |  |  |  |
 

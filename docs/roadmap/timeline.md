@@ -112,7 +112,7 @@ gantt
     App's 48 in a starting thread :fork_app_48_no_dcontext, 2026-12-05, 2026-12-05
     Exiting thread's signals back to process :fork_exit_requeue, 2026-12-05, 2026-12-05
     sigtimedwait takes as natively :fork_sigtimedwait_order, 2026-12-05, 2026-12-05
-    Livelock with 30,000 queued 48s :fork_pending_tail, 2026-12-05, 2026-12-05
+    Pending lists in constant time :fork_pending_tail, 2026-12-05, 2026-12-05
     Receive-time drop of a held 48 :fork_receive_defer, 2026-12-05, 2026-12-05
     Kernel holds app-blocked signals :fork_kernel_hold, 2026-12-04, 2026-12-05
     section launch - launcher and exec

@@ -3197,22 +3197,22 @@ nodes:
   plain: "The app's sigtimedwait now takes signals in the kernel's order, never takes DynamoRIO's own suspend, and ends with EINTR for a signal of its set that arrives in the window before the syscall."
 
 - id: "fork-pending-tail"
-  title: "Livelock with 30,000 queued 48s"
+  title: "Pending lists in constant time"
   track: "fork"
-  kind: "defect"
-  state: "next"
-  outcome: "unrated"
-  evidence: ["docs/plan.md"]
-  verdict_quote: ""
-  headline: ""
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#69", "branch fix-pending-tail", "docs/plan.md"]
+  verdict_quote: "unpaced DR-alone hangs 44 of 120 to 9 of 120"
+  headline: "44 to 9 hangs of 120"
   depends_on: [fork-app-48-no-dcontext]
   replaced_by: []
   lane: "agent"
   start: "2026-12-05"
-  end: ""
+  end: "2026-12-05"
   folded: []
   overview: false
-  plain: "With about 30,000 signal-48 instances queued to one thread, each arrival and delivery walks the whole list and the thread livelocks; the unpaced storm still hangs in 21 of 120 runs on DynamoRIO alone."
+  plain: "A thread's pending signal lists were walked on every arrival and delivery, so a storm of one signal (about 30,000 queued) livelocked it. Appends are now constant time and restart walks are skipped when none is set; the unpaced storm hangs 9 of 120 runs on DynamoRIO alone instead of 44."
 
 - id: "fork-receive-defer"
   title: "Receive-time drop of a held 48"
