@@ -1131,6 +1131,49 @@ Known limits of #53:
 - `sig_toggle` and `sig_sfdclose` do not separate #53's first commit from the reviewed one (the races are too narrow at
   natural width); they show no regression, and that the signalfd-close case holds (head fails it 40 of 40).
 
+**The app's signal 48 in a thread with no dcontext** (fork branch `fix-app-48-no-dcontext`,
+[lhns/dynamorio#66](https://github.com/lhns/dynamorio/pull/66), merged as `893c16fc`). A starting or exiting thread keeps 48
+unblocked for DynamoRIO's synch, and the app's 48 reached it. `main_signal_handler_C()` took any 48 there as its own takeover,
+and `os_thread_take_over()` crashed on thread data not yet built (exit 40, "default action in native thread"). On AMD, the
+i#3356 gs workaround also reset the clone-window child's segment (a copy of the parent's): exit 40, or, with no dcontext for the
+segment, a NULL dereference in `tls_thread_preinit()` (exit 255, `tls_linux_x86.c:601`). The takeover and the workaround now
+run only on our own suspend (`is_signal_for_us()`); the app's 48 goes back to the process (`rt_sigqueueinfo`, `kill()` fallback);
+`tls_thread_preinit()` reads the owner safely. **[measured]**: lab 47477627181, `storm48` (the app sends itself a stream of 48s
+while it creates and joins 300 short threads), base `4b4c19e6` against the fix: exit 40 in 470 of 600 runs on base and 0 of 600 on
+the fix, exit 255 in 20 of 240 AMD unpaced runs (all at +0x14b7de) against 0; EPYC 9V45, 9V74 x3, 7763 x2, Xeon 6975P-C x3, 8573C.
+Suites 47474486211 and 47477671190 clean.
+
+**An exiting thread's held process-wide signals go back to the process** (fork branch `fix-exit-requeue`,
+[lhns/dynamorio#65](https://github.com/lhns/dynamorio/pull/65), merged as `e15bda82`). `signal_thread_exit()` freed the thread's
+pending list, losing process-wide signals that natively stay pending on the process. Before the free each process-wide entry is
+requeued to the process (`rt_sigqueueinfo`, `kill()` fallback for EPERM off the leader), the list detached first; a failure counts
+in `num_signals_dropped`. **[measured]**: `storm48` paced, lab 47474439611: base 0 of 90 per arm, the fix 90 of 90 (Xeon
+6975P-C x2, EPYC 9V74); order, lab 47476983962: 0 inversions in every arm, native included, the fix 119 of 120 against base 2 of
+120. Suite 47474494233 clean. A requeue that comes back to the exiting thread is dropped by the `is_exiting` branch, as before
+(its own item).
+
+**The app's 48 in a starting thread takes no DynamoRIO lock** (fork branch `fix-thread-lookup-own-suspend`,
+[lhns/dynamorio#68](https://github.com/lhns/dynamorio/pull/68), merged as `73755cb9`). A thread with no dcontext called
+`thread_lookup()` on any 48. Arriving inside `add_thread()`, the app's 48 made the lookup wait for the `all_threads_lock` its own
+thread held, and main then waited forever on that thread's `thread_initexit_lock` (in reroute): the main cause of `storm48`'s
+unpaced hangs. The lookup now runs only for our own suspend (the initiator holds `thread_initexit_lock`, so its target is never
+mid-`add_thread()`); the app's 48 in a thread whose signal data is not set up goes back to the process, as #66 does with no
+dcontext. **[measured]**: lab 47492163035, `storm48` unpaced, 120 runs per arm (Xeon 6975P-C x3, EPYC 9V45), hangs and runs that
+lost one 48: base on DynamoRIO alone 82 and 37, base under the client 90 and 29, fix alone 21 and 99, fix under the client 3 and
+117; paced clean. Suite 47492170133: nothing fails on the fix alone. Left: the remaining hangs are a livelock, about 30,000 48s in
+a thread's list walked at each arrival and delivery (`fork-pending-tail`); the losses are the receive-time drop
+(`fork-receive-defer`).
+
+**The app's `sigtimedwait` takes as natively** (fork branch `fix-sigtimedwait-order`,
+[lhns/dynamorio#67](https://github.com/lhns/dynamorio/pull/67), merged as `1406c90b`). The take follows the kernel's order
+(synchronous signals first, then the lowest number, and the kernel's own pending first); a DynamoRIO suspend that the wait takes
+goes back to the thread and the wait restarts; a signal of the set that arrives between the wait's pre-syscall and the kernel ends
+the wait with EINTR and the post takes it from DynamoRIO's list. That covers `fcache_enter`'s window before the check
+(`signals_pending`, then `signal_interrupt_syscall_before_entry()`) and the syscall instruction. **[measured]**: lab 47489860363
+(EPYC 9V45, 9V74 x2, Xeon 6975P-C x5): `sigwaitall` base 0 of 80, the fix 80 of 80; `wait 40` 80 of 80 on both; `wait 48` base 80
+of 80, fix 78 of 80. Suite 47490787929 clean. Residual: `wait 48` loses one instance in 1 to 2% of runs on both arms (a
+process-wide 48 held in a thread that does not wait).
+
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
 `fix-group-end-park`, `ef6c6001`, not merged). After #33 a thread past the unlocked check of a claimed group end could
 in principle run its locked init after the default action, and a parked thread left its signals unblocked. The branch

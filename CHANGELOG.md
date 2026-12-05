@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fork pin `1406c90b` (lhns/dynamorio#65 to #68): an app that uses real-time signal 48 itself no longer dies with status 40 or 255
+  while it creates and ends threads, or deadlocks in a starting thread; a thread that ends hands the process-wide signals it
+  held back to the process; `sigtimedwait` takes signals in the kernel's order and never takes DynamoRIO's own suspend.
 - Fork pin `4b4c19e6` (lhns/dynamorio#60 to #64, #53): the kernel now holds the signals the app blocks, so `sigwaitinfo`,
   `sigtimedwait`, `sigwait`, `sigpending` and signalfd work as natively (a daemon that blocks SIGTERM and waits for it shuts
   down); a signal that lands on `fcache_enter`'s pending check no longer leaves a blocking syscall asleep; a blocked
