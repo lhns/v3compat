@@ -1,5 +1,7 @@
-/* storm48 [SIG]: one thread sigqueues SIG (default 48, DynamoRIO's suspend signal) to the process without pause
- * while main creates and joins 300 short-lived threads, so many arrive in threads that are starting or exiting.
+/* storm48 [SIG [paced|unpaced [SECS]]]: one thread sigqueues SIG (default 48, DynamoRIO's suspend signal) to the
+ * process without pause while main creates and joins 300 short-lived threads (or, with SECS, as many as it can in
+ * SECS seconds, so that the run's length does not depend on how fast signals are delivered), so many arrive in threads
+ * that are starting or exiting. It prints the joins done and the milliseconds main took for them.
  * A handler counts them. Exit 0 and "PASS" when every one sent arrived. With "paced", each is sent once the last has
  * arrived (at most 1 s apart), which leaves out DynamoRIO's known loss in a burst of queued real-time signals.
  * Each carries its sequence number: "inv" counts arrivals below the highest seen yet.  Natively the queue is FIFO,
@@ -10,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 static int sig = 48;
@@ -36,6 +39,11 @@ static void *storm(void *a) {
     return 0;
 }
 static void *brief(void *a) { return a; }
+static double now(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1e3 + ts.tv_nsec / 1e6;
+}
 int main(int argc, char **argv) {
     if (argc > 1) sig = atoi(argv[1]);
     paced = argc > 2 && !strcmp(argv[2], "paced");
@@ -43,16 +51,21 @@ int main(int argc, char **argv) {
     sa.sa_sigaction = on_sig;
     sa.sa_flags = SA_RESTART | SA_SIGINFO;
     if (sigaction(sig, &sa, 0)) return 2;
+    double secs = argc > 3 ? atof(argv[3]) : 0, t0 = now();
+    int joins = 0;
     pthread_t s, t;
     if (pthread_create(&s, 0, storm, 0)) return 2;
-    for (int i = 0; i < 300; i++) {
+    while (secs > 0 ? now() - t0 < secs * 1e3 : joins < 300) {
         if (pthread_create(&t, 0, brief, 0)) return 2;
         pthread_join(t, 0);
+        joins++;
     }
+    double ms = now() - t0;
     stop = 1;
     pthread_join(s, 0);
-    for (int ms = 0; ms < 5000 && got < sent; ms++) usleep(1000);
+    for (int w = 0; w < 5000 && got < sent; w++) usleep(1000);
     int ok = got == sent;
-    printf("sent %d got %d inv %d\n%s\n", sent, got, inv, ok ? "PASS" : "FAIL");
+    printf("sent %d got %d inv %d joins %d ms %.0f\n%s\n", sent, got, inv, joins, ms,
+           ok ? "PASS" : "FAIL");
     return !ok;
 }
