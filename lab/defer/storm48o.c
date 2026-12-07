@@ -16,7 +16,7 @@
 #include <unistd.h>
 
 static int sig = 48;
-static volatile int got, sent, stop, paced, inv, top = -1;
+static volatile int got, sent, stop, paced, inv, top = -1, joins; /* joins global: a hang dump reads it */
 static void on_sig(int s, siginfo_t *si, void *uc) {
     (void)s; (void)uc;
     int v = si->si_value.sival_int, m = __atomic_load_n(&top, __ATOMIC_SEQ_CST);
@@ -52,7 +52,6 @@ int main(int argc, char **argv) {
     sa.sa_flags = SA_RESTART | SA_SIGINFO;
     if (sigaction(sig, &sa, 0)) return 2;
     double secs = argc > 3 ? atof(argv[3]) : 0, t0 = now();
-    int joins = 0;
     pthread_t s, t;
     if (pthread_create(&s, 0, storm, 0)) return 2;
     while (secs > 0 ? now() - t0 < secs * 1e3 : joins < 300) {

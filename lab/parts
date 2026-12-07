@@ -1,7 +1,13 @@
-# The receive defer rebased on #71: 99bf2b4e against fix-receive-defer2 and its counter twin, with native; run length, timed cells, cost per delivery.
-d1 bash lab/deferab.sh 8 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 ed46775ada2a3077a51ae56d0fd58d8d8c9f9f50
-d2 bash lab/deferab.sh 8 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 ed46775ada2a3077a51ae56d0fd58d8d8c9f9f50
-d3 bash lab/deferab.sh 8 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 ed46775ada2a3077a51ae56d0fd58d8d8c9f9f50
-d4 bash lab/deferab.sh 8 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 ed46775ada2a3077a51ae56d0fd58d8d8c9f9f50
-d5 bash lab/deferab.sh 8 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 ed46775ada2a3077a51ae56d0fd58d8d8c9f9f50
-d6 bash lab/deferab.sh 8 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 ed46775ada2a3077a51ae56d0fd58d8d8c9f9f50
+# The defer's client hangs: base 99bf2b4e against fix-receive-defer2 c9709b58, interleaved. r: timed and unpaced, client and DR alone, by CPU; h: thread states and stacks of client runs alive at 20 s, run on to 180 s.
+r1 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
+r2 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
+r3 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
+r4 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
+r5 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
+r6 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
+r7 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
+r8 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
+h1 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30
+h2 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30
+h3 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30
+h4 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30

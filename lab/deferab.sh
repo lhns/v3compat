@@ -9,12 +9,13 @@
 # ended; for DIAG the defer counters summed (def, ovf: dropped on a full array, drop: every 48 dropped at receipt;
 # maxdef: most slots used at once in a thread). RESULT arm selfsig: microseconds per delivery of a signal a thread
 # sends itself (median), the cost of one delivery.
+# CELLS (env, comma-separated) limits the cells; DIAG may be "-" to leave that arm out; rounds stop after 230 minutes (RESULT still printed).
 cd "$(dirname "$0")/.." || exit 1
 grep -m1 "model name" /proc/cpuinfo
 N=$1; shift; declare -A DR CL; ARMS="native"
 gcc -O2 -pthread lab/defer/storm48o.c -o /tmp/storm || exit 1
 gcc -O2 lab/defer/selfsig.c -o /tmp/selfsig || exit 1
-for e in base=$1 fix=$2 diag=$3; do n=${e%%=*}; c=${e#*=}
+for e in base=$1 fix=$2 diag=$3; do n=${e%%=*}; c=${e#*=}; [ "$c" = - ] && continue
   git worktree add -q /tmp/$n HEAD && sed -i "s/^set(V3COMPAT_DR_COMMIT .*)/set(V3COMPAT_DR_COMMIT $c)/" /tmp/$n/cmake/FetchDynamoRIO.cmake
   { cmake -S /tmp/$n -B /tmp/$n/build && cmake --build /tmp/$n/build -j; } >/tmp/b-$n.log 2>&1 || { tail -20 /tmp/b-$n.log; echo "RESULT broken: $n build"; exit 1; }
   DR[$n]="$HOME/.cache/v3compat/dr-$c/bin64/drrun -no_enable_reset -no_ignore_syscalls --"; CL[$n]="/tmp/$n/build/inst/bin/v3compat-run --"
@@ -23,10 +24,11 @@ done
 declare -A ok cnt codes sent got inv ends def ovf drop maxdef mss sents gms us
 med() { tr ' ' '\n' | grep . | sort -n | awk '{a[NR]=$1} END{if (NR) print a[int((NR+1)/2)]; else print "-"}'; }
 mx() { tr ' ' '\n' | grep . | sort -n | tail -1; }
-for i in $(seq $N); do for a in $ARMS; do
+T0=$SECONDS; CELLS=${CELLS:-cl-unpaced,dr-unpaced,cl-timed,dr-timed,cl-paced,dr-paced}
+for i in $(seq $N); do [ $((SECONDS - T0)) -gt 13800 ] && { echo "== stopped after round $((i-1))"; break; }; for a in $ARMS; do
   if [ $a = native ]; then us[$a]="${us[$a]} $(/tmp/selfsig | awk '{print $4}')"
   else us[$a]="${us[$a]} $(timeout -s KILL 60 ${DR[$a]} /tmp/selfsig | awk '{print $4}')"; fi
-  for cell in cl-unpaced dr-unpaced cl-timed dr-timed cl-paced dr-paced; do
+  for cell in ${CELLS//,/ }; do
     [ $a = native ] && [ ${cell%%-*} = dr ] && continue
     case ${cell#*-} in unpaced) p="";; timed) p="unpaced 2";; paced) p=paced;; esac
     if [ $a = native ]; then cmd="/tmp/storm 48 $p"; c2=${cell#*-}
