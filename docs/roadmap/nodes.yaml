@@ -3214,6 +3214,24 @@ nodes:
   overview: false
   plain: "A thread's pending signal lists were walked on every arrival and delivery, so a storm of one signal (about 30,000 queued) livelocked it. Appends are now constant time and restart walks are skipped when none is set; the unpaced storm hangs 9 of 120 runs on DynamoRIO alone instead of 44."
 
+- id: "fork-process-held"
+  title: "Process-wide list for held 48"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#71", "branch fix-process-held", "branch lab-held", "branch lab-held2", "docs/plan.md"]
+  verdict_quote: "`suspend_sig wait 48` client 16 of 30 on base (the rest hang) against 30 of 30"
+  headline: "wait 48: 16 of 30 to 30 of 30"
+  depends_on: [fork-sigtimedwait-order]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-05"
+  end: "2026-12-05"
+  folded: []
+  overview: false
+  plain: "DynamoRIO keeps its own signals (48, the nudge, the alarms) unblocked in every thread, so a process-wide 48 the app blocks landed on any thread and stayed there, unseen by a sigtimedwait in another. Such instances now go to one list for the process, which sigtimedwait and sigpending read."
+
 - id: "fork-receive-defer"
   title: "Receive-time drop of a held 48"
   track: "fork"

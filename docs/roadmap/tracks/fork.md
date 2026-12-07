@@ -85,6 +85,7 @@ flowchart TB
     fork_exit_requeue["✔ Exiting thread's<br/>signals back to<br/>process"]
     fork_sigtimedwait_order["✔ sigtimedwait takes<br/>as natively"]
     fork_pending_tail["✔ Pending lists in<br/>constant time"]
+    fork_process_held["✔ Process-wide list<br/>for held 48"]
     fork_receive_defer>"⚠ Receive-time drop of<br/>a held 48"]
     fork_exit_lock_review("○ Review the fork's<br/>exit lock change")
     fork_reset_fix["⏸ Make the cache reset<br/>safe"]
@@ -170,9 +171,12 @@ flowchart TB
     fork_init_ignores ~~~ fork_exit_requeue
     fork_thread_start_mask ~~~ fork_sigtimedwait_order
     fork_app_48_no_dcontext ~~~ fork_pending_tail
-    fork_exit_requeue ~~~ fork_receive_defer
-    fork_sigtimedwait_order ~~~ fork_exit_lock_review
-    fork_pending_tail ~~~ fork_reset_fix
+    fork_exit_requeue ~~~ fork_process_held
+    fork_sigtimedwait_order ~~~ fork_receive_defer
+    fork_pending_tail ~~~ fork_exit_lock_review
+    fork_process_held ~~~ fork_reset_fix
+    fork_receive_defer ~~~ fork_reset_fix
+    fork_exit_lock_review ~~~ fork_reset_fix
     fork_signal_hang --> fork_thread_private
     fork_signal_hang --> fork_build
     fork_build --> fork_clone3
@@ -247,6 +251,7 @@ flowchart TB
     fork_app_48_no_dcontext --> fork_exit_requeue
     fork_kernel_hold --> fork_sigtimedwait_order
     fork_app_48_no_dcontext --> fork_pending_tail
+    fork_sigtimedwait_order --> fork_process_held
     fork_app_48_no_dcontext --> fork_receive_defer
     fork_vfork_kill --> fork_exit_lock_review
     fork_safe_spot --> fork_reset_fix
@@ -268,7 +273,7 @@ flowchart TB
     class fork_thread_private,fork_vfork_state,fork_group_end_park dead
     class fork_build,fork_clone3,fork_exit_default_action,fork_exit_shift,fork_flush_synch_batch unrated
     class fork_cache_reset,fork_vfork_kill mixed
-    class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate,fork_jvm_crash_jspawn,fork_jvm_trap_spawn,fork_sigchld_flags,fork_flush_last_fragment,fork_mprotect_holes,fork_squash_lock_order,fork_vfork_ledger_atomic,fork_init_ignores,fork_thread_start_mask,fork_exit_requeue,fork_sigtimedwait_order,fork_pending_tail succ
+    class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate,fork_jvm_crash_jspawn,fork_jvm_trap_spawn,fork_sigchld_flags,fork_flush_last_fragment,fork_mprotect_holes,fork_squash_lock_order,fork_vfork_ledger_atomic,fork_init_ignores,fork_thread_start_mask,fork_exit_requeue,fork_sigtimedwait_order,fork_pending_tail,fork_process_held succ
     class fork_regstress_segv,fork_reset_fix parked
     class fork_signal_deviations,fork_exit_synch_limit,fork_fmajit_rare,fork_ignored_signal_eintr,fork_java_spawn_rate,fork_receive_defer finding
     class fork_exit_lock_review next
@@ -360,6 +365,7 @@ flowchart TB
 | `fork-exit-requeue` | Exiting thread's signals back to process | fix | agent | done | successful | 2026-12-05 | 2026-12-05 | fork-app-48-no-dcontext |  |  | 0 of 90 to 90 of 90 | lhns/dynamorio#65; lhns/dynamorio#70; branch fix-exit-requeue; branch fix-exit-requeue-vfork; branch lab-storm48; docs/plan.md |
 | `fork-sigtimedwait-order` | sigtimedwait takes as natively | fix | agent | done | successful | 2026-12-05 | 2026-12-05 | fork-kernel-hold |  |  | 0 of 80 to 80 of 80 | lhns/dynamorio#67; branch fix-sigtimedwait-order; docs/plan.md |
 | `fork-pending-tail` | Pending lists in constant time | fix | agent | done | successful | 2026-12-05 | 2026-12-05 | fork-app-48-no-dcontext |  |  | 44 to 9 hangs of 120 | lhns/dynamorio#69; branch fix-pending-tail; docs/plan.md |
+| `fork-process-held` | Process-wide list for held 48 | fix | agent | done | successful | 2026-12-05 | 2026-12-05 | fork-sigtimedwait-order |  |  | wait 48: 16 of 30 to 30 of 30 | lhns/dynamorio#71; branch fix-process-held; branch lab-held; branch lab-held2; docs/plan.md |
 | `fork-receive-defer` | Receive-time drop of a held 48 | defect | agent | next | unrated | 2026-12-05 |  | fork-app-48-no-dcontext |  |  |  | docs/plan.md |
 | `fork-kernel-hold` | Kernel holds app-blocked signals | fix | agent | done | very-successful | 2026-12-04 | 2026-12-05 | fork-nested-signal-drop |  |  | 0/60 | docs/plan.md; lhns/dynamorio#53; lhns/dynamorio#64; branch lab-a-hold |
 
@@ -447,6 +453,7 @@ flowchart TB
 | `fork-exit-requeue` | Exiting thread's signals back to process | base 0 of 90 per arm, the fix 90 of 90 | 0 of 90 to 90 of 90 | A thread that ended threw away the process-wide signals it held, which natively stay pending on the process. They now go back to the process, except for a vfork child's, which dies with its own group (#70). |  |  |  |  |  |
 | `fork-sigtimedwait-order` | sigtimedwait takes as natively | `sigwaitall` base 0 of 80, the fix 80 of 80 | 0 of 80 to 80 of 80 | The app's sigtimedwait now takes signals in the kernel's order, never takes DynamoRIO's own suspend, and ends with EINTR for a signal of its set that arrives in the window before the syscall. |  |  |  |  |  |
 | `fork-pending-tail` | Pending lists in constant time | unpaced DR-alone hangs 44 of 120 to 9 of 120 | 44 to 9 hangs of 120 | A thread's pending signal lists were walked on every arrival and delivery, so a storm of one signal (about 30,000 queued) livelocked it. Appends are now constant time and restart walks are skipped when none is set; the unpaced storm hangs 9 of 120 runs on DynamoRIO alone instead of 44. |  |  |  |  |  |
+| `fork-process-held` | Process-wide list for held 48 | `suspend_sig wait 48` client 16 of 30 on base (the rest hang) against 30 of 30 | wait 48: 16 of 30 to 30 of 30 | DynamoRIO keeps its own signals (48, the nudge, the alarms) unblocked in every thread, so a process-wide 48 the app blocks landed on any thread and stayed there, unseen by a sigtimedwait in another. Such instances now go to one list for the process, which sigtimedwait and sigpending read. |  |  |  |  |  |
 | `fork-receive-defer` | Receive-time drop of a held 48 |  |  | An unpaced storm of the app's own 48 still loses one instance in most runs (99 and 117 of 120 on the fix): the receive-time drop. Not fixed yet. |  |  |  |  |  |
 | `fork-kernel-hold` | Kernel holds app-blocked signals | 60/60 bad \| 0/60 \| fixed | 0/60 | DynamoRIO held the signals the app blocks in its own list, where sigwaitinfo, sigtimedwait, sigwait, sigpending and signalfd could not see them, so a daemon waiting for SIGTERM could not shut down. The kernel now holds them; the app's own signal 48 and execve remain. |  |  |  |  |  |
 

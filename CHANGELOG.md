@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fork pin `99bf2b4e` (lhns/dynamorio#71): an app that blocks real-time signal 48 in every thread and takes it with `sigtimedwait` in one
+  thread (a waiter beside a main thread in `pthread_join`) no longer hangs: DynamoRIO's own signals that the kernel cannot hold for
+  the app are kept in one list for the process.
 - Fork pin `f6cb60d5` (lhns/dynamorio#65 to #70): an app that uses real-time signal 48 itself no longer dies with status 40 or 255
   while it creates and ends threads, or deadlocks in a starting thread; a thread that ends hands the process-wide signals it
   held back to the process; `sigtimedwait` takes signals in the kernel's order and never takes DynamoRIO's own suspend.
