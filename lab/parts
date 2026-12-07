@@ -1,13 +1,13 @@
-# The defer with the shed latch (fix-receive-defer3 d27b8ee6, K 4096) against 99bf2b4e, and its counter twin diag-shed 18dfc613. g: every storm cell, client and DR alone; h: client runs alive at 20 s, run on to 180 s.
-g1 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
-g2 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
-g3 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
-g4 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
-g5 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
-g6 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
-g7 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
-g8 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
-h1 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be
-h2 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be
-h3 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be
-h4 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be
+# Probes for backpressure on the app's 48: lab-only fork diag-bp48 88ea8c99 (99bf2b4e plus counters; past 256 pending the app's 48 is blocked in the kernel, released below 128 and at every syscall, DR lock wait, yield and sleep) against 99bf2b4e. The branch builds the prototype (stress and ctest parts).
+s1 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
+s2 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
+s3 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
+s4 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
+d1 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4 -
+d2 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4 -
+d3 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4 -
+x1 bash lab/stress.sh sig 300
+x2 bash lab/stress.sh exit 100
+x3 bash lab/stress.sh cap 20
+x4 bash lab/stress.sh regd 60
+t1 bash lab/ctestrep.sh 3

@@ -1,8 +1,8 @@
 #!/bin/bash
 # stormhangcl.sh ROUNDS MAXH BASE FIX: storm48 timed (2 s of joins) and unpaced under the client, BASE against FIX
 # (fork commits), interleaved. A run alive at 20 s gets samples at 20 and 23 s (each task's state, utime, stime,
-# wchan, syscall, SigPnd; SigQ, ShdPnd; the app's sent, got, joins and stop read from its memory), one 3 s perf
-# profile split by thread, gdb backtraces of every thread, then samples at 60 and 120 s; it is killed at 180 s.
+# wchan, syscall, SigPnd; SigQ, ShdPnd; the app's sent, got, joins and stop read from its memory), a 2 s perf
+# profile of main and the sender (and of each arm's first timed run at 0.5 s), gdb backtraces of every thread, then samples at 60 and 120 s; it is killed at 180 s.
 # Whether it ends by itself, and when, tells a slow run from a stall. After MAXH such runs per arm, runs are only
 # timed (killed at 60 s, as deferab). With a lab fork commit, each sample also shows each thread's last LABP counters. RESULT arm cell: ended under 20 s, ended later by itself (seconds), killed.
 cd "$(dirname "$0")/.." || exit 1
@@ -43,11 +43,20 @@ sample() {
     echo "    $t $(cut -d' ' -f3,14,15 /proc/$p/task/$t/stat 2>/dev/null) $(cat /proc/$p/task/$t/wchan 2>/dev/null) sys=$(sudo cut -d' ' -f1 /proc/$p/task/$t/syscall 2>/dev/null) $(grep SigPnd /proc/$p/task/$t/status 2>/dev/null | tr -d '\t')"
   done | head -40
 }
+# A 2 s profile of the main thread (the pid) and the sender: where its time goes (DR, the cache, the kernel).
+profile() {
+  for tid in $1 $(( $1 + 2 )); do
+    echo " perf thread $tid"
+    sudo timeout 20 perf record -q -e cpu-clock -t $tid -o /tmp/perf.$tid -- sleep 2 >/dev/null 2>&1
+    sudo perf report -q -i /tmp/perf.$tid --stdio --sort dso,sym 2>&1 | grep -v '^$\|^#' | head -25 | cut -c1-150
+  done
+}
 declare -A fast late killed caps
 for i in $(seq $N); do for a in base fix; do for cell in timed unpaced; do
   k="$a cl-$cell"; [ $cell = timed ] && p="unpaced 2" || p=""
   ${CL[$a]} /tmp/storm 48 $p >/tmp/o 2>/tmp/e </dev/null &
   d=$!; t=0
+  if [ $i = 1 ] && [ $cell = timed ]; then sleep 0.5; echo "== $k run 1 profile at 0.5 s"; profile $d; fi
   lim=60; [ ${caps[$a]:-0} -lt $MAXH ] && lim=180
   while kill -0 $d 2>/dev/null && [ $t -lt $lim ]; do
     sleep 1; t=$((t+1))
@@ -55,9 +64,7 @@ for i in $(seq $N); do for a in base fix; do for cell in timed unpaced; do
       caps[$a]=$(( ${caps[$a]:-0} + 1 ))
       echo "== $k run $i alive at ${HT:-20} s (pid $d)"
       sample $d $t; sleep 3; t=$((t+3)); sample $d $t
-      sudo timeout 30 perf record -q -e cpu-clock -p $d -o /tmp/perf.data -- sleep 3 >/dev/null 2>&1; t=$((t+3))
-      echo " perf by thread and dso"; sudo perf report -q -i /tmp/perf.data --stdio --sort tid,dso 2>/dev/null | grep -v '^$\|^#' | head -16 | cut -c1-120
-      echo " perf by thread and symbol"; sudo perf report -q -i /tmp/perf.data --stdio --sort tid,sym 2>/dev/null | grep -v '^$\|^#' | head -40 | cut -c1-140
+      profile $d; t=$((t+4))
       lb=$(grep -m1 'libdynamorio.so' /proc/$d/maps | cut -d- -f1)
       sym=$(ls ${DRD[$a]}/lib64/release/libdynamorio.so.debug 2>/dev/null || echo ${DRD[$a]}/lib64/release/libdynamorio.so)
       t1=$SECONDS
