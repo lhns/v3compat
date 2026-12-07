@@ -36,8 +36,8 @@ for n in names:
 print(' '.join(out))
 EOF
 sample() {
-  local p=$1
-  echo "  t=$2 tasks=$(ls /proc/$p/task 2>/dev/null | wc -l) $(grep 'SigQ\|ShdPnd\|VmRSS'/proc/$p/status 2>/dev/null | tr '\n\t' '  ') $(sudo python3 /tmp/rd.py $p sent got joins stop 2>&1 | tail -1)"
+  local p=$1 t
+  echo "  t=$2 tasks=$(ls /proc/$p/task 2>/dev/null | wc -l) $(grep 'SigQ\|ShdPnd\|VmRSS' /proc/$p/status 2>/dev/null | tr '\n\t' '  ') $(sudo python3 /tmp/rd.py $p sent got joins stop 2>&1 | tail -1)"
   for t in $(grep -o "LABP tid=[0-9]*" /tmp/e 2>/dev/null | sort -u | cut -d= -f2); do grep "LABP tid=$t " /tmp/e | tail -1 | sed "s/^/    /"; done
   for t in $(ls /proc/$p/task 2>/dev/null | sort -n); do
     echo "    $t $(cut -d' ' -f3,14,15 /proc/$p/task/$t/stat 2>/dev/null) $(cat /proc/$p/task/$t/wchan 2>/dev/null) sys=$(sudo cut -d' ' -f1 /proc/$p/task/$t/syscall 2>/dev/null) $(grep SigPnd /proc/$p/task/$t/status 2>/dev/null | tr -d '\t')"

@@ -1,7 +1,13 @@
-# The defer's client stall with counters: diag-stall-base c5fbda64 (99bf2b4e plus periodic receive counters) against diag-stall 4a25709c (c9709b58 plus the same), client runs alive at 20 s, run on to 180 s.
-h1 bash lab/stormhangcl.sh 6 2 c5fbda642405956fe00d13518ea4ee0449cc8bf7 4a25709c039ea60f61a7c3257b8ba8d8ec2dd162
-h2 bash lab/stormhangcl.sh 6 2 c5fbda642405956fe00d13518ea4ee0449cc8bf7 4a25709c039ea60f61a7c3257b8ba8d8ec2dd162
-h3 bash lab/stormhangcl.sh 6 2 c5fbda642405956fe00d13518ea4ee0449cc8bf7 4a25709c039ea60f61a7c3257b8ba8d8ec2dd162
-h4 bash lab/stormhangcl.sh 6 2 c5fbda642405956fe00d13518ea4ee0449cc8bf7 4a25709c039ea60f61a7c3257b8ba8d8ec2dd162
-h5 bash lab/stormhangcl.sh 6 2 c5fbda642405956fe00d13518ea4ee0449cc8bf7 4a25709c039ea60f61a7c3257b8ba8d8ec2dd162
-h6 bash lab/stormhangcl.sh 6 2 c5fbda642405956fe00d13518ea4ee0449cc8bf7 4a25709c039ea60f61a7c3257b8ba8d8ec2dd162
+# The defer with the shed latch (fix-receive-defer3 d27b8ee6, K 4096) against 99bf2b4e, and its counter twin diag-shed 18dfc613. g: every storm cell, client and DR alone; h: client runs alive at 20 s, run on to 180 s.
+g1 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
+g2 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
+g3 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
+g4 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
+g5 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
+g6 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
+g7 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
+g8 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be 18dfc6135b2b4ba804e4d49bd8edecb6ccb0b336
+h1 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be
+h2 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be
+h3 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be
+h4 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 d27b8ee6043cba72d35a0e6de24b7ce5ffbb86be
