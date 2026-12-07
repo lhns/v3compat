@@ -4,7 +4,7 @@
 # wchan, syscall, SigPnd; SigQ, ShdPnd; the app's sent, got, joins and stop read from its memory), one 3 s perf
 # profile split by thread, gdb backtraces of every thread, then samples at 60 and 120 s; it is killed at 180 s.
 # Whether it ends by itself, and when, tells a slow run from a stall. After MAXH such runs per arm, runs are only
-# timed (killed at 60 s, as deferab). RESULT arm cell: ended under 20 s, ended later by itself (seconds), killed.
+# timed (killed at 60 s, as deferab). With a lab fork commit, each sample also shows each thread's last LABP counters. RESULT arm cell: ended under 20 s, ended later by itself (seconds), killed.
 cd "$(dirname "$0")/.." || exit 1
 grep -m1 "model name" /proc/cpuinfo
 N=$1; MAXH=$2; shift 2; declare -A CL DRD
@@ -37,7 +37,8 @@ print(' '.join(out))
 EOF
 sample() {
   local p=$1
-  echo "  t=$2 tasks=$(ls /proc/$p/task 2>/dev/null | wc -l) $(grep 'SigQ\|ShdPnd' /proc/$p/status 2>/dev/null | tr '\n\t' '  ') $(sudo python3 /tmp/rd.py $p sent got joins stop 2>&1 | tail -1)"
+  echo "  t=$2 tasks=$(ls /proc/$p/task 2>/dev/null | wc -l) $(grep 'SigQ\|ShdPnd\|VmRSS'/proc/$p/status 2>/dev/null | tr '\n\t' '  ') $(sudo python3 /tmp/rd.py $p sent got joins stop 2>&1 | tail -1)"
+  for t in $(grep -o "LABP tid=[0-9]*" /tmp/e 2>/dev/null | sort -u | cut -d= -f2); do grep "LABP tid=$t " /tmp/e | tail -1 | sed "s/^/    /"; done
   for t in $(ls /proc/$p/task 2>/dev/null | sort -n); do
     echo "    $t $(cut -d' ' -f3,14,15 /proc/$p/task/$t/stat 2>/dev/null) $(cat /proc/$p/task/$t/wchan 2>/dev/null) sys=$(sudo cut -d' ' -f1 /proc/$p/task/$t/syscall 2>/dev/null) $(grep SigPnd /proc/$p/task/$t/status 2>/dev/null | tr -d '\t')"
   done | head -40

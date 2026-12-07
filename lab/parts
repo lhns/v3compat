@@ -1,13 +1,7 @@
-# The defer's client hangs: base 99bf2b4e against fix-receive-defer2 c9709b58, interleaved. r: timed and unpaced, client and DR alone, by CPU; h: thread states and stacks of client runs alive at 20 s, run on to 180 s.
-r1 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
-r2 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
-r3 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
-r4 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
-r5 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
-r6 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
-r7 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
-r8 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced bash lab/deferab.sh 24 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30 -
-h1 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30
-h2 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30
-h3 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30
-h4 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 c9709b58bbf8b7b9d82d52624f331520c79b0e30
+# The defer's client stall with counters: diag-stall-base c5fbda64 (99bf2b4e plus periodic receive counters) against diag-stall 4a25709c (c9709b58 plus the same), client runs alive at 20 s, run on to 180 s.
+h1 bash lab/stormhangcl.sh 6 2 c5fbda642405956fe00d13518ea4ee0449cc8bf7 4a25709c039ea60f61a7c3257b8ba8d8ec2dd162
+h2 bash lab/stormhangcl.sh 6 2 c5fbda642405956fe00d13518ea4ee0449cc8bf7 4a25709c039ea60f61a7c3257b8ba8d8ec2dd162
+h3 bash lab/stormhangcl.sh 6 2 c5fbda642405956fe00d13518ea4ee0449cc8bf7 4a25709c039ea60f61a7c3257b8ba8d8ec2dd162
+h4 bash lab/stormhangcl.sh 6 2 c5fbda642405956fe00d13518ea4ee0449cc8bf7 4a25709c039ea60f61a7c3257b8ba8d8ec2dd162
+h5 bash lab/stormhangcl.sh 6 2 c5fbda642405956fe00d13518ea4ee0449cc8bf7 4a25709c039ea60f61a7c3257b8ba8d8ec2dd162
+h6 bash lab/stormhangcl.sh 6 2 c5fbda642405956fe00d13518ea4ee0449cc8bf7 4a25709c039ea60f61a7c3257b8ba8d8ec2dd162
