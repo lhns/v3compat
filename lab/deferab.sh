@@ -9,6 +9,7 @@
 # ended; for DIAG the defer counters summed (def, ovf: dropped on a full array, drop: every 48 dropped at receipt;
 # maxdef: most slots used at once in a thread). RESULT arm selfsig: microseconds per delivery of a signal a thread
 # sends itself (median), the cost of one delivery.
+# RESULT arm cell maxpend: with lab fork commits' counters, each run's status and the most entries pending in one thread.
 # CELLS (env, comma-separated) limits the cells; DIAG may be "-" to leave that arm out; rounds stop after 230 minutes (RESULT still printed).
 cd "$(dirname "$0")/.." || exit 1
 grep -m1 "model name" /proc/cpuinfo
@@ -21,7 +22,7 @@ for e in base=$1 fix=$2 diag=$3; do n=${e%%=*}; c=${e#*=}; [ "$c" = - ] && conti
   DR[$n]="$HOME/.cache/v3compat/dr-$c/bin64/drrun -no_enable_reset -no_ignore_syscalls --"; CL[$n]="/tmp/$n/build/inst/bin/v3compat-run --"
   ARMS="$ARMS $n"
 done
-declare -A ok cnt codes sent got inv ends def ovf drop maxdef mss sents gms us
+declare -A ok cnt codes sent got inv ends def ovf drop maxdef mss sents gms us mp
 med() { tr ' ' '\n' | grep . | sort -n | awk '{a[NR]=$1} END{if (NR) print a[int((NR+1)/2)]; else print "-"}'; }
 mx() { tr ' ' '\n' | grep . | sort -n | tail -1; }
 T0=$SECONDS; CELLS=${CELLS:-cl-unpaced,dr-unpaced,cl-timed,dr-timed,cl-paced,dr-paced}
@@ -48,6 +49,7 @@ for i in $(seq $N); do [ $((SECONDS - T0)) -gt 13800 ] && { echo "== stopped aft
     done
     m=$(grep -o " maxdef=[0-9]*" /tmp/e.txt | cut -d= -f2 | sort -n | tail -1); m=${m:-0}
     [ $m -gt ${maxdef[$k]:-0} ] && maxdef[$k]=$m
+    m=$(grep -o ' max=[0-9]*' /tmp/e.txt | cut -d= -f2 | sort -n | tail -1); [ -n "$m" ] && mp[$k]="${mp[$k]} $rc:$m"
     [ $rc = 0 ] || echo "== $k run $i: rc=$rc $(grep '^sent' /tmp/o.txt) $(grep -v '^LAB' /tmp/e.txt | head -c 200 | tr '\n' ' ')"
   done
 done; done
@@ -58,4 +60,5 @@ for k in "${!cnt[@]}"; do
   gps=$(awk -v g=$g -v m=${gms[$k]:-0} 'BEGIN{printf "%.0f", m ? 1000*g/m : 0}')
   echo "RESULT $k: ${ok[$k]:-0} of ${cnt[$k]} ok (failures by status:${codes[$k]}); loss $loss% (sent $s got $g, $e ended); inv/run $iv; ms med $(echo ${mss[$k]} | med) max $(echo ${mss[$k]} | mx); sent med $(echo ${sents[$k]} | med); got/s $gps; def ${def[$k]} maxdef ${maxdef[$k]:-0} ovf ${ovf[$k]} drop ${drop[$k]}"
 done | sort
+for k in "${!mp[@]}"; do echo "RESULT $k maxpend (rc:most pending in a thread, LAB counters):${mp[$k]}"; done | sort
 for a in $ARMS; do echo "RESULT $a selfsig: us/delivery med $(echo ${us[$a]} | med) (runs:${us[$a]})"; done
