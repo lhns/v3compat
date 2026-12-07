@@ -1,10 +1,5 @@
-# Probes, round 2: more storm jobs (to land on 7763, 9V45, 8573C), denser profiles, ctest with its log.
-s1 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
-s2 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
-s3 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
-s4 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
-s5 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
-s6 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
-s7 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
-s8 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
-t1 bash lab/ctestrep.sh 2
+# ctest, base 99bf2b4e against the backpressure prototype without prints (diag-bp48q e2b73bd5), test by test interleaved, 3 rounds; a test alive at 240 s is dumped.
+c1 bash lab/ctestab.sh 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 e2b73bd5be1ad95a06182b4c2ac2ac0898bd7436
+c2 bash lab/ctestab.sh 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 e2b73bd5be1ad95a06182b4c2ac2ac0898bd7436
+c3 bash lab/ctestab.sh 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 e2b73bd5be1ad95a06182b4c2ac2ac0898bd7436
+c4 bash lab/ctestab.sh 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 e2b73bd5be1ad95a06182b4c2ac2ac0898bd7436
