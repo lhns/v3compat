@@ -1,13 +1,10 @@
-# Probes for backpressure on the app's 48: lab-only fork diag-bp48 88ea8c99 (99bf2b4e plus counters; past 256 pending the app's 48 is blocked in the kernel, released below 128 and at every syscall, DR lock wait, yield and sleep) against 99bf2b4e. The branch builds the prototype (stress and ctest parts).
-s1 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
-s2 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
-s3 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
-s4 bash lab/stormhangcl.sh 12 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
-d1 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4 -
-d2 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4 -
-d3 bash lab/deferab.sh 12 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4 -
-x1 bash lab/stress.sh sig 300
-x2 bash lab/stress.sh exit 100
-x3 bash lab/stress.sh cap 20
-x4 bash lab/stress.sh regd 60
-t1 bash lab/ctestrep.sh 3
+# Probes, round 2: more storm jobs (to land on 7763, 9V45, 8573C), denser profiles, ctest with its log.
+s1 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
+s2 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
+s3 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
+s4 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
+s5 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
+s6 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
+s7 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
+s8 bash lab/stormhangcl.sh 8 3 99bf2b4e71840e90f051a8e5609e1bbb98598db8 88ea8c9991363e857f9df3f36fa8afc844bec7f4
+t1 bash lab/ctestrep.sh 2

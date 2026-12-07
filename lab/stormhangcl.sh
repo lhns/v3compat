@@ -47,8 +47,8 @@ sample() {
 profile() {
   for tid in $1 $(( $1 + 2 )); do
     echo " perf thread $tid"
-    sudo timeout 20 perf record -q -e cpu-clock -t $tid -o /tmp/perf.$tid -- sleep 2 >/dev/null 2>&1
-    sudo perf report -q -i /tmp/perf.$tid --stdio --sort dso,sym 2>&1 | grep -v '^$\|^#' | head -25 | cut -c1-150
+    sudo timeout 20 perf record -q -F 4999 -e cpu-clock -t $tid -o /tmp/perf.$tid -- sleep 2 >/dev/null 2>&1
+    sudo perf report -q -i /tmp/perf.$tid --stdio --sort dso,sym 2>&1 | grep -v '^$\|^#' | head -30; sudo perf report -q -i /tmp/perf.$tid --stdio --sort dso 2>&1 | grep -v '^$\|^#' | head -6 | cut -c1-150
   done
 }
 declare -A fast late killed caps
