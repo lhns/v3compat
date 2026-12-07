@@ -367,11 +367,11 @@ foreach(c read futex epoll nanosleep wait4 mmap)
 endforeach()
 set_tests_properties(sig-nested sig-nested-native PROPERTIES TIMEOUT 120)
 # The app uses real-time signal 48, DynamoRIO's suspend signal, with a handler while the exit suspends its threads (#54, ADR 0013).
-# Paced. `wait` (sigwaitinfo on the app's own 48) still hangs 4 to 8 of 20 after #53 and #67 (4 of 20 failed in ctest on 1406c90b), so it
-# is not registered; nor is the unpaced burst (plan.md, Open items).
+# Paced. `wait` (sigtimedwait on the app's own 48, which DynamoRIO's own instance must not take) holds since the per-process held list
+# (#71); the unpaced burst is not registered (plan.md, Open items).
 add_executable(suspend_sig suspend_sig.c)
 target_link_libraries(suspend_sig PRIVATE pthread)
-foreach(m handler ign)
+foreach(m handler ign wait)
   v3test(suspend-sig-${m} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:suspend_sig> ${m})
   v3test(suspend-sig-${m}-native stdout-has PASS exit 0 -- $<TARGET_FILE:suspend_sig> ${m})
   set_tests_properties(suspend-sig-${m} suspend-sig-${m}-native PROPERTIES TIMEOUT 120)
@@ -481,6 +481,26 @@ add_executable(sig_eintr sig_eintr.c)
 target_link_libraries(sig_eintr PRIVATE pthread)
 v3test(sig-eintr stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:sig_eintr>)
 v3test(sig-eintr-native stdout-has PASS exit 0 -- $<TARGET_FILE:sig_eintr>)
+# Process-wide 48s that every thread blocks (#71): a sigtimedwait in another thread takes them while main sits in pthread_join;
+# a pipe read() or accept() in main is not ended by them; the app's handler signal still ends a sigtimedwait with EINTR.
+add_executable(join_wait join_wait.c)
+target_link_libraries(join_wait PRIVATE pthread)
+v3test(join-wait stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:join_wait>)
+v3test(join-wait-native stdout-has PASS exit 0 -- $<TARGET_FILE:join_wait>)
+add_executable(held_intr held_intr.c)
+target_link_libraries(held_intr PRIVATE pthread)
+foreach(m read accept)
+  v3test(held-intr-${m} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:held_intr> ${m})
+  v3test(held-intr-${m}-native stdout-has PASS exit 0 -- $<TARGET_FILE:held_intr> ${m})
+endforeach()
+add_executable(wait_intr wait_intr.c)
+target_link_libraries(wait_intr PRIVATE pthread)
+foreach(m plain restart)
+  v3test(wait-intr-${m} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:wait_intr> ${m})
+  v3test(wait-intr-${m}-native stdout-has PASS exit 0 -- $<TARGET_FILE:wait_intr> ${m})
+endforeach()
+set_tests_properties(join-wait join-wait-native held-intr-read held-intr-read-native held-intr-accept held-intr-accept-native
+                     wait-intr-plain wait-intr-plain-native wait-intr-restart wait-intr-restart-native PROPERTIES TIMEOUT 120)
 # One SIGTERM or SIGINT from another process to a vfork child or to its process group, and SIGKILL to the group:
 # native's status, never 89.
 add_executable(vfork_outside vfork_outside.c)
