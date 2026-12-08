@@ -1,4 +1,4 @@
-# The restart window forced (DR_FORCE_RESTART_SIG hook): base 99bf2b4e+hook against fix a55b7a80+hook, forcewin natively too.
-f1 bash lab/forceab.sh 20 b9f918506f9781f5dd70051841b751446c243472 debd15a87374763a174ce69abfb8df39180a8d9e
-f2 bash lab/forceab.sh 20 b9f918506f9781f5dd70051841b751446c243472 debd15a87374763a174ce69abfb8df39180a8d9e
-f3 bash lab/forceab.sh 20 b9f918506f9781f5dd70051841b751446c243472 debd15a87374763a174ce69abfb8df39180a8d9e
+# The restart window forced (DR_FORCE_RESTART_SIG hook): base 99bf2b4e+hook (04de0012) against fix 61aac337+hook (fdd45f0e), forcewin natively too.
+f1 bash lab/forceab.sh 20 04de0012d9e70e8a9d03d7c0c7705ebe382ac1e5 fdd45f0e6b3f6995258437146b6934e294128455
+f2 bash lab/forceab.sh 20 04de0012d9e70e8a9d03d7c0c7705ebe382ac1e5 fdd45f0e6b3f6995258437146b6934e294128455
+f3 bash lab/forceab.sh 20 04de0012d9e70e8a9d03d7c0c7705ebe382ac1e5 fdd45f0e6b3f6995258437146b6934e294128455
