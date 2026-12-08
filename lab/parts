@@ -1,17 +1,13 @@
-# One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
-# /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-ab bash bench/ab.sh 6
-duck bash lab/stress.sh duck 240
-siga bash lab/stress.sh sig 434
-sigb bash lab/stress.sh sig 433
-sigc bash lab/stress.sh sig 433
-regc bash lab/stress.sh regc 340
-regd bash lab/stress.sh regd 340
-shorta bash lab/stress.sh short 1500
-shortb bash lab/stress.sh short 1500
-shortc bash lab/stress.sh short 1500
-vkill bash lab/stress.sh vkill 100
-# The javac crash under any client (plan, Open items): uncomment on a lab branch.
-# javac bash lab/javac.sh 8
-# vfork_exit and a lost SIGCHLD, base (origin/main) against this branch, EPYC 7763 only: over-launch, most runners skip.
-# ab-vfx bash lab/vfxab.sh 500
+# Backpressure probe on 177684b4: base; P, the prototype rebased (release before every syscall; releases counted by site); Cd, no release before a syscall that cannot block (diag-bp48r, counters). Storm cells and hold48, client and DR alone, killed at 60 s.
+s1 TMAX=12600 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced,cl-spin,dr-spin,cl-pile,dr-pile bash lab/stormab.sh 6 base=177684b4733dc153e2c98b4563f864a7150fe9df P=48b5c52defecdd270378fc768cc2816e88a929b4 Cd=f0bd29b99b6cf47f0c65dd61a18fd2d7425508de
+s2 TMAX=12600 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced,cl-spin,dr-spin,cl-pile,dr-pile bash lab/stormab.sh 6 base=177684b4733dc153e2c98b4563f864a7150fe9df P=48b5c52defecdd270378fc768cc2816e88a929b4 Cd=f0bd29b99b6cf47f0c65dd61a18fd2d7425508de
+s3 TMAX=12600 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced,cl-spin,dr-spin,cl-pile,dr-pile bash lab/stormab.sh 6 base=177684b4733dc153e2c98b4563f864a7150fe9df P=48b5c52defecdd270378fc768cc2816e88a929b4 Cd=f0bd29b99b6cf47f0c65dd61a18fd2d7425508de
+s4 TMAX=12600 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced,cl-spin,dr-spin,cl-pile,dr-pile bash lab/stormab.sh 6 base=177684b4733dc153e2c98b4563f864a7150fe9df P=48b5c52defecdd270378fc768cc2816e88a929b4 Cd=f0bd29b99b6cf47f0c65dd61a18fd2d7425508de
+s5 TMAX=12600 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced,cl-spin,dr-spin,cl-pile,dr-pile bash lab/stormab.sh 6 base=177684b4733dc153e2c98b4563f864a7150fe9df P=48b5c52defecdd270378fc768cc2816e88a929b4 Cd=f0bd29b99b6cf47f0c65dd61a18fd2d7425508de
+s6 TMAX=12600 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced,cl-spin,dr-spin,cl-pile,dr-pile bash lab/stormab.sh 6 base=177684b4733dc153e2c98b4563f864a7150fe9df P=48b5c52defecdd270378fc768cc2816e88a929b4 Cd=f0bd29b99b6cf47f0c65dd61a18fd2d7425508de
+s7 TMAX=12600 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced,cl-spin,dr-spin,cl-pile,dr-pile bash lab/stormab.sh 6 base=177684b4733dc153e2c98b4563f864a7150fe9df P=48b5c52defecdd270378fc768cc2816e88a929b4 Cd=f0bd29b99b6cf47f0c65dd61a18fd2d7425508de
+s8 TMAX=12600 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced,cl-spin,dr-spin,cl-pile,dr-pile bash lab/stormab.sh 6 base=177684b4733dc153e2c98b4563f864a7150fe9df P=48b5c52defecdd270378fc768cc2816e88a929b4 Cd=f0bd29b99b6cf47f0c65dd61a18fd2d7425508de
+s9 TMAX=12600 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced,cl-spin,dr-spin,cl-pile,dr-pile bash lab/stormab.sh 6 base=177684b4733dc153e2c98b4563f864a7150fe9df P=48b5c52defecdd270378fc768cc2816e88a929b4 Cd=f0bd29b99b6cf47f0c65dd61a18fd2d7425508de
+s10 TMAX=12600 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced,cl-spin,dr-spin,cl-pile,dr-pile bash lab/stormab.sh 6 base=177684b4733dc153e2c98b4563f864a7150fe9df P=48b5c52defecdd270378fc768cc2816e88a929b4 Cd=f0bd29b99b6cf47f0c65dd61a18fd2d7425508de
+s11 TMAX=12600 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced,cl-spin,dr-spin,cl-pile,dr-pile bash lab/stormab.sh 6 base=177684b4733dc153e2c98b4563f864a7150fe9df P=48b5c52defecdd270378fc768cc2816e88a929b4 Cd=f0bd29b99b6cf47f0c65dd61a18fd2d7425508de
+s12 TMAX=12600 CELLS=cl-timed,cl-unpaced,dr-timed,dr-unpaced,cl-spin,dr-spin,cl-pile,dr-pile bash lab/stormab.sh 6 base=177684b4733dc153e2c98b4563f864a7150fe9df P=48b5c52defecdd270378fc768cc2816e88a929b4 Cd=f0bd29b99b6cf47f0c65dd61a18fd2d7425508de
