@@ -1,17 +1,7 @@
-# One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
-# /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-ab bash bench/ab.sh 6
-duck bash lab/stress.sh duck 240
-siga bash lab/stress.sh sig 434
-sigb bash lab/stress.sh sig 433
-sigc bash lab/stress.sh sig 433
-regc bash lab/stress.sh regc 340
-regd bash lab/stress.sh regd 340
-shorta bash lab/stress.sh short 1500
-shortb bash lab/stress.sh short 1500
-shortc bash lab/stress.sh short 1500
-vkill bash lab/stress.sh vkill 100
-# The javac crash under any client (plan, Open items): uncomment on a lab branch.
-# javac bash lab/javac.sh 8
-# vfork_exit and a lost SIGCHLD, base (origin/main) against this branch, EPYC 7763 only: over-launch, most runners skip.
-# ab-vfx bash lab/vfxab.sh 500
+# The restart window: base 99bf2b4e against fix-restart-window (a55b7a80), interleaved: sig_eintr and restartwin, 200 rounds per job.
+w1 bash lab/eintrab.sh 200 99bf2b4e71840e90f051a8e5609e1bbb98598db8 a55b7a8065fa548b1de3bf079316f3f609a76d6d
+w2 bash lab/eintrab.sh 200 99bf2b4e71840e90f051a8e5609e1bbb98598db8 a55b7a8065fa548b1de3bf079316f3f609a76d6d
+w3 bash lab/eintrab.sh 200 99bf2b4e71840e90f051a8e5609e1bbb98598db8 a55b7a8065fa548b1de3bf079316f3f609a76d6d
+w4 bash lab/eintrab.sh 200 99bf2b4e71840e90f051a8e5609e1bbb98598db8 a55b7a8065fa548b1de3bf079316f3f609a76d6d
+w5 bash lab/eintrab.sh 200 99bf2b4e71840e90f051a8e5609e1bbb98598db8 a55b7a8065fa548b1de3bf079316f3f609a76d6d
+w6 bash lab/eintrab.sh 200 99bf2b4e71840e90f051a8e5609e1bbb98598db8 a55b7a8065fa548b1de3bf079316f3f609a76d6d
