@@ -501,6 +501,23 @@ foreach(m plain restart)
 endforeach()
 set_tests_properties(join-wait join-wait-native held-intr-read held-intr-read-native held-intr-accept held-intr-accept-native
                      wait-intr-plain wait-intr-plain-native wait-intr-restart wait-intr-restart-native PROPERTIES TIMEOUT 120)
+# A handled SIGUSR1 against a SIGCHLD storm ends sigsuspend, pause and nanosleep with EINTR once, with and without SA_RESTART
+# (the kernel restarts none of them after a handler): #72's window before our restarted syscall is re-entered, #74's SA_RESTART frame.
+add_executable(restartwin restartwin.c)
+target_link_libraries(restartwin PRIVATE pthread)
+foreach(m susp susp-r pause pause-r sleep sleep-r)
+  v3test(restartwin-${m} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:restartwin> ${m} 40)
+  v3test(restartwin-${m}-native stdout-has PASS exit 0 -- $<TARGET_FILE:restartwin> ${m} 40)
+  set_tests_properties(restartwin-${m} restartwin-${m}-native PROPERTIES TIMEOUT 120)
+endforeach()
+# An SA_RESTART pipe read against a storm of SIGALRM that every thread blocks (staged instances) returns the byte, not EINTR (#73).
+# forcewin has more modes and a lab hook (DR_FORCE_RESTART_SIG, lab forks only); without the hook this is a storm test.
+# Known: read-r fails on its trial 0 with EINTR about 1 run in 700, on every arm since before #71 (plan.md, Known flakes); 0 of 60 in ctest.
+add_executable(forcewin forcewin.c)
+target_link_libraries(forcewin PRIVATE pthread)
+v3test(forcewin-read-r stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:forcewin> read-r 20)
+v3test(forcewin-read-r-native stdout-has PASS exit 0 -- $<TARGET_FILE:forcewin> read-r 20)
+set_tests_properties(forcewin-read-r forcewin-read-r-native PROPERTIES TIMEOUT 120)
 # One SIGTERM or SIGINT from another process to a vfork child or to its process group, and SIGKILL to the group:
 # native's status, never 89.
 add_executable(vfork_outside vfork_outside.c)

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fork pin `5ecffdb8` (lhns/dynamorio#72 to #74): a signal handled by the app that arrives while DynamoRIO restarts a blocking
+  syscall now ends `sigsuspend`, `pause`, a sleep or `poll` as natively (they hung about 1 run in 200, or a sleep returned 0 after its
+  full time); an `SA_RESTART` pipe `read` no longer returns `EINTR`; and an `SA_RESTART` handler no longer makes `sigsuspend` or `pause`
+  run again after the signal.
 - Fork pin `99bf2b4e` (lhns/dynamorio#71): an app that blocks real-time signal 48 in every thread and takes it with `sigtimedwait` in one
   thread (a waiter beside a main thread in `pthread_join`) no longer hangs: DynamoRIO's own signals that the kernel cannot hold for
   the app are kept in one list for the process.

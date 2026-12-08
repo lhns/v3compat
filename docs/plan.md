@@ -1224,6 +1224,52 @@ memory is unbounded, as the private lists; a staged instance is invisible to oth
 syscall end; execve loses the list. The unpaced `storm48` loss is the receive-time drop (`fork-receive-defer`), open: its fix
 (`fix-receive-defer2`) is not in this pin.
 
+**A signal delivered before our restarted syscall is re-entered ends it as natively** (fork branch `fix-restart-window`,
+[lhns/dynamorio#72](https://github.com/lhns/dynamorio/pull/72), merged as `d13f60a9`). DynamoRIO's handler ends a blocking syscall
+with EINTR for a signal the app ignores or a staged instance (#71) and points the thread back at the syscall instruction
+(`os_restart_interrupted_syscall()`), after checking that no app signal is pending. An app signal landing in DR code after that
+check was delivered with the frame's pc at the syscall, so its handler returned into the syscall: a `sigsuspend` or `pause`
+slept past the signal meant to end it (`sig_eintr`'s hang, about 0.5% of runs, since the restart was added, before #71), and a
+`nanosleep` kept our rewritten timeout and returned 0 after its full time. Before an app signal the app does not ignore is
+delivered at a restart not yet re-entered, the restart is undone; `app_signal_ends_syscall()` then decides: EINTR without
+`SA_RESTART`, and with it on pause, sigsuspend, sigtimedwait, the sleeps, poll, select and epoll, which the kernel never restarts
+after a handler; the syscall runs again otherwise (a read, wait4). A lab-only print branch (`diag-eintr-restart`, run 47970401368,
+3,600 runs) found 19 hangs, each with exactly one signal delivered while the restart was set up and no passing run with one.
+**[measured]** by lab-eintrfix 47981029541 (base `99bf2b4e` against the fix, interleaved, 200 rounds on Xeon 6975P-C x5 and EPYC
+7763; `restartwin` is a handled SIGUSR1 against a SIGCHLD storm every 50 us, 100 trials per run): `sig_eintr` 11 hangs of 1,200
+against 0; `restartwin` susp 1,121 hangs of 1,200 against 0, pause and pause-r 1,123 and 1,122 against 0, sleep and sleep-r 1,149
+and 1,143 wrong (0 after 2 s) against 0. With a lab-only hook that makes DR send itself SIGUSR1 at every restart it sets up
+(lab-eintrforce 47981009920, 60 runs per mode): susp, susp-r, sleep, sleep-r 0 of 60 on the base, 60 of 60 on the fix and on native.
+Suite 47981049167: nothing fails only on the fix beyond known flakes.
+
+**An app signal that comes with our EINTR decides the restart** (fork branch `fix-eintr-app-restart2`,
+[lhns/dynamorio#73](https://github.com/lhns/dynamorio/pull/73), merged as `bf4e9997`). When our EINTR (a staged instance, #71, or an
+ignored signal) met an app signal already pending, the syscall was not run again and the signal was delivered after it: a pipe
+`read` whose handler has `SA_RESTART` returned EINTR, where natively that signal interrupts the read and it restarts. #71 introduced
+it. `os_restart_interrupted_syscall()` now records the syscall instruction (`eintr_pc`) for a syscall we would restart anyway;
+`os_syscall_restart_cancel()` points the frame back at it at the signal's delivery unless `app_signal_ends_syscall()` says it ends
+with EINTR, with the app's own arguments (`post_system_call()` has put back any rewritten timeout), as -ERESTARTSYS does natively.
+**[measured]** by lab-readr71 47984476064 (`forcewin read-r`, an `SA_RESTART` pipe read against a storm of SIGALRM sent to the process
+while every thread blocks it; Xeon 6975P-C x3, 360 runs of 30 trials per arm): `f6cb60d5` 0 wrong, `99bf2b4e` 23; and by lab-readrfix
+47986413506 (EPYC 7763, 9V74, 9V45, Xeon 6975P-C, 120 runs per mode and arm): `read-r` 120 of 120 on the fix with and without the
+forced-window hook against 109 and 108 on the base; every other mode 120 of 120 on all arms. Suite 48006937881: nothing fails only
+on the fix beyond known flakes. A timed `FUTEX_WAIT` still restarts with the app's full timeout after an `SA_RESTART` handler
+(natively -ERESTART_RESTARTBLOCK, EINTR); glibc retries it anyway, and it is open (item below).
+
+**No `SA_RESTART` restart for a syscall the kernel never restarts after a handler** (fork branch `fix-before-entry-restart2`,
+[lhns/dynamorio#74](https://github.com/lhns/dynamorio/pull/74), merged as `5ecffdb8`). Two places pointed an `SA_RESTART` handler's
+frame back at the syscall whatever the syscall: `signal_interrupt_syscall_before_entry()` (#58, a signal pending when the blocking
+syscall is about to be entered) and `adjust_syscall_for_restart()` (we end the syscall in fcache_enter's window, or the pc is still at
+the syscall instruction). A `sigsuspend` whose handler has `SA_RESTART` therefore ran again and slept past the signal meant to end
+it; it is older than #71 and was hidden behind #72's window bug, which hung about 95% of these runs. Both places now follow
+`app_signal_ends_syscall()`: the frame goes back only for a syscall the kernel restarts after a handler. A lab-only print branch
+(`diag-suspr`, lab-suspr 48004443042) found 39 hangs of 900 `restartwin susp-r` runs, each with "before-entry sig 10 sys 130" and a
+delivery with the restart frame at the syscall. **[measured]** by lab-beforeentry 48023499818 (base `d13f60a9` against the fix,
+interleaved, 1,800 runs per cell on EPYC 7763, 9V74, Xeon 6973P-C, 6975P-C x3): `restartwin susp-r` 24 hangs against 0; `sig_eintr`,
+susp, pause, pause-r, sleep, sleep-r 0 on both (round 1, b9531a8e only, lab-beforeentry 48006917022, 1,200 runs per cell: susp-r 59
+hangs against 1, pause-r 0 against 1). Suites 48006952707 and 48023518789: the same failures on both sides apart from known flakes
+(`memory_dump_test`, `detach_test`, `coherence`, `signal_pre_syscall`).
+
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
 `fix-group-end-park`, `ef6c6001`, not merged). After #33 a thread past the unlocked check of a claimed group end could
 in principle run its locked init after the default action, and a parked thread left its signals unblocked. The branch
@@ -1274,6 +1320,40 @@ bad against 0 (alone and under the client); `sig_chld`, `sig_nested` 6 of 6 agai
 fix (Xeon 6975P-C, 40 runs): client `sig jit` signals 3577 to 3561, iterations 1229 to 1232; `jit` iterations 891 to 880;
 DynamoRIO alone `sig jit` 5746 to 5801 signals; the 1 s short loop 9032 to 9008; `bench/ab.sh 6` medians duckdb compute
 0.81 to 0.805 s, varied 7.24 to 7.61 s (ranges overlap), Java 8.16 to 8.15 s, Node 2.89 to 2.91 s, digests equal native.
+
+**The pin moved on to `5ecffdb8`** (#72 to #74) against `99bf2b4e`, interleaved in each job (lab `lab-pin-5ecffdb8`, run 48075602606; suite
+48075755861; Xeon 6975P-C, 8370C, EPYC 9V74, 7763, 9V45) **[measured]**, bad of runs, old then new:
+- *`sig_eintr` alone* (200 runs per cell in each of three jobs, EPYC 7763, 9V74, Xeon 6975P-C): the client 1, 3 and 0 hangs (4 of 600)
+  then 0 of 600; DynamoRIO alone 1, 2 and 2 (5 of 600) then 0 of 600. The hang is #72's.
+- *`restartwin`* (`lab/pinab.sh rw`, 100 trials a run, 20 runs per cell in each of two jobs, EPYC 9V74 and Xeon 6975P-C; client and
+  DynamoRIO alone): old pin 36 to 40 of 40 bad in every cell and mode (susp, susp-r, pause, pause-r hang, exit 3 from the test's
+  watchdog; sleep and sleep-r wrong, exit 1: 0 after the full 2 s), new pin 0 of 40 in all 12 cells. `susp-r` is #74's, the rest #72's.
+- *`forcewin read-r`* (no hook, 30 trials, 40 runs in each of two jobs, EPYC 9V74 and 7763): old pin client 3 and 1 of 40 wrong,
+  DynamoRIO alone 5 and 3; new pin client 1 and 0, DynamoRIO alone 0 and 0. The one new-pin failure (9V74, client, exit 1) is the
+  known rare trial-0 EINTR of `read-r` (1 in about 700 runs on every arm since before #71; the lab keeps no stdout, so the
+  trial is not recorded).
+- *New ctests* (`lab/newtests.sh`, 20 runs per case in each of three jobs, EPYC 7763, 9V74, Xeon 6975P-C): `restartwin-{susp,susp-r,pause,
+  pause-r,sleep,sleep-r}` and `forcewin-read-r`, each with its `-native` twin, 0 of 20 failed in all 14 cases per job; registered.
+- *The held list's cells and `suspend_sig`* (`held` 20 runs a cell in two jobs, Xeon 6975P-C and EPYC 9V74; `susp.sh` 20 runs a cell in two
+  jobs, Xeon 8370C and 6975P-C, five arms): `join_wait`, `held_intr` read and accept, `wait_intr` plain and restart, client and DynamoRIO
+  alone, 0 of 40 and 0; `suspend_sig` handler, ign, linger and wait 20 of 20 in every arm and job.
+- *Exits and vfork* (`exits` 8 runs, EPYC 7763 and 9V74): `churn`, `churnd`, `sigchld`, `sigchldflags`, `siglate`, `signested`, `sigrestart`,
+  `spawn`, `suspendsig`, `vfexit`, `vfsig` 0 of 16 and 0; `te64` and `tenproc` 8 of 8 on both arms (the test's status). `vf` (20 runs, Xeon
+  6975P-C and EPYC 9V45): `vfsig-dyn`, `vfsig-static`, `vfsigd-dyn`, `vfexit`, `vfkill` 0 of 40 and 0; `vfsig-term` 20 of 20 on both
+  arms (the test's status, 143). `vkill` 0 of 100 per cell and 0 (EPYC 9V74, 7763); `exit_faulting` `fpe` and `ill` at 20 and 200 ms, client
+  and DynamoRIO alone, 0 of 400 per cell and 0 (EPYC 9V74); the `kh` cells (30 cells, 20 runs, Xeon 6975P-C) 0 and 0.
+- *Stress set* (0 bad on both arms): signal stress 130 per job, 390 per arm (EPYC 9V74 twice, Xeon 6975P-C), `regc` 50 per kind (Xeon 6975P-C), `regd` 50 per kind (EPYC 9V45), short loop 400
+  (Xeon 6975P-C), traces on 40 per cell (Xeon 6975P-C), duckdb 30 (EPYC 9V45); the vfork, exec, spawn and sigchld ctests 172 cases x10, the
+  signal ctests 89 cases x10 and the exit-status ctests 30 x20: 0 failed. Work per second of wall time, one job (Xeon 6975P-C, 40
+  runs): `regstress sig jit` 3325 to 3368 signals and 1242 to 1239 iterations, jit 828 to 828 iterations, DynamoRIO alone 5580 to 5523
+  signals and 1175 to 1188 iterations, short loop 8765 to 8723 signals. `bench/ab.sh 6` (Xeon 6975P-C) medians: duckdb compute 0.81 to
+  0.80 s, varied 7.28 to 7.27 s, Java 8.01 to 8.07 s, Node 2.94 to 2.91 s, every digest equal native's (the job's exit status is `ab.sh`'s
+  last test, not a failure of a run; every run had rc 0).
+- *DynamoRIO's suite* (run 48075755861, release and debug, EPYC 9V45 x2, Xeon 8573C, EPYC 7763): nothing fails only on the new side beyond
+  known flakes; first-pass failures after rerun on the old pin and the new: 2 and 2, 2 and 4, 8 and 8, 8 and 8. One-sided repeats of 20:
+  `client.attach_test` 0 and 1, 5 and 5; `client.detach_test` 2 and 1; `linux.signal_pre_syscall` 2 and 2, 4 and 3;
+  `tool.drcacheoff.synch_attach` 1 and 6; `tool.drcachesim.drstatecmp-delay-simple` 2 and 2; `TLB-threads` and `invariants` 0 and 0.
+- `storm48` was not rerun (no fork change touches it; the known unpaced loss and hangs stand).
 
 **The pin moved on to `99bf2b4e`** (#71) against `f6cb60d5`, interleaved in each job (lab `lab-pin-99bf2b4e`, runs 47839140853 and, for
 the two parts that did not end, 47860031943; Xeon 6975P-C, 6973P-C, 8573C, EPYC 7763, 9V74) **[measured]**, bad of runs, old then new:
@@ -1836,6 +1916,9 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
 - **`client.memory_dump_test`** (debug and release) fails or passes by the build directory's name: the dump's section-name
   hash is keyed on a buffer the maps iterator reuses, so `[vvar]` can take an earlier region's name. Compare base and
   fix built in the same directory name.
+- **`forcewin read-r` trial 0** (ctest `forcewin-read-r`): an `SA_RESTART` pipe read under the staged SIGALRM storm returns EINTR on
+  the first trial in about 1 run in 700, on every arm and before #71 (one of 80 new-pin runs in lab 48075602606, none of 60 ctest runs).
+  Unexplained; the later trials are not affected, so fewer trials would not help.
 
 ## Open items
 
@@ -1869,6 +1952,15 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
     order under a flood (40 to 60% of instances arrive below the highest seen, about 1% natively); the cost per delivery (about 7x
     native); a kernel fault's default action hits the `heap.c:2029` assert in debug builds (unfreed blocks at exit), as init or not;
     a core after one thread `tgkill`s another with a fatal signal lists only the target thread.
+  - *A timed `FUTEX_WAIT` restarts with the app's full timeout* after a handler with `SA_RESTART`, where natively it is
+    -ERESTART_RESTARTBLOCK and returns EINTR. Only a raw futex call with a relative timeout whose wait our handler ends (#72's window,
+    #73's pending app signal, the before-entry path) and whose handler has `SA_RESTART`; glibc retries EINTR, so its users wait the
+    same either way. Unverified: when the before-entry path ends a try we restarted, the frame is built before the app's timeout is put
+    back and can carry our `&restart_timeout` in r10 (the likely cause of one base `sleep-r` that returned 0 after 42 ms in the fork's
+    lab-beforeentry 48006917022; #74 gave the sleeps, poll and epoll no frame). Known, not fixed.
+  - *Fork #75* (a rerouted signal that ends a syscall runs it again; `threads_unmasked` changes only for signals whose state changes) is
+    merged after this pin and goes in the next one; `forcewin read-r` 10 wrong of 6,000 on the base against 0, `lab/eintr/reroute.c` 360 of
+    360 wrong against 0.
   - *An ignored signal still ends a syscall that never restarts* (`epoll_wait`, `poll`, `select`, `nanosleep` beyond
     #35's): natively the kernel drops it. The fix is a fork option, off by default, that leaves app-ignored signals to
     the kernel (moving #38's SIG_IGN handling under it), turned on by the launcher, with an ADR on what clients lose.

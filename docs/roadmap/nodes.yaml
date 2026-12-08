@@ -3232,6 +3232,42 @@ nodes:
   overview: false
   plain: "DynamoRIO keeps its own signals (48, the nudge, the alarms) unblocked in every thread, so a process-wide 48 the app blocks landed on any thread and stayed there, unseen by a sigtimedwait in another. Such instances now go to one list for the process, which sigtimedwait and sigpending read."
 
+- id: "fork-restart-window"
+  title: "Signal in the syscall restart window"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#72", "lhns/dynamorio#74", "branch fix-restart-window", "branch fix-before-entry-restart2", "branch lab-eintrfix", "branch lab-pin-5ecffdb8", "docs/plan.md"]
+  verdict_quote: "`sig_eintr` 11 hangs of 1,200 against 0"
+  headline: "sig_eintr: 11 hangs of 1,200 to 0"
+  depends_on: [fork-process-held]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-07"
+  end: "2026-12-08"
+  folded: []
+  overview: false
+  plain: "A signal the app handles, arriving while DynamoRIO restarts a blocking syscall, ran the handler and returned into the syscall: sigsuspend and pause slept past the signal (about 0.5% of sig_eintr runs) and a nanosleep returned 0 after its full time. The signal now ends the syscall as natively; an SA_RESTART handler no longer makes sigsuspend, pause, sleeps, poll, select or epoll run again."
+
+- id: "fork-eintr-app-restart"
+  title: "App signal decides EINTR restart"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#73", "branch fix-eintr-app-restart2", "branch lab-readrfix", "branch lab-pin-5ecffdb8", "docs/plan.md"]
+  verdict_quote: "`read-r` fix 120/120 with and without the forced-window hook, against base 109 and 108 of 120"
+  headline: "read-r: 109 of 120 to 120 of 120"
+  depends_on: [fork-process-held]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-07"
+  end: "2026-12-08"
+  folded: []
+  overview: false
+  plain: "After the held list (#71), a pipe read whose handler has SA_RESTART could return EINTR when DynamoRIO ended it for a staged signal while an app signal was pending. That signal now decides whether the read restarts, as natively."
+
 - id: "fork-receive-defer"
   title: "Receive-time drop of a held 48"
   track: "fork"
