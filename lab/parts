@@ -1,4 +1,9 @@
-# The restart window forced (DR_FORCE_RESTART_SIG hook): base 99bf2b4e+hook (04de0012) against fix 61aac337+hook (fdd45f0e), forcewin natively too.
-f1 MODES=read-r bash lab/forceab.sh 60 04de0012d9e70e8a9d03d7c0c7705ebe382ac1e5 fdd45f0e6b3f6995258437146b6934e294128455
-f2 MODES=read-r bash lab/forceab.sh 60 04de0012d9e70e8a9d03d7c0c7705ebe382ac1e5 fdd45f0e6b3f6995258437146b6934e294128455
-f3 MODES=read-r bash lab/forceab.sh 60 04de0012d9e70e8a9d03d7c0c7705ebe382ac1e5 fdd45f0e6b3f6995258437146b6934e294128455
+# #74's head: bf4e9997 (#73) against 3b2b588e, restartwin and sig_eintr, plus forcewin read-r (no hook on either).
+b1 bash lab/eintrab.sh 200 bf4e99978d6b45b03473653b03683e771fa9e4b7 3b2b588e39dd7af0a86af815a10467cdc483de34
+b2 bash lab/eintrab.sh 200 bf4e99978d6b45b03473653b03683e771fa9e4b7 3b2b588e39dd7af0a86af815a10467cdc483de34
+b3 bash lab/eintrab.sh 200 bf4e99978d6b45b03473653b03683e771fa9e4b7 3b2b588e39dd7af0a86af815a10467cdc483de34
+b4 bash lab/eintrab.sh 200 bf4e99978d6b45b03473653b03683e771fa9e4b7 3b2b588e39dd7af0a86af815a10467cdc483de34
+b5 bash lab/eintrab.sh 200 bf4e99978d6b45b03473653b03683e771fa9e4b7 3b2b588e39dd7af0a86af815a10467cdc483de34
+b6 bash lab/eintrab.sh 200 bf4e99978d6b45b03473653b03683e771fa9e4b7 3b2b588e39dd7af0a86af815a10467cdc483de34
+r1 MODES=read-r bash lab/forceab.sh 60 bf4e99978d6b45b03473653b03683e771fa9e4b7 3b2b588e39dd7af0a86af815a10467cdc483de34
+r2 MODES=read-r bash lab/forceab.sh 60 bf4e99978d6b45b03473653b03683e771fa9e4b7 3b2b588e39dd7af0a86af815a10467cdc483de34
