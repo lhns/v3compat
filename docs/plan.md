@@ -1916,6 +1916,9 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
 - **`client.memory_dump_test`** (debug and release) fails or passes by the build directory's name: the dump's section-name
   hash is keyed on a buffer the maps iterator reuses, so `[vvar]` can take an earlier region's name. Compare base and
   fix built in the same directory name.
+- **`forcewin read-r` trial 0** (ctest `forcewin-read-r`): an `SA_RESTART` pipe read under the staged SIGALRM storm returns EINTR on
+  the first trial in about 1 run in 700, on every arm and before #71 (one of 80 new-pin runs in lab 48075602606, none of 60 ctest runs).
+  Unexplained; the later trials are not affected, so fewer trials would not help.
 
 ## Open items
 

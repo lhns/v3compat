@@ -512,6 +512,7 @@ foreach(m susp susp-r pause pause-r sleep sleep-r)
 endforeach()
 # An SA_RESTART pipe read against a storm of SIGALRM that every thread blocks (staged instances) returns the byte, not EINTR (#73).
 # forcewin has more modes and a lab hook (DR_FORCE_RESTART_SIG, lab forks only); without the hook this is a storm test.
+# Known: read-r fails on its trial 0 with EINTR about 1 run in 700, on every arm since before #71 (plan.md, Known flakes); 0 of 60 in ctest.
 add_executable(forcewin forcewin.c)
 target_link_libraries(forcewin PRIVATE pthread)
 v3test(forcewin-read-r stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:forcewin> read-r 20)
