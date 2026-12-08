@@ -1342,7 +1342,7 @@ DynamoRIO alone `sig jit` 5746 to 5801 signals; the 1 s short loop 9032 to 9008;
   6975P-C and EPYC 9V45): `vfsig-dyn`, `vfsig-static`, `vfsigd-dyn`, `vfexit`, `vfkill` 0 of 40 and 0; `vfsig-term` 20 of 20 on both
   arms (the test's status, 143). `vkill` 0 of 100 per cell and 0 (EPYC 9V74, 7763); `exit_faulting` `fpe` and `ill` at 20 and 200 ms, client
   and DynamoRIO alone, 0 of 400 per cell and 0 (EPYC 9V74); the `kh` cells (30 cells, 20 runs, Xeon 6975P-C) 0 and 0.
-- *Stress set* (0 bad on both arms): signal stress 130 per job (EPYC 9V74, Xeon 6975P-C, SIGJOB3), `regc` 50 per kind (Xeon 6975P-C), `regd` 50 per kind (EPYC 9V45), short loop 400
+- *Stress set* (0 bad on both arms): signal stress 130 per job, 390 per arm (EPYC 9V74 twice, Xeon 6975P-C), `regc` 50 per kind (Xeon 6975P-C), `regd` 50 per kind (EPYC 9V45), short loop 400
   (Xeon 6975P-C), traces on 40 per cell (Xeon 6975P-C), duckdb 30 (EPYC 9V45); the vfork, exec, spawn and sigchld ctests 172 cases x10, the
   signal ctests 89 cases x10 and the exit-status ctests 30 x20: 0 failed. Work per second of wall time, one job (Xeon 6975P-C, 40
   runs): `regstress sig jit` 3325 to 3368 signals and 1242 to 1239 iterations, jit 828 to 828 iterations, DynamoRIO alone 5580 to 5523
