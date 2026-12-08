@@ -116,6 +116,7 @@ gantt
     Process-wide list for held 48 :fork_process_held, 2026-12-05, 2026-12-05
     Signal in the syscall restart window :fork_restart_window, 2026-12-07, 2026-12-08
     App signal decides EINTR restart :fork_eintr_app_restart, 2026-12-07, 2026-12-08
+    Reroute leaves syscall running :fork_reroute_restart, 2026-12-08, 2026-12-08
     Receive-time drop of a held 48 :fork_receive_defer, 2026-12-05, 2026-12-08
     Kernel holds app-blocked signals :fork_kernel_hold, 2026-12-04, 2026-12-05
     section launch - launcher and exec

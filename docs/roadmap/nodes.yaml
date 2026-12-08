@@ -3268,6 +3268,24 @@ nodes:
   overview: false
   plain: "After the held list (#71), a pipe read whose handler has SA_RESTART could return EINTR when DynamoRIO ended it for a staged signal while an app signal was pending. That signal now decides whether the read restarts, as natively."
 
+- id: "fork-reroute-restart"
+  title: "Reroute leaves syscall running"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#75", "branch fix-reroute-restart", "branch lab-eintr0", "branch lab-pin-177684b4", "docs/plan.md"]
+  verdict_quote: "the client 8 of 9,000 wrong then 0 of 9,000"
+  headline: "read-r trial 0: 23 of 18,000 to 0"
+  depends_on: [fork-eintr-app-restart]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-08"
+  end: "2026-12-08"
+  folded: []
+  overview: false
+  plain: "A signal the kernel handed to a thread that blocks it, and DynamoRIO passed on to one that does not, ended the first thread's read or accept with EINTR, and a thread starting under a transient signal count made it happen to an SA_RESTART read in about 1 run in 800. The reroute now leaves the syscall running, and the count changes only for signals whose state changes."
+
 - id: "fork-receive-defer"
   title: "Receive-time drop of a held 48"
   track: "fork"
