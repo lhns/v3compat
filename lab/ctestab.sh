@@ -1,7 +1,8 @@
 #!/bin/bash
 # ctestab.sh ROUNDS BASE FIX: the ctest suite built against two fork commits, test by test, base and fix interleaved,
 # ROUNDS times. A test still running at 240 s gets each process's threads (state, wchan, SigPnd, SigBlk) and gdb
-# backtraces with DynamoRIO's symbols before ctest's 300 s kill. RESULT arm: failed runs by test.
+# backtraces with DynamoRIO's symbols before ctest's 300 s kill. TESTS (env) is a regex of test names. RESULT arm: failed
+# runs by test, and runs.
 cd "$(dirname "$0")/.." || exit 1
 grep -m1 "model name" /proc/cpuinfo
 N=$1; shift; declare -A DRD
@@ -25,9 +26,9 @@ dump() {  # dump ARM: every process below the running ctest
   done
 }
 chmod o+x "$HOME"
-tests=$(ctest --test-dir /tmp/base/build -N | sed -n 's/^ *Test *#[0-9]*: //p')
+tests=$(ctest --test-dir /tmp/base/build -N | sed -n 's/^ *Test *#[0-9]*: //p' | grep -E "${TESTS:-.}")
 echo "$(echo "$tests" | wc -l) tests"
-declare -A bad
+declare -A bad runs
 for i in $(seq $N); do for t in $tests; do for a in base fix; do
   ctest --test-dir /tmp/$a/build -R "^$t\$" --timeout 300 --output-on-failure >/tmp/ct.out 2>&1 &
   c=$!; s=0
@@ -35,7 +36,7 @@ for i in $(seq $N); do for t in $tests; do for a in base fix; do
     sleep 1; s=$((s+1))
     [ $s = 240 ] && { echo "== $a $t round $i alive at 240 s"; dump $a; }
   done
-  wait $c; rc=$?
+  wait $c; rc=$?; runs[$a]=$(( ${runs[$a]:-0} + 1 ))
   if [ $rc != 0 ]; then bad[$a]="${bad[$a]} $t"; echo "== $a $t round $i: FAIL"; grep -v '^$' /tmp/ct.out | tail -15; fi
 done; done; done
-for a in base fix; do echo "RESULT $a: failed runs:${bad[$a]:- none}"; done
+for a in base fix; do echo "RESULT $a: ${runs[$a]} runs; failed:${bad[$a]:- none}"; done
