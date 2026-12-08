@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fork pin `177684b4` (lhns/dynamorio#75): a signal the app blocks in one thread but not in another no longer ends that thread's blocking
+  `read` or `accept` with `EINTR` (natively the signal never touches it), and an `SA_RESTART` pipe `read` no longer returns `EINTR` on
+  rare occasions when threads are starting (about 1 run in 800 of a single-trial test).
 - Fork pin `5ecffdb8` (lhns/dynamorio#72 to #74): a signal handled by the app that arrives while DynamoRIO restarts a blocking
   syscall now ends `sigsuspend`, `pause`, a sleep or `poll` as natively (they hung about 1 run in 200, or a sleep returned 0 after its
   full time); an `SA_RESTART` pipe `read` no longer returns `EINTR`; and an `SA_RESTART` handler no longer makes `sigsuspend` or `pause`

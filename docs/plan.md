@@ -1270,6 +1270,26 @@ susp, pause, pause-r, sleep, sleep-r 0 on both (round 1, b9531a8e only, lab-befo
 hangs against 1, pause-r 0 against 1). Suites 48006952707 and 48023518789: the same failures on both sides apart from known flakes
 (`memory_dump_test`, `detach_test`, `coherence`, `signal_pre_syscall`).
 
+**A rerouted signal that ends a syscall runs it again; no transient unmasked count** (fork branch `fix-reroute-restart`,
+[lhns/dynamorio#75](https://github.com/lhns/dynamorio/pull/75), merged as `177684b4`). A pipe `read` whose handler has `SA_RESTART` could
+return EINTR with no app signal involved: `forcewin read-r`, about 1 run in 1,200 on every arm since before #71, always on trial 0
+(the "Known flakes" entry of the previous pin). Two causes, found by a lab-only print branch (`diag-eintr0`, lab-eintr0 48076183415; all 21
+wrong runs of 18,000 showed the same three events). A transient count: an absolute mask change (`sigprocmask` `SIG_SETMASK`,
+`sigsuspend` and its end, a new thread's `signal_swap_mask()`) first counted every blocked signal as unmasked, then counted the new
+mask's back, so a signal blocked before and after looked unmasked to another thread's handler, which reads the count without a lock;
+glibc's `start_thread` sets its mask that way and at trial 0 three threads are starting. The SIGALRM was then taken for a reroute
+instead of being staged for the process (#71), found no thread to go to, and stayed in main's own list. And a wrong result: only a
+staged instance marked the syscall to run again whatever its kind, but a rerouted signal is one this thread blocks too, and natively
+it never touches this thread's syscall, so with a thread genuinely unmasked any read, accept or similar call the signal landed on
+returned EINTR (`test/reroute_eintr.c`). `bdbcd71e`: a reroute marks the syscall as a staged instance does and leaves no restart frame
+on its entry (an app signal pending for this thread still decides, as in #73). `60542420`: `replace_blocked()` changes
+`threads_unmasked` only for the signals whose state changes, under `sigblocked_lock`; the end counts are the same as before, and an
+assert that no count goes below 0 is dropped (in debug `linux.sigaction` with `-no_intercept_all_signals` the app's handler installs
+change the emulated mask, so the counts already drift on base, silently). **[measured]** by lab-eintr0 48079336608 (base `5ecffdb8`
+against the fix parts, 12 jobs interleaved run by run): `forcewin read-r 1` 10 wrong of 6,000 against 0 (native 0), `reroute` 20 trials
+360 of 360 wrong against 0, forcewin susp, susp-r, sleep, sleep-r, read, read-r with 30 trials 0 everywhere. Suites 48079461898 and
+48086941626: the same failures on both sides apart from known flakes.
+
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
 `fix-group-end-park`, `ef6c6001`, not merged). After #33 a thread past the unlocked check of a claimed group end could
 in principle run its locked init after the default action, and a parked thread left its signals unblocked. The branch
@@ -1320,6 +1340,33 @@ bad against 0 (alone and under the client); `sig_chld`, `sig_nested` 6 of 6 agai
 fix (Xeon 6975P-C, 40 runs): client `sig jit` signals 3577 to 3561, iterations 1229 to 1232; `jit` iterations 891 to 880;
 DynamoRIO alone `sig jit` 5746 to 5801 signals; the 1 s short loop 9032 to 9008; `bench/ab.sh 6` medians duckdb compute
 0.81 to 0.805 s, varied 7.24 to 7.61 s (ranges overlap), Java 8.16 to 8.15 s, Node 2.89 to 2.91 s, digests equal native.
+
+**The pin moved on to `177684b4`** (#75) against `5ecffdb8`, interleaved in each job (lab `lab-pin-177684b4`, run 48115035997; suite 48114690457;
+Xeon 6975P-C, 6973P-C, 8573C, 8370C, EPYC 9V74, 7763) **[measured]**, bad of runs, old then new:
+- *`forcewin read-r 1`* (`lab/pinab.sh fw1`, one trial a run, 1,500 runs per cell in each of six jobs: Xeon 6975P-C x4, 6973P-C, EPYC 7763):
+  the client 8 of 9,000 wrong then 0 of 9,000; DynamoRIO alone 15 of 9,000 then 0 of 9,000 (per job, client / alone: 1 / 4, 1 / 3, 0 / 3, 1 / 0, 2 / 5, 3 / 0). Native, one job (Xeon
+  6975P-C): 0 of 3,000. Every failure is the trial-0 EINTR (exit 1). The 23 of 18,000 are the 1 in about 800 that #75 describes.
+- *`reroute_eintr`* (the new test, 20 trials a run, 40 runs per cell in each of three jobs, EPYC 9V74 x2 and Xeon 6975P-C): the client 120 of 120 wrong then 0 of 120;
+  DynamoRIO alone 120 of 120 then 0 of 120; native 0 of 240.
+- *`sig_eintr` alone* (200 runs per cell in each of three jobs, Xeon 6975P-C x2 and EPYC 7763): 0 of 600 on both pins, client and DynamoRIO alone (#72's hang is already gone from the old pin).
+- *Cells of the last pin* (Xeon 6975P-C, EPYC 9V74): `restartwin` susp, susp-r, pause, pause-r, sleep, sleep-r (20 runs, client and alone) and `forcewin read-r` with 30
+  trials (40 runs): 0 and 0. `join_wait`, `held_intr` read and accept, `wait_intr` plain and restart, client and alone (20 runs in each of two jobs, EPYC 9V74): 0 of 40 and 0.
+  `suspend_sig` ign, handler and linger 20 of 20 in every arm of two jobs (EPYC 9V74, 7763); `wait` 39 of 40 on the old pin's client arm (one failure, not seen again), 40 of 40 elsewhere.
+- *Exits and vfork* (`exits` 8 runs, EPYC 9V74 and Xeon 6975P-C; `vf` 20 runs, EPYC 7763 and Xeon 6975P-C): `churn`, `churnd`, `sigchld`, `sigchldflags`, `siglate`, `signested`,
+  `sigrestart`, `spawn`, `suspendsig`, `vfsig`, `vfexit`, `vfsig-dyn`, `vfsig-static`, `vfsigd-dyn`, `vfkill` 0 and 0; `te64`, `tenproc` and `vfsig-term` end with the
+  test's status on both pins (all runs, as before). `vkill` 50 per cell (Xeon 8573C), `exit_faulting` 400 per cell (client and alone, Xeon 6975P-C), the `kh` cells (30 cells, 20 runs, Xeon 6975P-C): 0 and 0.
+- *Stress set* (0 bad on both pins): signal stress 130 per job, 390 per pin (Xeon 6975P-C x2, EPYC 9V74), `regc` and `regd` 50 per kind (EPYC 9V74), short loop 400 (Xeon 8370C), traces on 40 per
+  cell (Xeon 6975P-C), duckdb 30 (EPYC 7763). Work per second of wall time, one job (EPYC 9V74, 40 runs): `regstress sig jit` signals 1425 to 1385 and iterations 1658 to 1669,
+  `jit` iterations 1000 to 1019, DynamoRIO alone 2522 to 2578 signals and 2714 to 2694 iterations, short loop 7492 to 7505 signals; the signal stress jobs' own rates (130 runs): 3048 to 3082,
+  1459 to 1465, 3276 to 3312 signals. No benchmark job (`bench/ab.sh`) this time: the change touches signal bookkeeping only.
+- *New ctests* (`lab/newtests.sh`, 20 runs per case in each of three jobs, Xeon 6975P-C x2 and EPYC 7763): `reroute-eintr` and `reroute-eintr-native` 0 of 60 failed each; the 20
+  cases of `restartwin`, `forcewin`, `reroute` 0 of 1,200. The other ctest groups (Xeon 6975P-C, EPYC 7763): vfork, exec, spawn and sigchld 172 cases x10, one failure, `vfork-group-end` 1 of 10;
+  signal and sync 91 cases x10 and exit-status 30 cases x20: 0 failed. `vfork-group-end` is not the new pin's: 5 rounds a run, old pin 2 of 60 and new pin 0 of 60 (lab-pin-177684b4-vge,
+  run 48145430377, Xeon 6975P-C x3 and EPYC 7763, interleaved), native 0 of 60; listed under Known flakes.
+- *DynamoRIO's suite* (run 48114690457, release and debug, a and b, all four on EPYC 7763): nothing fails only on the new side beyond known flakes; first-pass failures after rerun, old pin and
+  new: release a 9 and 9, release b 11 and 9, debug a 2 and 2, debug b 2 and 3. One-sided repeats of 20 (old, new): `client.attach_test` 4 and 3, 5 and 2; `linux.signal_pre_syscall` 8 and 7;
+  `tool.drcacheoff.synch_attach` 1 and 2; `tool.drcachesim.instr-only-trace` 1 and 2; `tool.drcachesim.threads-with-config-file` 0 and 1; `security-common.decode-bad-stack_FLAKY` 10 and 13, 14 and 8;
+  `tool.drcachesim.windows-simple` 14 and 12; `coherence`, `detach_signal`, `builtin-prefetch-basic-counts` 0 and 0.
 
 **The pin moved on to `5ecffdb8`** (#72 to #74) against `99bf2b4e`, interleaved in each job (lab `lab-pin-5ecffdb8`, run 48075602606; suite
 48075755861; Xeon 6975P-C, 8370C, EPYC 9V74, 7763, 9V45) **[measured]**, bad of runs, old then new:
@@ -1916,9 +1963,8 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
 - **`client.memory_dump_test`** (debug and release) fails or passes by the build directory's name: the dump's section-name
   hash is keyed on a buffer the maps iterator reuses, so `[vvar]` can take an earlier region's name. Compare base and
   fix built in the same directory name.
-- **`forcewin read-r` trial 0** (ctest `forcewin-read-r`): an `SA_RESTART` pipe read under the staged SIGALRM storm returns EINTR on
-  the first trial in about 1 run in 700, on every arm and before #71 (one of 80 new-pin runs in lab 48075602606, none of 60 ctest runs).
-  Unexplained; the later trials are not affected, so fewer trials would not help.
+- **`vfork-group-end`** (ctest, 5 rounds of 6 cases): fails about 1 run in 30 on the client, on the pin before #75 as well (old pin 2 of 60, new pin 1 of 10 in ctest and 0 of 60 in the
+  lab, run 48145430377), native 0 of 60. Unexplained.
 
 ## Open items
 
@@ -1958,9 +2004,6 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
     same either way. Unverified: when the before-entry path ends a try we restarted, the frame is built before the app's timeout is put
     back and can carry our `&restart_timeout` in r10 (the likely cause of one base `sleep-r` that returned 0 after 42 ms in the fork's
     lab-beforeentry 48006917022; #74 gave the sleeps, poll and epoll no frame). Known, not fixed.
-  - *Fork #75* (a rerouted signal that ends a syscall runs it again; `threads_unmasked` changes only for signals whose state changes) is
-    merged after this pin and goes in the next one; `forcewin read-r` 10 wrong of 6,000 on the base against 0, `lab/eintr/reroute.c` 360 of
-    360 wrong against 0.
   - *An ignored signal still ends a syscall that never restarts* (`epoll_wait`, `poll`, `select`, `nanosleep` beyond
     #35's): natively the kernel drops it. The fix is a fork option, off by default, that leaves app-ignored signals to
     the kernel (moving #38's SIG_IGN handling under it), turned on by the launcher, with an ADR on what clients lose.
