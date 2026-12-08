@@ -1,11 +1,11 @@
-# vfork-group-end at scale on the pin (lab-vge-diag).
-vge1 bash lab/vge.sh 100
-vge2 bash lab/vge.sh 100
-vge3 bash lab/vge.sh 100
-vge4 bash lab/vge.sh 100
-vge5 bash lab/vge.sh 100
-vge6 bash lab/vge.sh 100
-vge7 bash lab/vge.sh 100
-vge8 bash lab/vge.sh 100
-vge9 bash lab/vge.sh 100
-vge10 bash lab/vge.sh 100
+# vfork-group-end at scale, fork diag-vge-marker (lab-vge-diag).
+vgem1 bash lab/vge.sh 100 client
+vgem2 bash lab/vge.sh 100 client
+vgem3 bash lab/vge.sh 100 client
+vgem4 bash lab/vge.sh 100 client
+vgem5 bash lab/vge.sh 100 client
+vgem6 bash lab/vge.sh 100 client
+vgem7 bash lab/vge.sh 100 client
+vgem8 bash lab/vge.sh 100 client
+vgem9 bash lab/vge.sh 100 client
+vgem10 bash lab/vge.sh 100 client

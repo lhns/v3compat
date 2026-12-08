@@ -4,7 +4,9 @@
 # running 2 s after its process ended gets a dump of every thread (kernel and DynamoRIO stack) before the kill.
 grep -m1 "model name" /proc/cpuinfo
 ulimit -c 0
-RUN="build/inst/bin/v3compat-run"; T=build/test/group_end; N=$1
+RUN="build/inst/bin/v3compat-run"; T=build/test/group_end; N=$1; ARMS=${2:-client native}
+export DR_DEBUG=$HOME/.cache/v3compat/dr-$(grep -o '[0-9a-f]\{40\}' cmake/FetchDynamoRIO.cmake | head -1)/lib64/release/libdynamorio.so.debug
+ls -l "$DR_DEBUG"
 mkdir -p lab-out/bad
 dump() { # dump FILE: every group_end process
   for p in $(pgrep -x group_end); do
@@ -15,13 +17,13 @@ dump() { # dump FILE: every group_end process
       grep -E '^(State|Sig|Shd)' $t/status | tr '\n' ' '; echo
       sudo cat $t/stack
     done
-    sudo python3 lab/procdump.py $p
+    sudo DR_DEBUG="$DR_DEBUG" python3 lab/procdump.py $p
   done > "$1" 2>&1
 }
-declare -A bad cases
-for w in client native; do bad[$w]=0; done
+declare -A bad cases mark
+for w in $ARMS; do bad[$w]=0; mark[$w]=0; done
 for i in $(seq $((N * 5))); do
-  for w in client native; do
+  for w in $ARMS; do
     [ $w = client ] && pre="$RUN" || pre=env
     for c in "post segv 3" "post abrt 3" "post ill 3" "pre segv 139" "pre abrt 134" "pre ill 132"; do
       set -- $c; k="$w.$1.$2"; cases[$k]=$(( ${cases[$k]:-0} + 1 ))
@@ -31,6 +33,7 @@ for i in $(seq $((N * 5))); do
       what=""
       if kill -0 $pid 2>/dev/null; then dump lab-out/bad/$k.$i.hang.txt; what="hang"; pkill -9 -x group_end; kill -9 $pid; fi
       wait $pid; rc=$?
+      grep -q "@@VGE" lab-out/e.txt && { mark[$w]=$((mark[$w] + 1)); echo "$k round $i" >> lab-out/marks.txt; }
       [ -z "$what" ] && [ $rc != "$3" ] && what="rc=$rc"
       wt=0; while pgrep -x group_end >/dev/null && [ $wt -lt 20 ]; do sleep 0.1; wt=$((wt + 1)); done
       if pgrep -x group_end >/dev/null; then
@@ -44,8 +47,8 @@ for i in $(seq $((N * 5))); do
     done
   done
 done
-for w in client native; do
-  echo "RESULT vge-$w: ${bad[$w]} bad cases in $((N * 5)) rounds ($N ctest runs, $((N * 30)) cases)"
+for w in $ARMS; do
+  echo "RESULT vge-$w: ${bad[$w]} bad cases in $((N * 5)) rounds ($N ctest runs, $((N * 30)) cases); @@VGE in ${mark[$w]} cases"
 done
 [ -f lab-out/bad/list.txt ] && awk '{print $1, $5, $6}' lab-out/bad/list.txt | sort | uniq -c | sed 's/^/RESULT  /'
 exit 0
