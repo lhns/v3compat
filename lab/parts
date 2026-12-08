@@ -1,7 +1,4 @@
-# The restart window: base 99bf2b4e against fix-restart-window (a55b7a80), interleaved: sig_eintr and restartwin, 200 rounds per job.
-w1 bash lab/eintrab.sh 200 99bf2b4e71840e90f051a8e5609e1bbb98598db8 a55b7a8065fa548b1de3bf079316f3f609a76d6d
-w2 bash lab/eintrab.sh 200 99bf2b4e71840e90f051a8e5609e1bbb98598db8 a55b7a8065fa548b1de3bf079316f3f609a76d6d
-w3 bash lab/eintrab.sh 200 99bf2b4e71840e90f051a8e5609e1bbb98598db8 a55b7a8065fa548b1de3bf079316f3f609a76d6d
-w4 bash lab/eintrab.sh 200 99bf2b4e71840e90f051a8e5609e1bbb98598db8 a55b7a8065fa548b1de3bf079316f3f609a76d6d
-w5 bash lab/eintrab.sh 200 99bf2b4e71840e90f051a8e5609e1bbb98598db8 a55b7a8065fa548b1de3bf079316f3f609a76d6d
-w6 bash lab/eintrab.sh 200 99bf2b4e71840e90f051a8e5609e1bbb98598db8 a55b7a8065fa548b1de3bf079316f3f609a76d6d
+# The restart window forced (DR_FORCE_RESTART_SIG hook): base 99bf2b4e+hook against fix a55b7a80+hook, forcewin natively too.
+f1 bash lab/forceab.sh 20 b9f918506f9781f5dd70051841b751446c243472 debd15a87374763a174ce69abfb8df39180a8d9e
+f2 bash lab/forceab.sh 20 b9f918506f9781f5dd70051841b751446c243472 debd15a87374763a174ce69abfb8df39180a8d9e
+f3 bash lab/forceab.sh 20 b9f918506f9781f5dd70051841b751446c243472 debd15a87374763a174ce69abfb8df39180a8d9e
