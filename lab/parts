@@ -1,17 +1,5 @@
-# One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
-# /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-ab bash bench/ab.sh 6
-duck bash lab/stress.sh duck 240
-siga bash lab/stress.sh sig 434
-sigb bash lab/stress.sh sig 433
-sigc bash lab/stress.sh sig 433
-regc bash lab/stress.sh regc 340
-regd bash lab/stress.sh regd 340
-shorta bash lab/stress.sh short 1500
-shortb bash lab/stress.sh short 1500
-shortc bash lab/stress.sh short 1500
-vkill bash lab/stress.sh vkill 100
-# The javac crash under any client (plan, Open items): uncomment on a lab branch.
-# javac bash lab/javac.sh 8
-# vfork_exit and a lost SIGCHLD, base (origin/main) against this branch, EPYC 7763 only: over-launch, most runners skip.
-# ab-vfx bash lab/vfxab.sh 500
+# ctest A/B: base 177684b4 against the thread-directed tag (fix-thread-directed-queue), every test, 3 rounds, interleaved; a test alive at 240 s is dumped.
+c1 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 96beeb67d6884d9bb8b6844fcbcf8b4d95eda3e2
+c2 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 96beeb67d6884d9bb8b6844fcbcf8b4d95eda3e2
+c3 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 96beeb67d6884d9bb8b6844fcbcf8b4d95eda3e2
+c4 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 96beeb67d6884d9bb8b6844fcbcf8b4d95eda3e2
