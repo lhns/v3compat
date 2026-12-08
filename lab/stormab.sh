@@ -3,7 +3,8 @@
 # interleaved. Cells (CELLS env, default all): cl-timed, cl-unpaced (the client), dr-timed, dr-unpaced (DynamoRIO
 # alone). timed: main joins for 2 s under the flood (natively 2 s); unpaced: 300 joins. Each run is killed at 60 s.
 # Also lab/defer/hold48.c (cl-spin, dr-spin: a thread blocks 48 after a flood and spins while main exits; cl-pile,
-# dr-pile: a thread blocking 48 flooded with thread-directed 48s for 3 s, for the memory bound).
+# dr-pile: a thread blocking 48 flooded with thread-directed 48s for 3 s, for the memory bound; pilelim: the same under
+# RLIMIT_SIGPENDING 1000).
 # RESULT arm cell: runs under 20 s, 20-60 s (with their lengths), killed at 60 s; other failures by status; peak memory
 # (VmHWM, MB) median and max; loss. RESULT arm cell sites: lab fork counters of each run's busiest thread, summed
 # (bp: blocks, bpu: unblocks by draining, bpr: releases, bpx: releases skipped, bpm: sigreturn-mask releases,
@@ -26,7 +27,7 @@ mx() { tr ' ' '\n' | grep . | sort -n | tail -1; }
 T0=$SECONDS; CELLS=${CELLS:-cl-timed,cl-unpaced,dr-timed,dr-unpaced}
 for i in $(seq $N); do [ $((SECONDS - T0)) -gt ${TMAX:-14400} ] && { echo "== stopped after round $((i-1))"; break; }
 for a in $ARMS; do for cell in ${CELLS//,/ }; do
-  case ${cell#*-} in unpaced) p="/tmp/storm 48";; timed) p="/tmp/storm 48 unpaced 2";; spin) p="/tmp/hold48 spin";; pile) p="/tmp/hold48 pile";; esac
+  case ${cell#*-} in unpaced) p="/tmp/storm 48";; timed) p="/tmp/storm 48 unpaced 2";; spin) p="/tmp/hold48 spin";; pile) p="/tmp/hold48 pile";; pilelim) p="prlimit --sigpending=1000 /tmp/hold48 pile";; esac
   if [ ${cell%%-*} = cl ]; then cmd="${CL[$a]} $p"; else cmd="${DR[$a]} $p"; fi
   k="$a $cell"; cnt[$k]=$(( ${cnt[$k]:-0} + 1 ))
   t0=$(date +%s%N); $cmd >/tmp/o.txt 2>/tmp/e.txt </dev/null &
