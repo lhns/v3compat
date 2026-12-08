@@ -27,5 +27,5 @@ echo "seconds $((SECONDS - start))"
 for a in $arms; do
   echo "RESULT $a $M: ${ok[$a]:-0}/$N ok, hangs ${hang[$a]:-0}, wrong ${wrong[$a]:-0}"
 done
-[ -f /tmp/diag-all ] && awk '{print $1, "reason", $8}' /tmp/diag-all | sort | uniq -c | sed 's/^/RESULT diag /'
+[ -f /tmp/diag-all ] && cp /tmp/diag-all lab-out/ ; [ -f /tmp/diag-all ] && awk '{print $1, "reason", $10}' /tmp/diag-all | sort | uniq -c | sed 's/^/RESULT diag /'
 true
