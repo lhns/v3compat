@@ -1,9 +1,9 @@
 #!/bin/bash
 # vge.sh RUNS: test/vfork_group_end.sh's cases (5 rounds of 6 = one ctest run), RUNS ctest runs under the client and
-# natively, interleaved per round. Each bad case keeps its stdout, stderr (TE_STAMP) and status; a group_end left
+# natively, interleaved per round. Each bad case keeps its stdout, stderr (TE_STAMP with VGE_STAMP=1) and status; a group_end left
 # running 2 s after its process ended gets a dump of every thread (kernel and DynamoRIO stack) before the kill.
 grep -m1 "model name" /proc/cpuinfo
-ulimit -c 0
+ulimit -c 0; sudo sysctl -q kernel.core_pattern=core
 RUN="build/inst/bin/v3compat-run"; T=build/test/group_end; N=$1; ARMS=${2:-client native}
 export DR_DEBUG=$HOME/.cache/v3compat/dr-$(grep -o '[0-9a-f]\{40\}' cmake/FetchDynamoRIO.cmake | head -1)/lib64/release/libdynamorio.so.debug
 ls -l "$DR_DEBUG"
@@ -17,17 +17,18 @@ dump() { # dump FILE: every group_end process
       grep -E '^(State|Sig|Shd)' $t/status | tr '\n' ' '; echo
       sudo cat $t/stack
     done
-    sudo DR_DEBUG="$DR_DEBUG" python3 lab/procdump.py $p
+    d=$DR_DEBUG; [ "$w" = base ] && d=$(ls $HOME/.cache/v3compat/dr-177684b4*/lib64/release/libdynamorio.so.debug | head -1)
+    sudo DR_DEBUG="$d" python3 lab/procdump.py $p
   done > "$1" 2>&1
 }
 declare -A bad cases mark
 for w in $ARMS; do bad[$w]=0; mark[$w]=0; done
 for i in $(seq $((N * 5))); do
   for w in $ARMS; do
-    [ $w = client ] && pre="$RUN" || pre=env
+    case $w in client|fix) pre="$RUN"; T=build/test/group_end;; base) pre=/tmp/base/build/inst/bin/v3compat-run; T=/tmp/base/build/test/group_end;; *) pre=env; T=build/test/group_end;; esac
     for c in "post segv 3" "post abrt 3" "post ill 3" "pre segv 139" "pre abrt 134" "pre ill 132"; do
       set -- $c; k="$w.$1.$2"; cases[$k]=$(( ${cases[$k]:-0} + 1 ))
-      TE_STAMP=1 TE_POSTMS=20 $pre -- "$T" 64 300 "$1" "$2" vfork >lab-out/o.txt 2>lab-out/e.txt &
+      env ${VGE_STAMP:+TE_STAMP=1} TE_POSTMS=20 $pre -- "$T" 64 300 "$1" "$2" vfork >lab-out/o.txt 2>lab-out/e.txt &
       pid=$!; t=0
       while kill -0 $pid 2>/dev/null && [ $t -lt 300 ]; do sleep 0.2; t=$((t + 1)); done
       what=""

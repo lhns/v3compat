@@ -1,11 +1,13 @@
-# vfork-group-end at scale, fork diag-vge-marker (lab-vge-diag).
-vgem1 bash lab/vge.sh 100 client
-vgem2 bash lab/vge.sh 100 client
-vgem3 bash lab/vge.sh 100 client
-vgem4 bash lab/vge.sh 100 client
-vgem5 bash lab/vge.sh 100 client
-vgem6 bash lab/vge.sh 100 client
-vgem7 bash lab/vge.sh 100 client
-vgem8 bash lab/vge.sh 100 client
-vgem9 bash lab/vge.sh 100 client
-vgem10 bash lab/vge.sh 100 client
+# vfork-group-end: base (origin/main, fork 177684b4) against fork fix-group-end-initlock, native alongside, interleaved per round.
+abvge1 bash lab/vge.sh 85 "base fix native"
+abvge2 bash lab/vge.sh 85 "base fix native"
+abvge3 bash lab/vge.sh 85 "base fix native"
+abvge4 bash lab/vge.sh 85 "base fix native"
+abvge5 bash lab/vge.sh 85 "base fix native"
+abvge6 bash lab/vge.sh 85 "base fix native"
+abvge7 bash lab/vge.sh 85 "base fix native"
+abvge8 bash lab/vge.sh 85 "base fix native"
+abvge9 bash lab/vge.sh 85 "base fix native"
+abvge10 bash lab/vge.sh 85 "base fix native"
+abvge11 bash lab/vge.sh 85 "base fix native"
+abvge12 bash lab/vge.sh 85 "base fix native"
