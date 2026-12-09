@@ -1,4 +1,4 @@
-# diag-heapfix c9d4cec (heap_create_unit and the global heap's new units made with no lock held; c), with -heap_commit_increment 256K (o), base diag-holdtime f3bc715 (b), native (n). abt traced (lag) 64/20 and 128/10, abu statuses 128/10 (lab-heapfix)
+# diag-heapfix bf9a190 (heap_create_unit and the global heap's new units made with no lock held; c), with -heap_commit_increment 256K (o), base diag-holdtime f3bc715 (b), native (n). abt traced (lag) 64/20 and 128/10, abu statuses 128/10 (lab-heapfix)
 abt1 OPTS='-heap_commit_increment 256K' bash lab/exitstall.sh 600 'b20 c20 o20 n20 b10x128 c10x128 o10x128 n10x128'
 abt2 OPTS='-heap_commit_increment 256K' bash lab/exitstall.sh 600 'b20 c20 o20 n20 b10x128 c10x128 o10x128 n10x128'
 abt3 OPTS='-heap_commit_increment 256K' bash lab/exitstall.sh 600 'b20 c20 o20 n20 b10x128 c10x128 o10x128 n10x128'
