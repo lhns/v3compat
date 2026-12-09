@@ -1,13 +1,11 @@
-# vfork-group-end: base (origin/main, fork 177684b4) against fork fix-group-end-initlock, native alongside, interleaved per round.
-abvge1 bash lab/vge.sh 85 "base fix native"
-abvge2 bash lab/vge.sh 85 "base fix native"
-abvge3 bash lab/vge.sh 85 "base fix native"
-abvge4 bash lab/vge.sh 85 "base fix native"
-abvge5 bash lab/vge.sh 85 "base fix native"
-abvge6 bash lab/vge.sh 85 "base fix native"
-abvge7 bash lab/vge.sh 85 "base fix native"
-abvge8 bash lab/vge.sh 85 "base fix native"
-abvge9 bash lab/vge.sh 85 "base fix native"
-abvge10 bash lab/vge.sh 85 "base fix native"
-abvge11 bash lab/vge.sh 85 "base fix native"
-abvge12 bash lab/vge.sh 85 "base fix native"
+# vfork-group-end: who holds thread_initexit_lock (fork diag-vge-owner).
+vgeo1 VGE_STAMP=1 bash lab/vge.sh 100 client
+vgeo2 VGE_STAMP=1 bash lab/vge.sh 100 client
+vgeo3 VGE_STAMP=1 bash lab/vge.sh 100 client
+vgeo4 VGE_STAMP=1 bash lab/vge.sh 100 client
+vgeo5 VGE_STAMP=1 bash lab/vge.sh 100 client
+vgeo6 VGE_STAMP=1 bash lab/vge.sh 100 client
+vgeo7 VGE_STAMP=1 bash lab/vge.sh 100 client
+vgeo8 VGE_STAMP=1 bash lab/vge.sh 100 client
+vgeo9 VGE_STAMP=1 bash lab/vge.sh 100 client
+vgeo10 VGE_STAMP=1 bash lab/vge.sh 100 client

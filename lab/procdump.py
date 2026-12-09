@@ -44,6 +44,36 @@ def sym(a, code=True):
             return f'{name}+{va:#x} ' + ' < '.join(r[k] + ' ' + r[k + 1].split('/')[-1] for k in range(0, len(r) - 1, 2))
     return None
 mem = open(f'/proc/{pid}/mem', 'rb')
+def ring():
+    # Lab only (fork diag-vge-owner): the last takes and releases of thread_initexit_lock.
+    dbg = os.environ.get('DR_DEBUG')
+    dr = [x for x in libs if x[3].endswith('/libdynamorio.so')]
+    if not dbg or not dr:
+        return
+    nmsym(dbg, 0)
+    addr = {n: a for a, n in nms[dbg]}
+    if 'vge_ring' not in addr:
+        return
+    def rt(va):
+        lib = dr[0][3]
+        for o, v, fs in load_segs(lib):
+            if v <= va < v + fs:
+                fo = va - v + o
+                for b, e, off, _, _ in dr:
+                    if off <= fo < off + (e - b):
+                        return b + fo - off
+        return None
+    names = {1: 'locked', 2: 'trylock', 3: 'unlock', 4: 'handover', 5: 'takeover', 6: 'wait', 7: 'locked<'}
+    try:
+        mem.seek(rt(addr['vge_idx'])); idx = struct.unpack('<i', mem.read(4))[0]
+        mem.seek(rt(addr['vge_ring'])); data = mem.read(128 * 24)
+    except (OSError, TypeError) as e:
+        print(f'ring: {e}'); return
+    evs = sorted((e for e in struct.iter_unpack('<iiiiQ', data) if e[0] or e[3]), key=lambda e: e[0])
+    print(f'== thread_initexit_lock ring, idx {idx}, last {min(len(evs), 60)}:')
+    for seq, tid, p, op, pc in evs[-60:]:
+        print(f'   {seq} tid {tid} pid {p} {names.get(op, op)} {sym(pc) or hex(pc)}')
+ring()
 for tid in sorted(subprocess.run(['ls', f'/proc/{pid}/task'], capture_output=True, text=True).stdout.split(), key=int):
     t = f'/proc/{pid}/task/{tid}'
     try:
