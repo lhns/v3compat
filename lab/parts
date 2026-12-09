@@ -1,4 +1,4 @@
-# The stress set on the thread-directed tag (fix-thread-directed-queue): signal stress, exits, regd.
+# The stress set on C (fix-bp48-block aed9148e): signal stress, exits, regd, regc.
 siga bash lab/stress.sh sig 434
 sigb bash lab/stress.sh sig 433
 sigc bash lab/stress.sh sig 433
