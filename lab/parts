@@ -1,3 +1,6 @@
-# hold48 mask/jmp hang dumps: native, then base 177684b4 and C+D (lab-bp48cd), DR alone and the client.
-m1 bash lab/holddump.sh mask 177684b4733dc153e2c98b4563f864a7150fe9df 2a8605e7d8cbe7cf49ae975de4476621a66c8544
-j1 bash lab/holddump.sh jmp 177684b4733dc153e2c98b4563f864a7150fe9df 2a8605e7d8cbe7cf49ae975de4476621a66c8544
+# hold48 mask/jmp with a bursty sender: counts (stormab) and hang dumps (holddump), base, C, C+D.
+h1 CELLS=cl-mask,dr-mask,cl-jmp,dr-jmp bash lab/stormab.sh 10 native=- base=177684b4733dc153e2c98b4563f864a7150fe9df C=0cbb9c049e17af893b30a829aacf59134ad2cef0 CD=2a8605e7d8cbe7cf49ae975de4476621a66c8544
+h2 CELLS=cl-mask,dr-mask,cl-jmp,dr-jmp bash lab/stormab.sh 10 native=- base=177684b4733dc153e2c98b4563f864a7150fe9df C=0cbb9c049e17af893b30a829aacf59134ad2cef0 CD=2a8605e7d8cbe7cf49ae975de4476621a66c8544
+h3 CELLS=cl-mask,dr-mask,cl-jmp,dr-jmp bash lab/stormab.sh 10 native=- base=177684b4733dc153e2c98b4563f864a7150fe9df C=0cbb9c049e17af893b30a829aacf59134ad2cef0 CD=2a8605e7d8cbe7cf49ae975de4476621a66c8544
+m1 bash lab/holddump.sh mask 177684b4733dc153e2c98b4563f864a7150fe9df 0cbb9c049e17af893b30a829aacf59134ad2cef0
+j1 bash lab/holddump.sh jmp 177684b4733dc153e2c98b4563f864a7150fe9df 0cbb9c049e17af893b30a829aacf59134ad2cef0

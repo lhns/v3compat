@@ -1,5 +1,5 @@
 /* hold48 MODE: the app's signal 48 (DynamoRIO's suspend signal) sent to one thread, S, as fast as possible.
- *   mask, jmp: S's handler counts the flood; at 5000 it leaves with 48 blocked, by its sigreturn's mask (mask) or
+ *   mask, jmp: S's handler counts the flood (bursts of 2000, 20 ms apart); at 5000 it leaves with 48 blocked, by its sigreturn's mask (mask) or
  *         by siglongjmp to a mask that blocks it (jmp).  The sender stops 200 ms later; S spins in pure compute
  *         with the rest pending, and main exits the process, which must suspend S.  Natively exits at once.
  *   pile: S blocks 48 from the start and sleeps; a sender floods it for 3 s (natively the kernel queues up to
@@ -57,13 +57,14 @@ static void *pile_s(void *a) {
     while (!stop) usleep(1000);
     return 0;
 }
-static int sent;
+static int sent, burst;
 static void *sender(void *a) {
     (void)a;
     while (!stop) {
         union sigval v = {.sival_int = sent};
         if (pthread_sigqueue(s_thr, 48, v) == 0) sent++;
         else sched_yield();
+        if (burst && sent % 2000 == 0) usleep(20000);
     }
     return 0;
 }
@@ -71,6 +72,7 @@ int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "mask";
     int pile = !strcmp(mode, "pile");
     jmp = !strcmp(mode, "jmp");
+    burst = !pile; /* bursts of 2000, 20 ms apart: S's backlog passes 256 and drains, so S gets to 5000 */
     struct sigaction sa = {0};
     sa.sa_sigaction = on_sig;
     sa.sa_flags = SA_RESTART | SA_SIGINFO;
