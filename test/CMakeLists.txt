@@ -524,6 +524,31 @@ target_link_libraries(reroute_eintr PRIVATE pthread)
 v3test(reroute-eintr stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:reroute_eintr> 20)
 v3test(reroute-eintr-native stdout-has PASS exit 0 -- $<TARGET_FILE:reroute_eintr> 20)
 set_tests_properties(reroute-eintr reroute-eintr-native PROPERTIES TIMEOUT 120)
+# A thread-directed queued signal (pthread_sigqueue) is never the process's (#77): it stays pending for its thread
+# (reroute-td: 48 is ours, 10 and 35 are held by the kernel), and the tag DR puts in its siginfo never reaches the app (tag-leak).
+add_executable(reroute_td reroute_td.c)
+target_link_libraries(reroute_td PRIVATE pthread)
+add_executable(tag_leak tag_leak.c)
+target_link_libraries(tag_leak PRIVATE pthread)
+foreach(sig 48 10 35)
+  v3test(reroute-td-${sig} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:reroute_td> ${sig})
+  v3test(reroute-td-${sig}-native stdout-has PASS exit 0 -- $<TARGET_FILE:reroute_td> ${sig})
+  set_tests_properties(reroute-td-${sig} reroute-td-${sig}-native PROPERTIES TIMEOUT 60)
+endforeach()
+v3test(tag-leak stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:tag_leak>)
+v3test(tag-leak-native stdout-has PASS exit 0 -- $<TARGET_FILE:tag_leak>)
+set_tests_properties(tag-leak tag-leak-native PROPERTIES TIMEOUT 60)
+# The app's held 48s are capped at RLIMIT_SIGPENDING (#76): a 3 s flood of thread-directed 48s at a thread that blocks it must stay
+# under 256 MB plus 4 KB per allowed signal (1.5-1.9 GB on the old pin), here with the limit at 1,000. The flood variants (mask, jmp)
+# are not registered: on the runners they are killed at 60 s on the old pin and this one (plan.md, "The pin moved on to ef7c4f0f").
+find_program(PRLIMIT prlimit)
+if(PRLIMIT)
+  add_executable(hold48 hold48.c)
+  target_link_libraries(hold48 PRIVATE pthread)
+  v3test(hold48-pile stdout-has PASS exit 0 -- ${PRLIMIT} --sigpending=1000 ${RUN} -- $<TARGET_FILE:hold48> pile)
+  v3test(hold48-pile-native stdout-has PASS exit 0 -- ${PRLIMIT} --sigpending=1000 $<TARGET_FILE:hold48> pile)
+  set_tests_properties(hold48-pile hold48-pile-native PROPERTIES TIMEOUT 60)
+endif()
 # One SIGTERM or SIGINT from another process to a vfork child or to its process group, and SIGKILL to the group:
 # native's status, never 89.
 add_executable(vfork_outside vfork_outside.c)
