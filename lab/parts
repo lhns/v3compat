@@ -1,5 +1,5 @@
-# ctest A/B: base 177684b4 against the thread-directed tag (fix-thread-directed-queue), every test, 3 rounds, interleaved; a test alive at 240 s is dumped.
-c1 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 96beeb67d6884d9bb8b6844fcbcf8b4d95eda3e2
-c2 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 96beeb67d6884d9bb8b6844fcbcf8b4d95eda3e2
-c3 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 96beeb67d6884d9bb8b6844fcbcf8b4d95eda3e2
-c4 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 96beeb67d6884d9bb8b6844fcbcf8b4d95eda3e2
+# ctest A/B: base d1c95393 against C (fix-bp48-block aed9148e), every test, 3 rounds, interleaved; a test alive at 240 s is dumped.
+c1 bash lab/ctestab.sh 3 d1c953938dc49bdd85e6113572a692ea6b098408 aed9148ef2e391a2cd9b02083102b7211526c193
+c2 bash lab/ctestab.sh 3 d1c953938dc49bdd85e6113572a692ea6b098408 aed9148ef2e391a2cd9b02083102b7211526c193
+c3 bash lab/ctestab.sh 3 d1c953938dc49bdd85e6113572a692ea6b098408 aed9148ef2e391a2cd9b02083102b7211526c193
+c4 bash lab/ctestab.sh 3 d1c953938dc49bdd85e6113572a692ea6b098408 aed9148ef2e391a2cd9b02083102b7211526c193
