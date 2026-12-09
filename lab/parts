@@ -1,4 +1,5 @@
-# hblock on C's synch release (37a64a1f) and its counters (diag-c-cnt2 befea125): native, base ef7c4f0f, C, Cd; exit3, exit25, exitinf, flush25.
-h1 CELLS=exit3,exit25,exitinf,flush25 bash lab/hblockab.sh 3 native=- base=ef7c4f0fc24e7ce7368c812a1ae0847fc8c2ff8a C=37a64a1f2bd4884ff87b96de524d80630921414f Cd=befea12535e74972be0e576874ccda3c8fd39a65
-h2 CELLS=exit3,exit25,exitinf,flush25 bash lab/hblockab.sh 3 native=- base=ef7c4f0fc24e7ce7368c812a1ae0847fc8c2ff8a C=37a64a1f2bd4884ff87b96de524d80630921414f Cd=befea12535e74972be0e576874ccda3c8fd39a65
-h3 CELLS=exit3,exit25,exitinf,flush25 bash lab/hblockab.sh 3 native=- base=ef7c4f0fc24e7ce7368c812a1ae0847fc8c2ff8a C=37a64a1f2bd4884ff87b96de524d80630921414f Cd=befea12535e74972be0e576874ccda3c8fd39a65
+# The shipped pins without C: hblock exit/flush and qfill (signal queue full) on 177684b4 and ef7c4f0f against native; qprobe (the kernel at a full queue) natively.
+q1 CELLS=qexit,qflush,exit3,exit25,flush25 bash lab/hblockab.sh 3 native=- old=177684b4733dc153e2c98b4563f864a7150fe9df new=ef7c4f0fc24e7ce7368c812a1ae0847fc8c2ff8a
+q2 CELLS=qexit,qflush,exit3,exit25,flush25 bash lab/hblockab.sh 3 native=- old=177684b4733dc153e2c98b4563f864a7150fe9df new=ef7c4f0fc24e7ce7368c812a1ae0847fc8c2ff8a
+q3 CELLS=qexit,qflush,exit3,exit25,flush25 bash lab/hblockab.sh 3 native=- old=177684b4733dc153e2c98b4563f864a7150fe9df new=ef7c4f0fc24e7ce7368c812a1ae0847fc8c2ff8a
+p1 grep -m1 'model name' /proc/cpuinfo; uname -r; gcc -O2 lab/defer/qprobe.c -o /tmp/qprobe && prlimit --sigpending=1000 /tmp/qprobe | sed 's/^/RESULT /'
