@@ -1306,11 +1306,12 @@ another process using `rt_tgsigqueueinfo` on one of our threads is not tagged an
 **[measured]**:
 - Locally (docker, kernel 6.12, DynamoRIO alone): reroute of 48 (thread A blocks it, B takes it, main sends 50 to A) base wrong 3 of 3,
   right 3 of 3 on the fix; `hold48` mask and jmp (a flood to a thread whose handler leaves with 48 blocked) base never finished, the fix 0.5-0.6 s.
-- On the runners it does not reproduce: lab-tdq 48224348407 (native, base `177684b4` and the fix interleaved; Xeon 6975P-C x4, EPYC 7763 x2;
-  24 and 12 runs per cell and arm) reroute 48, SIGUSR1, SIGRTMIN+1 and `leak` right on every run of both arms, client and DynamoRIO alone, so the
-  ctests here (`reroute-td-*`, `tag-leak`) pass on the old pin as well and guard against a regression only; `hold48` mask and jmp are killed
-  at 60 s on every run of both arms (8-10 GB VmHWM). Only the backpressure change (fork `fix-bp48-block`, not merged) ends them: lab-bp48tc
-  48224173469 killed 30 of 30 on base and on #77 and 0 with it, except `dr-jmp` 2 of 25 on Xeon 6975P-C.
+- On the runners lab-tdq 48224348407 (native, base `177684b4` and the fix interleaved; Xeon 6975P-C x4, EPYC 7763 x2;
+  24 and 12 runs per cell and arm) saw reroute 48, SIGUSR1, SIGRTMIN+1 and `leak` right on every run of both arms, client and DynamoRIO alone; `hold48` mask and jmp were killed
+  at 60 s on every run of both arms (8-10 GB VmHWM). The pin's lab later reproduced the wrong reroute of 48 with the ctest `reroute-td-48` (see "The pin moved on to `ef7c4f0f`":
+  60 of 60 bad on `177684b4`, 0 of 60 on the new pin), so lab-tdq's reroute cell did not exercise it; `reroute-td-10`, `-35` and `tag-leak` pass on both pins and guard against a regression
+  only. The flood is not ended by #77: lab-bp48tc 48224173469 (the backpressure change, fork `fix-bp48-block`, not merged) killed 30 of 30 on base and on #77 and 0 with it,
+  except `dr-jmp` 2 of 25 on Xeon 6975P-C; on `ef7c4f0f` (#76 and #77) the client ended 0 of 8 killed, DynamoRIO alone 4 of 8 bad.
 - Gate: suite-tdq 48224300914 no fix-only failure; ctest A/B lab-tdqct 48224315909 0 of 4 x 1,383 against 1 (`vfork-group-end`); stress lab-tdqst
   48224333425 all 0; confirmation of 7d98e983 lab-tdq2 48274897199, the signal ctests 0 of 324 on both arms.
 
@@ -1389,6 +1390,35 @@ bad against 0 (alone and under the client); `sig_chld`, `sig_nested` 6 of 6 agai
 fix (Xeon 6975P-C, 40 runs): client `sig jit` signals 3577 to 3561, iterations 1229 to 1232; `jit` iterations 891 to 880;
 DynamoRIO alone `sig jit` 5746 to 5801 signals; the 1 s short loop 9032 to 9008; `bench/ab.sh 6` medians duckdb compute
 0.81 to 0.805 s, varied 7.24 to 7.61 s (ranges overlap), Java 8.16 to 8.15 s, Node 2.89 to 2.91 s, digests equal native.
+
+**The pin moved on to `ef7c4f0f`** (#76 and #77) against `177684b4`, interleaved in each job (lab `lab-pin-ef7c4f0f`, run 48357511900; suite 48355717208;
+Xeon 6975P-C, 8573C, 8370C, EPYC 9V74, 9V45, 7763) **[measured]**, bad of runs, old then new:
+- *`reroute_td 48`, `hold48 pile`* (`lab/pinab.sh td`, 20 runs per cell in each of three jobs, EPYC 7763 and Xeon 6975P-C x2; `pile` under `prlimit --sigpending=1000`):
+  `reroute_td 48` the client 60 of 60 bad then 0 of 60, DynamoRIO alone 60 of 60 then 0 of 60 (exit 1 on the old pin in every run; the lab keeps no stdout, so what it printed is not
+  recorded); `pile` the client 57 of 60 then 0 of 60 (one old-pin run killed at 60 s, the rest exit 1), alone 57 of 60 then 0 of 60. `reroute_td 10` and `35` and `tag_leak` 0 of 60 on both
+  pins, client and alone; native 0 of 60 in every cell on both. So the wrong reroute of 48 does reproduce on the runners with this test (lab-tdq, above, did not see it).
+- *The flood* (`hold48 mask` and `jmp`, `lab/pinab.sh flood`, 4 runs per cell, one job, EPYC 9V45; a 60 s limit): the client 8 of 8 killed at 60 s then 0 of 8 (slowest 15.5 s mask,
+  6.1 s jmp); DynamoRIO alone 8 of 8 killed then 4 of 8 bad (mask 1 killed; jmp 2 killed and 1 exit 3 from the test's watchdog); native 0 of 8, 0.4 s. So on the new pin the flood
+  mostly ends under the client and half of the time alone: not killed at 60 s everywhere, and not a ctest while it can hang. **[inferred]** from the cap of #76, which bounds what
+  the stalled thread's lists hold; the lab measured no memory.
+- *`sig_eintr`* (200 runs per cell, Xeon 8573C): 0 of 200 and 0, client and alone. `forcewin read-r 1` (`fw1`, 1,500 runs per cell, Xeon 8370C) 0 of 1,500 and 0, client and alone;
+  `forcewin read-r` with 30 trials (40 runs, EPYC 7763) 0 of 40 and 0; `reroute` (`rr`, 40 runs, Xeon 6975P-C) client, alone and native 0 of 40 and 0. `restartwin` (`rw`, 20 runs, EPYC 7763),
+  the six cells, client and alone: 0 of 20 and 0. `stormp` (20 runs, Xeon 6975P-C and EPYC 9V74): 0 of 40 and 0 on the client; alone 1 of 40 (Xeon, exit 1) then 0.
+- *Held list, exits and vfork* (`held` 20 runs, EPYC 7763 and 9V45; `exits` 8 runs, EPYC 7763 x2; `vf` 20 runs, Xeon 6975P-C and 8573C): `join_wait`, `held_intr` read and accept, `wait_intr` plain and
+  restart, client and alone, 0 of 40 and 0; `churn`, `churnd`, `sigchld`, `sigchldflags`, `siglate`, `signested`, `sigrestart`, `spawn`, `suspendsig`, `vfsig`, `vfexit`, `vfsig-dyn`, `vfsig-static`,
+  `vfsigd-dyn`, `vfkill` 0 and 0; `te64`, `tenproc` and `vfsig-term` end with the test's status on both pins (all runs, as before). `suspend_sig` ign, handler, linger and wait 20 of 20
+  ok in every arm of two jobs (EPYC 9V74, Xeon 6975P-C). `vkill` 50 per cell (EPYC 7763), `exit_faulting` 400 per cell (client and alone, Xeon 6975P-C), the `kh` cells (30 cells, 20 runs, EPYC 7763): 0 and 0.
+- *Stress set* (0 bad on both pins): signal stress 130 per job, 390 per pin (Xeon 6975P-C x2, EPYC 7763), `regc` and `regd` 50 per kind (EPYC 9V74, Xeon 6975P-C), short loop 400
+  (EPYC 9V45), traces on 40 per cell and time 40 per cell (EPYC 9V45), duckdb 30 (EPYC 9V74). Work per second, one job, old to new: signal stress (Xeon 6975P-C, 130 runs) signals 3201
+  to 3172 and 3298 to 3292, iterations 1283 to 1285 and 1268 to 1270; (EPYC 7763) signals 1508 to 1622, iterations 1342 to 1318; short loop (EPYC 9V45, 400 runs) signals 6532 to 6701,
+  iterations 611 to 575. The change touches signal bookkeeping only; no benchmark job.
+- *New ctests* (`lab/newtests.sh`, 20 runs per case in each of three jobs, Xeon 6975P-C x2 and EPYC 9V74): `reroute-td-48`, `-10`, `-35`, `tag-leak`, `hold48-pile` and their `-native` twins 0 of 60
+  failed each, registered. The other ctest groups (Xeon 6975P-C): signal and sync 97 cases x10, vfork, exec, spawn and sigchld 172 cases x10, exit-status 30 cases x20: 0 failed.
+- *DynamoRIO's suite* (run 48355717208, release and debug, a and b; debug a EPYC 9V74, debug b EPYC 7763, release a Xeon 8573C, release b EPYC 9V45): nothing fails only on the new side beyond known flakes;
+  first-pass failures, old pin and new: debug a 3 and 3, debug b 8 and 5, release a 10 and 11, release b 10 and 12; after rerun 2 and 2, 2 and 3, 8 and 8, 9 and 9. The one extra after
+  rerun, `linux.signal_pre_syscall` in debug b, is a known flake (5 and 4 of 20 on repeat). One-sided repeats of 20 (old, new): `client.attach_test` 2 and 0, 1 and 1; `tool.drcachesim.instr-only-trace` 1 and 5;
+  `sample.memval_simple` 3 and 6; `tool.drcacheoff.synch_attach` 3 and 3; `tool.drcachesim.threads-with-config-file` 2 and 0; `client.detach_test` 20 and 20; `api.detach_signal` 0 and 1;
+  `coherence`, `longblock`, `drx_sleep_scale-test`, `schedule_stats_nopreempt` 0 and 0.
 
 **The pin moved on to `177684b4`** (#75) against `5ecffdb8`, interleaved in each job (lab `lab-pin-177684b4`, run 48115035997; suite 48114690457;
 Xeon 6975P-C, 6973P-C, 8573C, 8370C, EPYC 9V74, 7763) **[measured]**, bad of runs, old then new:
@@ -2049,9 +2079,10 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
     a core after one thread `tgkill`s another with a fatal signal lists only the target thread.
   - *A flood of 48s at a thread that leaves its handler with 48 blocked* (`hold48 mask` and `jmp`, `lab/defer/hold48.c`; the sigreturn mask or a `siglongjmp`),
     then main exits the process while that thread spins with the rest pending: natively it ends at once; on the runners it is killed at 60 s (8-10 GB) on the pin
-    before #76 and #77, on #77 and on `ef7c4f0f` (see "The pin moved on to `ef7c4f0f`"), though a local docker run ended in 0.5 s on #77. Only the backpressure change
-    (fork `fix-bp48-block`, not merged; lab-bp48tc 48224173469: 0 of 30 killed, `dr-jmp` 2 of 25) ends it, so the two flood variants are not ctests yet; `hold48 pile`
-    is (`hold48-pile`). #76 bounds the memory, not the stall.
+    before #76 and #77 and on #77 (lab-tdq), though a local docker run ended in 0.5 s on #77. On `ef7c4f0f` (see "The pin moved on to `ef7c4f0f`") the client ended in
+    6 to 16 s on 8 of 8 runs and DynamoRIO alone was bad on 4 of 8 (3 killed at 60 s, one watchdog exit), so the cap of #76 mostly ends it. The backpressure change
+    (fork `fix-bp48-block`, not merged; lab-bp48tc 48224173469: 0 of 30 killed, `dr-jmp` 2 of 25) ended it more fully. The two flood variants are not ctests yet; `hold48 pile`
+    is (`hold48-pile`). #76 bounds the memory; the stall is not gone on DynamoRIO alone.
   - *The cap against small pod limits:* see "The bound's scale" under #76; the wrapper lowering `RLIMIT_SIGPENDING` is recommended, not built.
   - *A sender in another process using `rt_tgsigqueueinfo` on one of our threads* is not tagged (#77) and is taken as process-wide.
   - *A timed `FUTEX_WAIT` restarts with the app's full timeout* after a handler with `SA_RESTART`, where natively it is

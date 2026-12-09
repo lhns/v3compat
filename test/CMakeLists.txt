@@ -540,7 +540,8 @@ v3test(tag-leak-native stdout-has PASS exit 0 -- $<TARGET_FILE:tag_leak>)
 set_tests_properties(tag-leak tag-leak-native PROPERTIES TIMEOUT 60)
 # The app's held 48s are capped at RLIMIT_SIGPENDING (#76): a 3 s flood of thread-directed 48s at a thread that blocks it must stay
 # under 256 MB plus 4 KB per allowed signal (1.5-1.9 GB on the old pin), here with the limit at 1,000. The flood variants (mask, jmp)
-# are not registered: on the runners they are killed at 60 s on the old pin and this one (plan.md, "The pin moved on to ef7c4f0f").
+# are not registered: on the runners the old pin is killed at 60 s, and this one still is half the time on DynamoRIO alone
+# (plan.md, "The pin moved on to ef7c4f0f").
 find_program(PRLIMIT prlimit)
 if(PRLIMIT)
   add_executable(hold48 hold48.c)

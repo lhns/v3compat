@@ -3291,10 +3291,10 @@ nodes:
   track: "fork"
   kind: "fix"
   state: "done"
-  outcome: "mixed"
+  outcome: "successful"
   evidence: ["lhns/dynamorio#77", "branch fix-thread-directed-queue", "branch lab-tdq", "branch lab-pin-ef7c4f0f", "docs/plan.md"]
-  verdict_quote: "pass on the old pin as well and guard against a regression only"
-  headline: "reroute 48: 3 of 3 wrong to 3 of 3 right (local only)"
+  verdict_quote: "the client 60 of 60 bad then 0 of 60"
+  headline: "reroute_td 48 on the runners: 60 of 60 bad to 0 of 60"
   depends_on: [fork-process-held]
   replaced_by: []
   lane: "agent"
@@ -3302,7 +3302,7 @@ nodes:
   end: "2026-12-09"
   folded: []
   overview: false
-  plain: "A signal the app queued to one of its own threads with pthread_sigqueue was taken for the process's, so a thread that blocked it lost it to another thread. A tag in the siginfo now tells them apart. It holds locally; the runners never showed the wrong reroute, and a flood that leaves its handler with 48 blocked still ends only with the backpressure change."
+  plain: "A signal the app queued to one of its own threads with pthread_sigqueue was taken for the process's, so a thread that blocked it lost it to another thread. A tag in the siginfo now tells them apart: the reroute test of signal 48 failed on every run of the old pin on the runners and passes on the new one. A flood that leaves its handler with 48 blocked is not fully ended: the client now finishes it, DynamoRIO alone still hangs in half the runs."
 
 - id: "fork-held-48-cap"
   title: "Cap held 48s at signal limit"

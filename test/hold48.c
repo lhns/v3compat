@@ -5,7 +5,8 @@
  *   mask, jmp: S's handler counts the flood; at 5000 it leaves with 48 blocked, by its sigreturn's mask (mask) or by
  *         siglongjmp to a mask that blocks it (jmp). The sender stops 200 ms later; S spins with the rest pending and
  *         main exits the process, which must suspend S. Natively it exits at once. Not registered as ctests: on the
- *         runners they are killed at 60 s (8-10 GB) until the backpressure change (plan.md, "The pin moved on to ef7c4f0f").
+ *         runners the old pin is killed at 60 s (8-10 GB); on ef7c4f0f the client ends in seconds but DynamoRIO alone is still
+ *         killed in half the runs (plan.md, "The pin moved on to ef7c4f0f").
  * Prints PASS and exits 0 at the end; FAIL, or HANG from the watchdog after 40 s (exit 3), otherwise. */
 #define _GNU_SOURCE
 #include <errno.h>
