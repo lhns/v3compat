@@ -182,9 +182,8 @@ flowchart TB
     fork_process_held ~~~ fork_restart_window
     fork_receive_defer ~~~ fork_eintr_app_restart
     fork_restart_window ~~~ fork_reroute_restart
-    fork_eintr_app_restart ~~~ fork_reroute_restart
-    fork_reroute_restart ~~~ fork_thread_directed_tag
-    fork_thread_directed_tag ~~~ fork_held_48_cap
+    fork_eintr_app_restart ~~~ fork_thread_directed_tag
+    fork_reroute_restart ~~~ fork_held_48_cap
     fork_thread_directed_tag ~~~ fork_exit_lock_review
     fork_thread_directed_tag ~~~ fork_reset_fix
     fork_signal_hang --> fork_thread_private
@@ -266,7 +265,7 @@ flowchart TB
     fork_process_held --> fork_restart_window
     fork_process_held --> fork_eintr_app_restart
     fork_eintr_app_restart --> fork_reroute_restart
-    fork_reroute_restart --> fork_thread_directed_tag
+    fork_process_held --> fork_thread_directed_tag
     fork_thread_directed_tag --> fork_held_48_cap
     fork_vfork_kill --> fork_exit_lock_review
     fork_safe_spot --> fork_reset_fix
@@ -384,8 +383,8 @@ flowchart TB
 | `fork-restart-window` | Signal in the syscall restart window | fix | agent | done | successful | 2026-12-07 | 2026-12-08 | fork-process-held |  |  | sig_eintr: 11 hangs of 1,200 to 0 | lhns/dynamorio#72; lhns/dynamorio#74; branch fix-restart-window; branch fix-before-entry-restart2; branch lab-eintrfix; branch lab-pin-5ecffdb8; docs/plan.md |
 | `fork-eintr-app-restart` | App signal decides EINTR restart | fix | agent | done | successful | 2026-12-07 | 2026-12-08 | fork-process-held |  |  | read-r: 109 of 120 to 120 of 120 | lhns/dynamorio#73; branch fix-eintr-app-restart2; branch lab-readrfix; branch lab-pin-5ecffdb8; docs/plan.md |
 | `fork-reroute-restart` | Reroute leaves syscall running | fix | agent | done | successful | 2026-12-08 | 2026-12-08 | fork-eintr-app-restart |  |  | read-r trial 0: 23 of 18,000 to 0 | lhns/dynamorio#75; branch fix-reroute-restart; branch lab-eintr0; branch lab-pin-177684b4; docs/plan.md |
-| `fork-thread-directed-tag` | Thread-directed signal stays with its thread | fix | agent | done | mixed | 2026-12-08 | 2026-12-09 | fork-reroute-restart |  |  | reroute 48: 3 of 3 wrong to 3 of 3 right (local only) | lhns/dynamorio#77; branch fix-thread-directed-queue; branch lab-tdq; branch lab-pin-ef7c4f0f; docs/plan.md |
-| `fork-held-48-cap` | Cap held 48s at signal limit | fix | agent | done | successful | 2026-12-08 | 2026-12-09 | fork-thread-directed-tag |  |  | hold48 pile 9V45: 1.9 GB to 172 MB | lhns/dynamorio#76; branch fix-bp48-cap; branch lab-bp48g; branch lab-pin-ef7c4f0f; docs/plan.md |
+| `fork-thread-directed-tag` | Thread-directed signal stays with its thread | fix | agent | done | mixed | 2026-12-08 | 2026-12-09 | fork-process-held |  |  | reroute 48: 3 of 3 wrong to 3 of 3 right (local only) | lhns/dynamorio#77; branch fix-thread-directed-queue; branch lab-tdq; branch lab-pin-ef7c4f0f; docs/plan.md |
+| `fork-held-48-cap` | Cap held 48s at signal limit | fix | agent | done | successful | 2026-12-08 | 2026-12-09 | fork-process-held, fork-thread-directed-tag |  |  | hold48 pile 9V45: 1.9 GB to 172 MB | lhns/dynamorio#76; branch fix-bp48-cap; branch lab-bp48g; branch lab-pin-ef7c4f0f; docs/plan.md |
 | `fork-receive-defer` | Receive-time drop of a held 48 | defect | agent | next | unrated | 2026-12-05 |  | fork-app-48-no-dcontext |  |  |  | docs/plan.md |
 | `fork-kernel-hold` | Kernel holds app-blocked signals | fix | agent | done | very-successful | 2026-12-04 | 2026-12-05 | fork-nested-signal-drop |  |  | 0/60 | docs/plan.md; lhns/dynamorio#53; lhns/dynamorio#64; branch lab-a-hold |
 

@@ -3295,7 +3295,7 @@ nodes:
   evidence: ["lhns/dynamorio#77", "branch fix-thread-directed-queue", "branch lab-tdq", "branch lab-pin-ef7c4f0f", "docs/plan.md"]
   verdict_quote: "pass on the old pin as well and guard against a regression only"
   headline: "reroute 48: 3 of 3 wrong to 3 of 3 right (local only)"
-  depends_on: [fork-reroute-restart]
+  depends_on: [fork-process-held]
   replaced_by: []
   lane: "agent"
   start: "2026-12-08"
@@ -3313,7 +3313,7 @@ nodes:
   evidence: ["lhns/dynamorio#76", "branch fix-bp48-cap", "branch lab-bp48g", "branch lab-pin-ef7c4f0f", "docs/plan.md"]
   verdict_quote: "`storm48` peak 9V45 4.2 GB to 173 MB"
   headline: "hold48 pile 9V45: 1.9 GB to 172 MB"
-  depends_on: [fork-thread-directed-tag]
+  depends_on: [fork-process-held, fork-thread-directed-tag]
   replaced_by: []
   lane: "agent"
   start: "2026-12-08"

@@ -1329,12 +1329,15 @@ EPYC 9V45 1.9-2.0 GB to 172 MB, 9V74 1.6 GB to 172 MB, 7763 0.8-1.0 GB to 83 MB 
 kernel holds them); `storm48` peak 9V45 4.2 GB to 173 MB. Stalls are unchanged: this bounds memory only. Gate: suite-bp48d2 48280297047 no fix-only
 failure; ctest A/B lab-bp48dct2 48280266387 0 of 4 x 1,383 on both arms; stress lab-bp48dst2 48280281270 all 0; the rebase, lab-bp48drb 48316070427, the signal, vfork,
 clone3, exec, spawn and setuid ctest groups 0 of 534 on both arms, exit lab 0 of 100.
-- *The bound's scale.* 172 MB at a limit of 58,121 is about 3 KB per held signal, so
-  the cap is `3 KB x RLIMIT_SIGPENDING`, per process. The kernel's default limit is `max_threads / 2` at boot, which is about the machine's RAM
-  divided by 256 KiB, so the cap is about 1.2% of the node's RAM (3 GB on a 256 GB node), not of the pod's memory limit: a container inherits
-  the node's default and a cgroup limit does not lower it. Not measured on the cluster: it has no v3compat canary pod to `ulimit -i` in (2026-12-09, no
-  RuntimeClass or pod of ours). So the bound does **not** fit a small pod limit on a big node (a 512 MiB pod is covered only at a limit under about 170,000,
-  a node under about 44 GB); the wrapper can lower it (`setrlimit` before the exec) where the pod's limit is known. Recommended, not built.
+- *The bound's scale* (2026-12-09). **[measured]** 172 MB at a limit of 58,121 on the runners is about 3 KB per held signal, so the cap is
+  `3 KB x RLIMIT_SIGPENDING` per process. **[measured, one point]** a Docker host with 63.8 GiB of RAM gave `ulimit -i` 260,960 (RAM divided by 256 KiB).
+  **[inferred]** the kernel sets the default at boot to `max_threads / 2`, which is that ratio, and a container inherits the node's value (a cgroup
+  memory limit does not lower it); so the cap is about 1.2% of the node's RAM, not of the pod's limit. The cluster's nodes (`kubectl get nodes`, read-only,
+  capacity.memory): kube-worker-02, -03 and -04 about 64 GiB, kube-worker-gpu-01 about 23 GiB, hence a limit near 261,000 and a cap near 780 MB, and near 96,000 and
+  290 MB on the gpu node. **Not measured in a pod:** the cluster has no v3compat canary pod or RuntimeClass to `ulimit -i` in (checked 2026-12-09), and the
+  pod memory limits are not known here. So the cap does not fit a pod limit under about 1 GiB (a 512 MiB pod is covered only below a limit of about 170,000);
+  it bounds the growth from unbounded to a fixed size, not to one that fits every pod. Open, recommended and not built: the wrapper lowers `RLIMIT_SIGPENDING`
+  (a `setrlimit` before the exec, to a figure that fits the pod's limit); the canary pod's actual `ulimit -i` and limit settle it.
 
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
 `fix-group-end-park`, `ef6c6001`, not merged). After #33 a thread past the unlocked check of a claimed group end could
@@ -2044,6 +2047,13 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
     order under a flood (40 to 60% of instances arrive below the highest seen, about 1% natively); the cost per delivery (about 7x
     native); a kernel fault's default action hits the `heap.c:2029` assert in debug builds (unfreed blocks at exit), as init or not;
     a core after one thread `tgkill`s another with a fatal signal lists only the target thread.
+  - *A flood of 48s at a thread that leaves its handler with 48 blocked* (`hold48 mask` and `jmp`, `lab/defer/hold48.c`; the sigreturn mask or a `siglongjmp`),
+    then main exits the process while that thread spins with the rest pending: natively it ends at once; on the runners it is killed at 60 s (8-10 GB) on the pin
+    before #76 and #77, on #77 and on `ef7c4f0f` (see "The pin moved on to `ef7c4f0f`"), though a local docker run ended in 0.5 s on #77. Only the backpressure change
+    (fork `fix-bp48-block`, not merged; lab-bp48tc 48224173469: 0 of 30 killed, `dr-jmp` 2 of 25) ends it, so the two flood variants are not ctests yet; `hold48 pile`
+    is (`hold48-pile`). #76 bounds the memory, not the stall.
+  - *The cap against small pod limits:* see "The bound's scale" under #76; the wrapper lowering `RLIMIT_SIGPENDING` is recommended, not built.
+  - *A sender in another process using `rt_tgsigqueueinfo` on one of our threads* is not tagged (#77) and is taken as process-wide.
   - *A timed `FUTEX_WAIT` restarts with the app's full timeout* after a handler with `SA_RESTART`, where natively it is
     -ERESTART_RESTARTBLOCK and returns EINTR. Only a raw futex call with a relative timeout whose wait our handler ends (#72's window,
     #73's pending app signal, the before-entry path) and whose handler has `SA_RESTART`; glibc retries EINTR, so its users wait the
