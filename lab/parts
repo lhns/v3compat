@@ -1,4 +1,4 @@
-# vfork-group-end: base (origin/main, fork 177684b4) against fork fix-group-end-initlock, native alongside, interleaved per round.
+# vfork-group-end: base (origin/main, fork 177684b4) against fork fix-group-end-handoff (35ec2b4), native alongside, interleaved per round.
 abvge1 bash lab/vge.sh 85 "base fix native"
 abvge2 bash lab/vge.sh 85 "base fix native"
 abvge3 bash lab/vge.sh 85 "base fix native"
@@ -11,3 +11,6 @@ abvge9 bash lab/vge.sh 85 "base fix native"
 abvge10 bash lab/vge.sh 85 "base fix native"
 abvge11 bash lab/vge.sh 85 "base fix native"
 abvge12 bash lab/vge.sh 85 "base fix native"
+# A parent stuck in its end (core dump to a pipe that waits 20 s): the vfork child must take the kept lock over after 5 s.
+abstuck1 python3 lab/vgestuck.py 5 "base fix native"
+abstuck2 python3 lab/vgestuck.py 5 "base fix native"
