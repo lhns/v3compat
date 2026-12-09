@@ -1,4 +1,4 @@
-# vfork-group-end: who holds thread_initexit_lock with the init-lock recheck (fork diag-vge-owner-fix).
+# vfork-group-end: who holds thread_initexit_lock with the handoff fix (fork diag-vge-handoff-ring).
 vgeo1 VGE_STAMP=1 bash lab/vge.sh 100 client
 vgeo2 VGE_STAMP=1 bash lab/vge.sh 100 client
 vgeo3 VGE_STAMP=1 bash lab/vge.sh 100 client
