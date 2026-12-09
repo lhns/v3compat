@@ -7,12 +7,12 @@
 grep -m1 "model name" /proc/cpuinfo; uname -r; nproc
 ulimit -c 0
 sudo apt-get install -y -qq bpftrace >/dev/null 2>&1; bpftrace --version
-N=$1; ARMS=${2:-c20 c1000 n20}
+N=$1; ARMS=${2:-c20 n20}
 DRC=$(sed -n 's/^set(V3COMPAT_DR_COMMIT \([0-9a-f]*\))/\1/p' cmake/FetchDynamoRIO.cmake)
 DBG=$HOME/.cache/v3compat/dr-$DRC/lib64/release/libdynamorio.so.debug
 echo "DynamoRIO $DRC"; ls -l "$DBG"
 mkdir -p lab-out
-sudo bpftrace lab/exitstall.bt > lab-out/bt.txt 2> lab-out/bt.err &
+sudo BPFTRACE_MAP_KEYS_MAX=65536 bpftrace lab/exitstall.bt > lab-out/bt.txt 2> lab-out/bt.err &
 for w in $(seq 120); do grep -q '@@B ready' lab-out/bt.txt 2>/dev/null && break; sleep 1; done
 grep -q '@@B ready' lab-out/bt.txt || { echo "RESULT bpftrace did not start"; cat lab-out/bt.err; exit 1; }
 : > lab-out/runs.txt

@@ -1,19 +1,21 @@
-/* exitstall.bt (lab-exitstall): group_end's main thread from the return of its stdout write (just before go = 1)
+/* exitstall.bt (lab-exitstall): group_end's main thread from the return of its 300 ms sleep (printf, fflush, go = 1 follow)
  * to its exit_group, natively and under DynamoRIO. Lines "@@x PID REL ..." with REL in ns from that return:
- * G start (the exe's code range), S an off-CPU interval over 200 us (state 0: preempted; the user pc),
- * C a syscall of main's (sched_yield only counted), F a futex of main's (its address less start_code) with K the
- * words on its stack inside the exe, A a tgkill/tkill by any thread of the group, N the faulter's sleep, D a signal
+ * G start: main's sleep returned (the exe's code range), S an off-CPU interval over 200 us (state 0: preempted; the user pc),
+ * C a syscall of main's (sched_yield only counted), F a futex of main's (its address less start_code), M an mprotect, each
+ * with K the words on its stack inside the exe, A a tgkill/tkill by any thread of the group, N the faulter's sleep, D a signal
  * delivered to main, P an on-CPU sample of main (pc less start_code; 1 = kernel), E the end (exit_group, or the
  * process ending first: noexit). */
 BEGIN { printf("@@B ready\n"); }
 
-tracepoint:syscalls:sys_enter_write
-/(uint64)tid == (uint64)pid && args->fd == 1 && (comm == "group_end" || comm == "libdynamorio.so")/
+tracepoint:syscalls:sys_enter_clock_nanosleep
+/(uint64)tid == (uint64)pid && (comm == "group_end" || comm == "libdynamorio.so")/
 {
   @w1[(uint64)tid] = 1;
+  @n_sleep = count();
 }
 
-tracepoint:syscalls:sys_exit_write
+/* The window opens as main's 300 ms sleep returns (its printf, fflush, go = 1 follow). */
+tracepoint:syscalls:sys_exit_clock_nanosleep
 /@w1[(uint64)tid]/
 {
   $t = (uint64)tid;
@@ -21,6 +23,7 @@ tracepoint:syscalls:sys_exit_write
   @go[$t] = nsecs;
   @base[$t] = curtask->mm->start_code;
   @run[$t] = 0; @blk[$t] = 0; @nsw[$t] = 0; @nyield[$t] = 0; @tyield[$t] = 0;
+  @n_go = count();
   printf("@@G %d %lu %lx %lx %s\n", tid, nsecs, curtask->mm->start_code, curtask->mm->end_code, comm);
 }
 
@@ -55,6 +58,9 @@ tracepoint:raw_syscalls:sys_enter
     printf("@@E %d %lu %lu %lu %lu %lu %lu exit%ld\n", tid, nsecs - @go[$t], @run[$t], @blk[$t], @nsw[$t],
            @nyield[$t], @tyield[$t], args->id);
     delete(@go[$t]);
+    delete(@base[$t]); delete(@run[$t]); delete(@blk[$t]); delete(@nsw[$t]); delete(@nyield[$t]); delete(@tyield[$t]);
+    delete(@off[$t]); delete(@offst[$t]); delete(@offip[$t]); delete(@sc[$t]); delete(@scs[$t]);
+    @n_end = count();
   }
 }
 
@@ -88,6 +94,22 @@ kprobe:__x64_sys_futex
   }
 }
 
+kprobe:__x64_sys_mprotect
+/@go[(uint64)tid]/
+{
+  $t = (uint64)tid;
+  $r = (struct pt_regs *)arg0;
+  $b = @base[$t];
+  printf("@@M %d %lu %lx %ld\n", tid, nsecs - @go[$t], $r->di - $b, $r->si);
+  $sp = $r->sp;
+  $i = 0;
+  unroll(40) {
+    $v = *(uint64 *)uptr($sp + $i * 8);
+    if ($v - $b < 0x2000000) { printf("@@K %d %d %lx\n", tid, $i, $v - $b); }
+    $i++;
+  }
+}
+
 tracepoint:syscalls:sys_enter_tgkill
 /@go[(uint64)pid]/
 {
@@ -112,7 +134,7 @@ tracepoint:signal:signal_deliver
   printf("@@D %d %lu %d\n", tid, nsecs - @go[(uint64)tid], args->sig);
 }
 
-profile:hz:4999
+profile:hz:997
 /@go[(uint64)tid]/
 {
   $ip = reg("ip");
@@ -127,10 +149,13 @@ tracepoint:sched:sched_process_exit
   printf("@@E %d %lu %lu %lu %lu %lu %lu noexit%ld\n", tid, nsecs - @go[$t], @run[$t], @blk[$t], @nsw[$t],
          @nyield[$t], @tyield[$t], @scs[$t] ? @sc[$t] : -1);
   delete(@go[$t]);
+  delete(@base[$t]); delete(@run[$t]); delete(@blk[$t]); delete(@nsw[$t]); delete(@nyield[$t]); delete(@tyield[$t]);
+  delete(@off[$t]); delete(@offst[$t]); delete(@offip[$t]); delete(@sc[$t]); delete(@scs[$t]);
 }
 
 END
 {
+  print(@n_sleep); print(@n_go); print(@n_end);
   clear(@w1); clear(@go); clear(@base); clear(@run); clear(@blk); clear(@nsw); clear(@nyield); clear(@tyield);
-  clear(@off); clear(@offst); clear(@offip); clear(@sc); clear(@scs);
+  clear(@off); clear(@offst); clear(@offip); clear(@sc); clear(@scs); clear(@n_sleep); clear(@n_go); clear(@n_end);
 }
