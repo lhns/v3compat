@@ -32,7 +32,9 @@ for i in $(seq "$N"); do
       b*) pre=/tmp/base/build/inst/bin/v3compat-run; T=/tmp/base/build/test/group_end ;;
       n*) pre=env; T=build/test/group_end ;;
     esac
-    V3COMPAT_DR_OPTS=$opts TE_STAMP=$st TE_POSTMS=$pm $pre -- "$T" $cap 300 post abrt vfork >/dev/null 2>lab-out/e.txt &
+    # An empty TE_STAMP still counts as set: unset it for q arms.
+    stv=TE_STAMP=1; [ -z "$st" ] && stv="-u TE_STAMP"
+    env $stv V3COMPAT_DR_OPTS=$opts TE_POSTMS=$pm $pre -- "$T" $cap 300 post abrt vfork >/dev/null 2>lab-out/e.txt &
     p=$!; t=0
     while kill -0 $p 2>/dev/null && [ $t -lt 300 ]; do sleep 0.1; t=$((t + 1)); done
     hang=0; kill -0 $p 2>/dev/null && { hang=1; kill -9 $p; }
