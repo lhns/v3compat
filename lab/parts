@@ -1,4 +1,4 @@
-# A 48 handler spinning with the flood held back (hblock): exit_group and a code rewrite at 1 s; native, base ef7c4f0f, C 54c176d2.
-h1 bash lab/hblockab.sh 4 native=- base=ef7c4f0fc24e7ce7368c812a1ae0847fc8c2ff8a C=54c176d2a3a756a07a2696354d688c6468f78811
-h2 bash lab/hblockab.sh 4 native=- base=ef7c4f0fc24e7ce7368c812a1ae0847fc8c2ff8a C=54c176d2a3a756a07a2696354d688c6468f78811
-h3 bash lab/hblockab.sh 4 native=- base=ef7c4f0fc24e7ce7368c812a1ae0847fc8c2ff8a C=54c176d2a3a756a07a2696354d688c6468f78811
+# hblock on C's synch release (ac2f76af) and its counters (diag-c-cnt2 2aef6351): native, base ef7c4f0f, C, Cd; exit3, exit25, exitinf, flush25.
+h1 CELLS=exit3,exit25,exitinf,flush25 bash lab/hblockab.sh 3 native=- base=ef7c4f0fc24e7ce7368c812a1ae0847fc8c2ff8a C=ac2f76af93a1373009cfb0d2cdd210512511705a Cd=2aef635186232e320b3a8b1ea308fee743268493
+h2 CELLS=exit3,exit25,exitinf,flush25 bash lab/hblockab.sh 3 native=- base=ef7c4f0fc24e7ce7368c812a1ae0847fc8c2ff8a C=ac2f76af93a1373009cfb0d2cdd210512511705a Cd=2aef635186232e320b3a8b1ea308fee743268493
+h3 CELLS=exit3,exit25,exitinf,flush25 bash lab/hblockab.sh 3 native=- base=ef7c4f0fc24e7ce7368c812a1ae0847fc8c2ff8a C=ac2f76af93a1373009cfb0d2cdd210512511705a Cd=2aef635186232e320b3a8b1ea308fee743268493
