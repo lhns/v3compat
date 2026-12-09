@@ -1,13 +1,17 @@
-# C with lab counters (diag-c-cnt 882f0037 on 54c176d2): dr-mask on 9V45 only, 25 runs per job, for the one 10 GB kill in lab-bpcstorm.
-m1 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=882f003786e98d7dc1e5d4bc0e8a4d23ae3ed202
-m2 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=882f003786e98d7dc1e5d4bc0e8a4d23ae3ed202
-m3 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=882f003786e98d7dc1e5d4bc0e8a4d23ae3ed202
-m4 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=882f003786e98d7dc1e5d4bc0e8a4d23ae3ed202
-m5 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=882f003786e98d7dc1e5d4bc0e8a4d23ae3ed202
-m6 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=882f003786e98d7dc1e5d4bc0e8a4d23ae3ed202
-m7 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=882f003786e98d7dc1e5d4bc0e8a4d23ae3ed202
-m8 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=882f003786e98d7dc1e5d4bc0e8a4d23ae3ed202
-m9 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=882f003786e98d7dc1e5d4bc0e8a4d23ae3ed202
-m10 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=882f003786e98d7dc1e5d4bc0e8a4d23ae3ed202
-m11 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=882f003786e98d7dc1e5d4bc0e8a4d23ae3ed202
-m12 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=882f003786e98d7dc1e5d4bc0e8a4d23ae3ed202
+# C with lab counters (diag-c-cnt 3c6473b0 on 54c176d2): dr-mask on 9V45 only, 25 runs per job, for the one 10 GB kill in lab-bpcstorm.
+m1 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m2 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m3 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m4 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m5 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m6 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m7 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m8 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m9 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m10 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m11 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m12 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m13 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m14 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m15 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
+m16 grep -q 9V45 /proc/cpuinfo || { grep -m1 'model name' /proc/cpuinfo; echo 'RESULT skip: not 9V45'; exit 0; }; TMAX=9000 CELLS=dr-mask bash lab/stormab.sh 25 Cd=3c6473b0dbbe49430c353e0c1a6a05cfc4b4a3ee
