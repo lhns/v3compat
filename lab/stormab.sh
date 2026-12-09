@@ -16,6 +16,7 @@ echo "sigpending limit $(ulimit -i)"
 N=$1; shift; declare -A DR CL; ARMS=""
 gcc -O2 -pthread lab/defer/storm48o.c -o /tmp/storm || exit 1
 gcc -O2 -pthread lab/defer/hold48.c -o /tmp/hold48 || exit 1
+gcc -O2 -pthread lab/defer/hold48b.c -o /tmp/hold48b || exit 1
 gcc -O2 -pthread lab/defer/reroute.c -o /tmp/reroute && gcc -O2 -pthread lab/defer/leak.c -o /tmp/leak || exit 1
 for e in "$@"; do n=${e%%=*}; c=${e#*=}
   [ $n = native ] && { ARMS="$ARMS native"; continue; }  # "native=-": the cells without DynamoRIO (cl- cells only)
@@ -30,7 +31,7 @@ mx() { tr ' ' '\n' | grep . | sort -n | tail -1; }
 T0=$SECONDS; CELLS=${CELLS:-cl-timed,cl-unpaced,dr-timed,dr-unpaced}
 for i in $(seq $N); do [ $((SECONDS - T0)) -gt ${TMAX:-14400} ] && { echo "== stopped after round $((i-1))"; break; }
 for a in $ARMS; do for cell in ${CELLS//,/ }; do
-  case ${cell#*-} in unpaced) p="/tmp/storm 48";; timed) p="/tmp/storm 48 unpaced 2";; mask) p="/tmp/hold48 mask";; jmp) p="/tmp/hold48 jmp";; pile) p="/tmp/hold48 pile";; pilelim) p="prlimit --sigpending=1000 /tmp/hold48 pile";; rr48) p="/tmp/reroute 48";; rr10) p="/tmp/reroute 10";; rr35) p="/tmp/reroute 35";; leak) p="/tmp/leak";; esac
+  case ${cell#*-} in unpaced) p="/tmp/storm 48";; timed) p="/tmp/storm 48 unpaced 2";; mask) p="/tmp/hold48 mask";; jmp) p="/tmp/hold48 jmp";; pile) p="/tmp/hold48 pile";; pilelim) p="prlimit --sigpending=1000 /tmp/hold48 pile";; rr48) p="/tmp/reroute 48";; rr10) p="/tmp/reroute 10";; rr35) p="/tmp/reroute 35";; leak) p="/tmp/leak";; maskb) p="/tmp/hold48b mask";; jmpb) p="/tmp/hold48b jmp";; esac
   if [ $a = native ]; then [ ${cell%%-*} = cl ] || continue; cmd="$p"
   elif [ ${cell%%-*} = cl ]; then cmd="${CL[$a]} $p"; else cmd="${DR[$a]} $p"; fi
   k="$a $cell"; cnt[$k]=$(( ${cnt[$k]:-0} + 1 ))
@@ -38,10 +39,10 @@ for a in $ARMS; do for cell in ${CELLS//,/ }; do
   d=$!; peak=0; el=0
   while kill -0 $d 2>/dev/null; do
     sleep 0.5; el=$(( ($(date +%s%N) - t0) / 1000000 ))
-    for s in $(pgrep -x storm; pgrep -x hold48; pgrep -x reroute; pgrep -x leak); do
+    for s in $(pgrep -x storm; pgrep -x hold48; pgrep -x reroute; pgrep -x leak; pgrep -x hold48b); do
       h=$(awk '/VmHWM/ {print $2}' /proc/$s/status 2>/dev/null); [ -n "$h" ] && [ $h -gt $peak ] && peak=$h
     done
-    if [ $el -ge 60000 ]; then pkill -9 -x storm; pkill -9 -x hold48; pkill -9 -x reroute; pkill -9 -x leak; kill -9 $d 2>/dev/null; break; fi
+    if [ $el -ge 60000 ]; then pkill -9 -x storm; pkill -9 -x hold48; pkill -9 -x reroute; pkill -9 -x leak; pkill -9 -x hold48b; kill -9 $d 2>/dev/null; break; fi
   done
   wait $d; rc=$?; el=$(( ($(date +%s%N) - t0) / 1000000 ))
   hwm[$k]="${hwm[$k]} $((peak / 1024))"
