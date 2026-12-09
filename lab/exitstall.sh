@@ -5,6 +5,7 @@
 # delay uncensored), n20 native; b20/b1000 the client built from origin/main in /tmp/base (ab parts). A q suffix
 # (c20q) runs without TE_STAMP, as ctest does; xCAP (c10x128) sets the churning threads; o is c with $OPTS in
 # V3COMPAT_DR_OPTS. NOTRACE=1: no bpftrace, only the statuses.
+# A w suffix after q (c2qwx128) sets TE_CSW=1: the faulter logs main's context switches over its sleep (@@C).
 # lab/exitstall.py turns the trace into RESULT lines.
 grep -m1 "model name" /proc/cpuinfo; uname -r; nproc
 ulimit -c 0
@@ -24,7 +25,8 @@ for i in $(seq "$N"); do
   for a in $ARMS; do
     # ARM: b base, c this branch, o this branch with $OPTS, n native; then TE_POSTMS, q (no stamps), xCAP threads.
     cap=64; spec=${a#?}; case $spec in *x*) cap=${spec#*x}; spec=${spec%x*} ;; esac
-    pm=$spec; st=1; case $pm in *q) pm=${pm%q}; st= ;; esac
+    pm=$spec; cw=; case $pm in *w) pm=${pm%w}; cw="TE_CSW=1" ;; esac
+    st=1; case $pm in *q) pm=${pm%q}; st= ;; esac
     opts=
     case $a in
       c*) pre=build/inst/bin/v3compat-run; T=build/test/group_end ;;
@@ -34,7 +36,7 @@ for i in $(seq "$N"); do
     esac
     # An empty TE_STAMP still counts as set: unset it for q arms.
     stv=TE_STAMP=1; [ -z "$st" ] && stv="-u TE_STAMP"
-    env $stv V3COMPAT_DR_OPTS=$opts TE_POSTMS=$pm $pre -- "$T" $cap 300 post abrt vfork >/dev/null 2>lab-out/e.txt &
+    env $stv $cw V3COMPAT_DR_OPTS=$opts TE_POSTMS=$pm $pre -- "$T" $cap 300 post abrt vfork >/dev/null 2>lab-out/e.txt &
     p=$!; t=0
     while kill -0 $p 2>/dev/null && [ $t -lt 300 ]; do sleep 0.1; t=$((t + 1)); done
     hang=0; kill -0 $p 2>/dev/null && { hang=1; kill -9 $p; }
@@ -42,8 +44,9 @@ for i in $(seq "$N"); do
     w=0; while pgrep -x group_end >/dev/null && [ $w -lt 20 ]; do sleep 0.1; w=$((w + 1)); done
     out=0; pgrep -x group_end >/dev/null && { out=1; pkill -9 -x group_end; }
     grep '^@@H' lab-out/e.txt | sed "s/^/$a /" >> lab-out/holds.txt
-    echo "@@R $a $i $p $rc $hang $out $(grep '^@@T' lab-out/e.txt | awk '{print $2 "=" $3}' | tr '\n' ' ')" >> lab-out/runs.txt
+    echo "@@R $a $i $p $rc $hang $out $(grep '^@@T' lab-out/e.txt | awk '{print $2 "=" $3}' | tr '\n' ' ')$(grep -m1 '^@@C' lab-out/e.txt)" >> lab-out/runs.txt
   done
+  [ "$i" = 20 ] && echo "RESULT after 20 iterations: $(grep -c '@@C' lab-out/runs.txt) runs with an @@C line"
 done
 # Hold times (diag-holdtime builds): b arms with the base's symbols, the others with this branch's.
 if [ -f lab-out/holds.txt ]; then
@@ -56,7 +59,7 @@ if [ -n "$NOTRACE" ]; then
     awk -v a=$a '$2 == a {n++; if ($5 != 3) {b++; r[$5]++}; h += $6; o += $7} END {s = ""; for (k in r) s = s " " k ":" r[k];
       printf "RESULT %s: %d runs, status != 3 in %d (%s ), hangs %d, children outliving %d\n", a, n, b, s, h, o}' lab-out/runs.txt
   done
-  grep -E '^@@R \S+ \S+ \S+ [0-9]+' lab-out/runs.txt | awk '$5 != 3' | sed 's/^/RESULT   /' | head -20
+  grep -E '^@@R \S+ \S+ \S+ [0-9]+' lab-out/runs.txt | awk '$5 != 3' | sed 's/^/RESULT   /' | head -80
   exit 0
 fi
 sleep 2; sudo pkill -INT -x bpftrace; wait

@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdint.h>
 #include <sys/mman.h>
 #include <sys/syscall.h>
@@ -59,6 +60,45 @@ static void wake(const char *who, int r) {
     stamp(who);
 }
 
+/* TE_CSW=1 (lab): the faulter samples main's scheduling from /proc at go and just before the fault and prints
+ * "@@C dt_ns dvol dinvol drun_ns dwait_ns dslices state syscall" (deltas over the window, then main's state at the
+ * fault). Main itself does nothing new. */
+static int csw_read(const char *f, char *b, int n) {
+    char p[64];
+    snprintf(p, sizeof p, "/proc/self/task/%d/%s", (int)getpid(), f);
+    int fd = open(p, O_RDONLY), r = fd < 0 ? 0 : (int)read(fd, b, n - 1);
+    if (fd >= 0) close(fd);
+    b[r < 0 ? 0 : r] = 0;
+    return r;
+}
+struct csw { long t, vol, inv, run, wait, sl; char state, sys[24]; };
+static long csw_field(const char *b, const char *k) {
+    const char *q = strstr(b, k);
+    return q ? atol(q + strlen(k)) : -1;
+}
+static void csw_sample(struct csw *c) {
+    char b[2048];
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    c->t = t.tv_sec * 1000000000L + t.tv_nsec;
+    csw_read("status", b, sizeof b);
+    c->vol = csw_field(b, "\nvoluntary_ctxt_switches:");
+    c->inv = csw_field(b, "nonvoluntary_ctxt_switches:");
+    const char *st = strstr(b, "State:");
+    c->state = st ? st[7] : '?';
+    csw_read("schedstat", b, sizeof b);
+    if (sscanf(b, "%ld %ld %ld", &c->run, &c->wait, &c->sl) != 3) c->run = c->wait = c->sl = -1;
+    c->sys[0] = 0;
+    csw_read("syscall", b, sizeof b);
+    sscanf(b, "%23s", c->sys);
+}
+static void csw_print(const struct csw *a, const struct csw *z) {
+    char b[160];
+    int n = snprintf(b, sizeof b, "@@C %ld %ld %ld %ld %ld %ld %c %s\n", z->t - a->t, z->vol - a->vol, z->inv - a->inv,
+                     z->run - a->run, z->wait - a->wait, z->sl - a->sl, z->state, z->sys);
+    if (write(2, b, n) < 0) return;
+}
+
 static void *faulter(void *arg) {
     (void)arg;
     stamp("start");
@@ -67,11 +107,16 @@ static void *faulter(void *arg) {
         wake("faulter", nanosleep(&h, 0));
     } else {
         /* TE_POSTMS (1) ms after main's go: natively exit_group has ended us by then. */
+        int csw = getenv("TE_CSW") != 0;
+        struct csw ca, cz;
+        if (csw) csw_sample(&cz); /* warm: the sampling code is built before go */
         while (!go) sched_yield();
+        if (csw) csw_sample(&ca);
         const char *pm = getenv("TE_POSTMS");
         long d = pm ? atol(pm) : 1;
         struct timespec h = {d / 1000, (d % 1000) * 1000000L};
         nanosleep(&h, 0);
+        if (csw) { csw_sample(&cz); csw_print(&ca, &cz); }
     }
     stamp("fault");
     if (!strcmp(kind, "abrt")) abort();
