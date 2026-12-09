@@ -1,0 +1,136 @@
+/* exitstall.bt (lab-exitstall): group_end's main thread from the return of its stdout write (just before go = 1)
+ * to its exit_group, natively and under DynamoRIO. Lines "@@x PID REL ..." with REL in ns from that return:
+ * G start (the exe's code range), S an off-CPU interval over 200 us (state 0: preempted; the user pc),
+ * C a syscall of main's (sched_yield only counted), F a futex of main's (its address less start_code) with K the
+ * words on its stack inside the exe, A a tgkill/tkill by any thread of the group, N the faulter's sleep, D a signal
+ * delivered to main, P an on-CPU sample of main (pc less start_code; 1 = kernel), E the end (exit_group, or the
+ * process ending first: noexit). */
+BEGIN { printf("@@B ready\n"); }
+
+tracepoint:syscalls:sys_enter_write
+/(uint64)tid == (uint64)pid && args->fd == 1 && (comm == "group_end" || comm == "libdynamorio.so")/
+{
+  @w1[(uint64)tid] = 1;
+}
+
+tracepoint:syscalls:sys_exit_write
+/@w1[(uint64)tid]/
+{
+  $t = (uint64)tid;
+  delete(@w1[$t]);
+  @go[$t] = nsecs;
+  @base[$t] = curtask->mm->start_code;
+  @run[$t] = 0; @blk[$t] = 0; @nsw[$t] = 0; @nyield[$t] = 0; @tyield[$t] = 0;
+  printf("@@G %d %lu %lx %lx %s\n", tid, nsecs, curtask->mm->start_code, curtask->mm->end_code, comm);
+}
+
+tracepoint:sched:sched_switch
+{
+  $p = (uint64)args->prev_pid;
+  $n = (uint64)args->next_pid;
+  if (@go[$p]) {
+    @off[$p] = nsecs;
+    @offst[$p] = args->prev_state;
+    @nsw[$p]++;
+    $regs = (struct pt_regs *)((uint64)curtask->stack + 16384 - 168);
+    @offip[$p] = $regs->ip;
+  }
+  if (@go[$n] && @off[$n]) {
+    $d = nsecs - @off[$n];
+    if (@offst[$n] == 0) { @run[$n] += $d; } else { @blk[$n] += $d; }
+    if ($d > 200000) {
+      printf("@@S %lu %lu %lu %ld %lx\n", $n, @off[$n] - @go[$n], $d, @offst[$n], @offip[$n] - @base[$n]);
+    }
+    @off[$n] = 0;
+  }
+}
+
+tracepoint:raw_syscalls:sys_enter
+/@go[(uint64)tid]/
+{
+  $t = (uint64)tid;
+  @sc[$t] = args->id;
+  @scs[$t] = nsecs;
+  if (args->id == 231 || args->id == 60) {
+    printf("@@E %d %lu %lu %lu %lu %lu %lu exit%ld\n", tid, nsecs - @go[$t], @run[$t], @blk[$t], @nsw[$t],
+           @nyield[$t], @tyield[$t], args->id);
+    delete(@go[$t]);
+  }
+}
+
+tracepoint:raw_syscalls:sys_exit
+/@go[(uint64)tid] && @scs[(uint64)tid]/
+{
+  $t = (uint64)tid;
+  $d = nsecs - @scs[$t];
+  if (@sc[$t] == 24) {
+    @nyield[$t]++;
+    @tyield[$t] += $d;
+  } else {
+    printf("@@C %d %lu %lu %ld %ld\n", tid, @scs[$t] - @go[$t], $d, @sc[$t], args->ret);
+  }
+  @scs[$t] = 0;
+}
+
+kprobe:__x64_sys_futex
+/@go[(uint64)tid]/
+{
+  $t = (uint64)tid;
+  $r = (struct pt_regs *)arg0;
+  $b = @base[$t];
+  printf("@@F %d %lu %lx %ld\n", tid, nsecs - @go[$t], $r->di - $b, $r->si);
+  $sp = $r->sp;
+  $i = 0;
+  unroll(40) {
+    $v = *(uint64 *)uptr($sp + $i * 8);
+    if ($v - $b < 0x2000000) { printf("@@K %d %d %lx\n", tid, $i, $v - $b); }
+    $i++;
+  }
+}
+
+tracepoint:syscalls:sys_enter_tgkill
+/@go[(uint64)pid]/
+{
+  printf("@@A %d %lu %d %d %d\n", pid, nsecs - @go[(uint64)pid], tid, args->pid, args->sig);
+}
+
+tracepoint:syscalls:sys_enter_tkill
+/@go[(uint64)pid]/
+{
+  printf("@@A %d %lu %d %d %d\n", pid, nsecs - @go[(uint64)pid], tid, args->pid, args->sig);
+}
+
+tracepoint:syscalls:sys_enter_clock_nanosleep
+/@go[(uint64)pid] && (uint64)tid != (uint64)pid/
+{
+  printf("@@N %d %lu %d\n", pid, nsecs - @go[(uint64)pid], tid);
+}
+
+tracepoint:signal:signal_deliver
+/@go[(uint64)tid]/
+{
+  printf("@@D %d %lu %d\n", tid, nsecs - @go[(uint64)tid], args->sig);
+}
+
+profile:hz:4999
+/@go[(uint64)tid]/
+{
+  $ip = reg("ip");
+  $t = (uint64)tid;
+  printf("@@P %d %lu %lx\n", tid, nsecs - @go[$t], $ip > 0xffff000000000000 ? 1 : $ip - @base[$t]);
+}
+
+tracepoint:sched:sched_process_exit
+/(uint64)tid == (uint64)pid && @go[(uint64)tid]/
+{
+  $t = (uint64)tid;
+  printf("@@E %d %lu %lu %lu %lu %lu %lu noexit%ld\n", tid, nsecs - @go[$t], @run[$t], @blk[$t], @nsw[$t],
+         @nyield[$t], @tyield[$t], @scs[$t] ? @sc[$t] : -1);
+  delete(@go[$t]);
+}
+
+END
+{
+  clear(@w1); clear(@go); clear(@base); clear(@run); clear(@blk); clear(@nsw); clear(@nyield); clear(@tyield);
+  clear(@off); clear(@offst); clear(@offip); clear(@sc); clear(@scs);
+}
