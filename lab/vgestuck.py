@@ -14,7 +14,8 @@ subprocess.run(["sudo", "chmod", "755", helper], check=True)
 subprocess.run(["sudo", "sysctl", "-q", f"kernel.core_pattern=|{helper}"], check=True)
 os.makedirs("lab-out", exist_ok=True)
 
-def procs():
+def procs(live=False):
+    """group_end pid -> ppid; with live, zombies (an exited child its parent does not reap while it dumps) left out."""
     out = {}
     for p in os.listdir("/proc"):
         if not p.isdigit(): continue
@@ -23,8 +24,9 @@ def procs():
         except OSError:
             continue
         comm = s[s.index("(") + 1:s.rindex(")")]
-        if comm == "group_end":
-            out[int(p)] = int(s[s.rindex(")") + 2:].split()[1])
+        f = s[s.rindex(")") + 2:].split()
+        if comm == "group_end" and (live is False or f[0] not in "ZX"):
+            out[int(p)] = int(f[1])
     return out
 
 stats = {}
@@ -42,7 +44,8 @@ for i in range(N):
             last_child = None; t0 = time.monotonic()
             while p.poll() is None and time.monotonic() - t0 < STUCK + 60:
                 ps = procs()
-                if any(pp in ps for pp in ps.values()):
+                kids = procs(True)
+                if any(pp in ps for pp in kids.values()):
                     last_child = time.monotonic()
                 time.sleep(0.02)
             hang = p.poll() is None
@@ -65,9 +68,9 @@ for i in range(N):
             bad = hang or outlived or rcs != want
             st["bad"] += bad
             if child is not None: st["child"].append(child)
-            print(f"{k} round {i}: rc={rcs} want {want} end={dur and round(dur, 2)} s child_last={child and round(child, 3)} s"
+            print(f"{k} round {i}: rc={rcs} want {want} end={dur and round(dur, 2)} s live_child_last={child and round(child, 3)} s"
                   f"{' HANG' if hang else ''}{' OUTLIVED' if outlived else ''}", flush=True)
 for k, st in sorted(stats.items()):
     c = st["child"]
-    print(f"RESULT vgestuck-{k}: {st['bad']} bad of {st['n']}; child last seen after the fault: "
+    print(f"RESULT vgestuck-{k}: {st['bad']} bad of {st['n']}; live child last seen after the fault: "
           f"max {max(c):.3f} s, min {min(c):.3f} s" if c else f"RESULT vgestuck-{k}: {st['bad']} bad of {st['n']}; no child seen", flush=True)
