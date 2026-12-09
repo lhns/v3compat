@@ -1,5 +1,4 @@
-# ctest A/B: base 177684b4 against the thread-directed tag (fix-thread-directed-queue), every test, 3 rounds, interleaved; a test alive at 240 s is dumped.
-c1 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 96beeb67d6884d9bb8b6844fcbcf8b4d95eda3e2
-c2 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 96beeb67d6884d9bb8b6844fcbcf8b4d95eda3e2
-c3 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 96beeb67d6884d9bb8b6844fcbcf8b4d95eda3e2
-c4 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 96beeb67d6884d9bb8b6844fcbcf8b4d95eda3e2
+# Confirmation for #76 rebased on d1c95393 (87b87379): ctest signal, vfork, clone and exec groups A/B; the exit lab.
+c1 TESTS='sig|vfork|clone3|exec|spawn|setuid' bash lab/ctestab.sh 2 d1c953938dc49bdd85e6113572a692ea6b098408 87b873790e8dbb29fb8227ab7319869b7f1a79a8
+c2 TESTS='sig|vfork|clone3|exec|spawn|setuid' bash lab/ctestab.sh 2 d1c953938dc49bdd85e6113572a692ea6b098408 87b873790e8dbb29fb8227ab7319869b7f1a79a8
+exit bash lab/stress.sh exit 100
