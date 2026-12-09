@@ -1,9 +1,9 @@
-# main's lag after the faulter's go in vfork-group-end post abrt, client and native, bpftrace (lab-exitstall)
-es1 bash lab/exitstall.sh 2500
-es2 bash lab/exitstall.sh 2500
-es3 bash lab/exitstall.sh 2500
-es4 bash lab/exitstall.sh 2500
-es5 bash lab/exitstall.sh 2500
-es6 bash lab/exitstall.sh 2500
-es7 bash lab/exitstall.sh 2500
-es8 bash lab/exitstall.sh 2500
+# post abrt untraced: base (origin/main) with and without stamps, the marker fork diag-vge-marker, native (lab-exitstall)
+ab1 NOTRACE=1 bash lab/exitstall.sh 1300 'b20 c20 n20 b20q'
+ab2 NOTRACE=1 bash lab/exitstall.sh 1300 'b20 c20 n20 b20q'
+ab3 NOTRACE=1 bash lab/exitstall.sh 1300 'b20 c20 n20 b20q'
+ab4 NOTRACE=1 bash lab/exitstall.sh 1300 'b20 c20 n20 b20q'
+ab5 NOTRACE=1 bash lab/exitstall.sh 1300 'b20 c20 n20 b20q'
+ab6 NOTRACE=1 bash lab/exitstall.sh 1300 'b20 c20 n20 b20q'
+ab7 NOTRACE=1 bash lab/exitstall.sh 1300 'b20 c20 n20 b20q'
+ab8 NOTRACE=1 bash lab/exitstall.sh 1300 'b20 c20 n20 b20q'
