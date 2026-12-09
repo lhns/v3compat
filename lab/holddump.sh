@@ -12,7 +12,7 @@ for c in "$@"; do
   { cmake -S /tmp/w$c -B /tmp/w$c/build && cmake --build /tmp/w$c/build -j; } >/tmp/b.log 2>&1 || { tail -20 /tmp/b.log; echo "RESULT broken: $c"; continue; }
   D=$HOME/.cache/v3compat/dr-$c
   sym=$(ls $D/lib64/release/libdynamorio.so.debug 2>/dev/null || echo $D/lib64/release/libdynamorio.so)
-  for arm in dr cl; do
+  for rep in 1 2 3; do for arm in dr cl; do
     if [ $arm = dr ]; then cmd="$D/bin64/drrun -no_enable_reset -no_ignore_syscalls -- /tmp/hold48 $M"; else cmd="/tmp/w$c/build/inst/bin/v3compat-run -- /tmp/hold48 $M"; fi
     s=$SECONDS; $cmd >/tmp/o 2>&1 & d=$!; t=0
     while kill -0 $d 2>/dev/null && [ $t -lt 15 ]; do sleep 1; t=$((t+1)); done
@@ -23,6 +23,6 @@ for c in "$@"; do
       lb=$(grep -m1 'libdynamorio.so' /proc/$p/maps | cut -d- -f1)
       sudo timeout 120 gdb -q -batch -p $p -ex "add-symbol-file $sym -o 0x$lb-0x71000000" -ex 'thread apply all bt 20' 2>&1 | grep '^#\|^Thread' | head -120
       kill -9 $p $d; wait $d 2>/dev/null; echo "RESULT $c $M $arm: hung"
-    else wait $d; echo "RESULT $c $M $arm: rc=$? $((SECONDS - s)) s $(head -c 200 /tmp/o | tr '\n' ' ')"; fi
-  done
+    else wait $d; echo "RESULT $c $M $arm: rc=$? $((SECONDS - s)) s $(grep -v '^LAB\|WARNING' /tmp/o | head -c 200 | tr '\n' ' ')"; grep '^LAB' /tmp/o | tail -8; fi
+  done; done
 done
