@@ -3,7 +3,8 @@
 # TE_POSTMS after main's go) N times per arm, interleaved, with lab/exitstall.bt tracing main from its last stdout
 # write to its exit_group. Arms: c20 the client (the ctest case), c1000 the client with the abort 1 s late (main's
 # delay uncensored), n20 native; b20/b1000 the client built from origin/main in /tmp/base (ab parts). A q suffix
-# (c20q) runs without TE_STAMP, as ctest does. NOTRACE=1: no bpftrace, only the statuses.
+# (c20q) runs without TE_STAMP, as ctest does; xCAP (c10x128) sets the churning threads; o is c with $OPTS in
+# V3COMPAT_DR_OPTS. NOTRACE=1: no bpftrace, only the statuses.
 # lab/exitstall.py turns the trace into RESULT lines.
 grep -m1 "model name" /proc/cpuinfo; uname -r; nproc
 ulimit -c 0
@@ -21,13 +22,17 @@ fi
 : > lab-out/runs.txt
 for i in $(seq "$N"); do
   for a in $ARMS; do
+    # ARM: b base, c this branch, o this branch with $OPTS, n native; then TE_POSTMS, q (no stamps), xCAP threads.
+    cap=64; spec=${a#?}; case $spec in *x*) cap=${spec#*x}; spec=${spec%x*} ;; esac
+    pm=$spec; st=1; case $pm in *q) pm=${pm%q}; st= ;; esac
+    opts=
     case $a in
       c*) pre=build/inst/bin/v3compat-run; T=build/test/group_end ;;
+      o*) pre=build/inst/bin/v3compat-run; T=build/test/group_end; opts=$OPTS ;;
       b*) pre=/tmp/base/build/inst/bin/v3compat-run; T=/tmp/base/build/test/group_end ;;
       n*) pre=env; T=build/test/group_end ;;
     esac
-    pm=${a#?}; st=1; case $pm in *q) pm=${pm%q}; st= ;; esac
-    TE_STAMP=$st TE_POSTMS=$pm $pre -- "$T" 64 300 post abrt vfork >/dev/null 2>lab-out/e.txt &
+    V3COMPAT_DR_OPTS=$opts TE_STAMP=$st TE_POSTMS=$pm $pre -- "$T" $cap 300 post abrt vfork >/dev/null 2>lab-out/e.txt &
     p=$!; t=0
     while kill -0 $p 2>/dev/null && [ $t -lt 300 ]; do sleep 0.1; t=$((t + 1)); done
     hang=0; kill -0 $p 2>/dev/null && { hang=1; kill -9 $p; }
