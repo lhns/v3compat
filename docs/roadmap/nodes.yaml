@@ -3286,6 +3286,42 @@ nodes:
   overview: false
   plain: "A signal the kernel handed to a thread that blocks it, and DynamoRIO passed on to one that does not, ended the first thread's read or accept with EINTR, and a thread starting under a transient signal count made it happen to an SA_RESTART read in about 1 run in 800. The reroute now leaves the syscall running, and the count changes only for signals whose state changes."
 
+- id: "fork-thread-directed-tag"
+  title: "Thread-directed signal stays with its thread"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "mixed"
+  evidence: ["lhns/dynamorio#77", "branch fix-thread-directed-queue", "branch lab-tdq", "branch lab-pin-ef7c4f0f", "docs/plan.md"]
+  verdict_quote: "pass on the old pin as well and guard against a regression only"
+  headline: "reroute 48: 3 of 3 wrong to 3 of 3 right (local only)"
+  depends_on: [fork-reroute-restart]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-08"
+  end: "2026-12-09"
+  folded: []
+  overview: false
+  plain: "A signal the app queued to one of its own threads with pthread_sigqueue was taken for the process's, so a thread that blocked it lost it to another thread. A tag in the siginfo now tells them apart. It holds locally; the runners never showed the wrong reroute, and a flood that leaves its handler with 48 blocked still ends only with the backpressure change."
+
+- id: "fork-held-48-cap"
+  title: "Cap held 48s at signal limit"
+  track: "fork"
+  kind: "fix"
+  state: "done"
+  outcome: "successful"
+  evidence: ["lhns/dynamorio#76", "branch fix-bp48-cap", "branch lab-bp48g", "branch lab-pin-ef7c4f0f", "docs/plan.md"]
+  verdict_quote: "`storm48` peak 9V45 4.2 GB to 173 MB"
+  headline: "hold48 pile 9V45: 1.9 GB to 172 MB"
+  depends_on: [fork-thread-directed-tag]
+  replaced_by: []
+  lane: "agent"
+  start: "2026-12-08"
+  end: "2026-12-09"
+  folded: []
+  overview: false
+  plain: "DynamoRIO holds the app's signal 48 itself, so a flood of them grew its lists without bound (4.2 GB in a minute). It now drops an instance past the app's RLIMIT_SIGPENDING, as the kernel would refuse it. The cap is about 3 KB a signal, so a big node's default limit can still exceed a small pod's memory limit."
+
 - id: "fork-receive-defer"
   title: "Receive-time drop of a held 48"
   track: "fork"

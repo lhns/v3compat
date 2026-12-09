@@ -92,9 +92,9 @@ Owner calls are the purple shape. A decided owner call is drawn in the overview 
 ## Ratings
 
 <!-- BEGIN GENERATED: ratings -->
-0 of 109 rated nodes are confirmed by the owner.
+0 of 111 rated nodes are confirmed by the owner.
 
-Not yet confirmed: `emu-preload`, `emu-gathers`, `emu-intel-nan`, `emu-mxcsr`, `client-forms`, `client-allowlist`, `client-seg-operands`, `client-block-end`, `client-seq-rwx`, `client-store-xl8`, `client-safe-translate-flushed`, `fork-signal-hang`, `fork-thread-private`, `fork-cache-reset`, `fork-ignore-syscalls`, `fork-vfork-signal`, `fork-signal-unlink`, `fork-map32bit`, `fork-torn-exit`, `fork-vfork-exit`, `fork-thread-create-fail`, `fork-kill-signal`, `fork-rebase`, `fork-vfork-exit-race`, `fork-trace-teardown`, `fork-ibl-race`, `fork-trace-emit`, `fork-sig-thread-start`, `fork-sigxcpu`, `fork-selfmod-xl8`, `fork-exit-sigmask`, `fork-safe-spot`, `fork-flushed-sandboxed`, `fork-vfork-kill`, `fork-close-range`, `fork-refuse-untranslatable`, `fork-selfwrite-flush`, `fork-heap-race`, `fork-selfmod-race`, `fork-kill-exit-status`, `launch-static`, `launch-refused-exec`, `cache-phase2`, `cache-debug-fix`, `perf-startup-options`, `perf-memo-classify`, `perf-persist`, `perf-speed-inline`, `perf-inline-scalar`, `perf-inline-vec`, `perf-inline-xmm`, `perf-lean-call`, `perf-gencode-prot`, `perf-procmap`, `perf-protect-mask`, `perf-fma-scalar`, `perf-fma-packed`, `runtime-sde`, `runtime-v3compat-run`, `prod-release`, `lab-phase0`, `lab-ivy-ab`, `lab-ivy-gate`, `lab-ivy-traces`, `lab-ivy-traces-signal`, `lab-thread-exit-test`, `client-kernel-module`, `perf-fast-decode`, `client-phase1-gate`, `fork-vfork-state`, `perf-module-ranges`, `perf-allow-memo`, `perf-fma-inline`, `fork-vfork-kill-gate`, `fork-vfork-kill-intent`, `fork-sigchld-eintr`, `fork-vfork-child-blocked`, `fork-vfork-false-89`, `fork-eintr-stale-restart`, `fork-vfork-bare-status0`, `fork-vfork-core-thread`, `fork-group-end-park`, `fork-jvm-crash-jspawn`, `fork-fmajit-bare`, `fork-jvm-trap-spawn`, `fork-exit-refuse-flush`, `fork-exit-gone-thread`, `fork-sigchld-flags`, `fork-exit-suspend-lost`, `fork-flush-last-fragment`, `fork-mprotect-holes`, `fork-app-signal-48`, `fork-sent-signal-core-thread`, `fork-nested-signal-drop`, `fork-signal-lost-wakeup`, `fork-squash-lock-order`, `fork-vfork-ledger-atomic`, `fork-reroute-once`, `fork-init-ignores`, `fork-thread-start-mask`, `fork-app-48-no-dcontext`, `fork-exit-requeue`, `fork-sigtimedwait-order`, `fork-pending-tail`, `fork-process-held`, `fork-restart-window`, `fork-eintr-app-restart`, `fork-reroute-restart`, `fork-kernel-hold`.
+Not yet confirmed: `emu-preload`, `emu-gathers`, `emu-intel-nan`, `emu-mxcsr`, `client-forms`, `client-allowlist`, `client-seg-operands`, `client-block-end`, `client-seq-rwx`, `client-store-xl8`, `client-safe-translate-flushed`, `fork-signal-hang`, `fork-thread-private`, `fork-cache-reset`, `fork-ignore-syscalls`, `fork-vfork-signal`, `fork-signal-unlink`, `fork-map32bit`, `fork-torn-exit`, `fork-vfork-exit`, `fork-thread-create-fail`, `fork-kill-signal`, `fork-rebase`, `fork-vfork-exit-race`, `fork-trace-teardown`, `fork-ibl-race`, `fork-trace-emit`, `fork-sig-thread-start`, `fork-sigxcpu`, `fork-selfmod-xl8`, `fork-exit-sigmask`, `fork-safe-spot`, `fork-flushed-sandboxed`, `fork-vfork-kill`, `fork-close-range`, `fork-refuse-untranslatable`, `fork-selfwrite-flush`, `fork-heap-race`, `fork-selfmod-race`, `fork-kill-exit-status`, `launch-static`, `launch-refused-exec`, `cache-phase2`, `cache-debug-fix`, `perf-startup-options`, `perf-memo-classify`, `perf-persist`, `perf-speed-inline`, `perf-inline-scalar`, `perf-inline-vec`, `perf-inline-xmm`, `perf-lean-call`, `perf-gencode-prot`, `perf-procmap`, `perf-protect-mask`, `perf-fma-scalar`, `perf-fma-packed`, `runtime-sde`, `runtime-v3compat-run`, `prod-release`, `lab-phase0`, `lab-ivy-ab`, `lab-ivy-gate`, `lab-ivy-traces`, `lab-ivy-traces-signal`, `lab-thread-exit-test`, `client-kernel-module`, `perf-fast-decode`, `client-phase1-gate`, `fork-vfork-state`, `perf-module-ranges`, `perf-allow-memo`, `perf-fma-inline`, `fork-vfork-kill-gate`, `fork-vfork-kill-intent`, `fork-sigchld-eintr`, `fork-vfork-child-blocked`, `fork-vfork-false-89`, `fork-eintr-stale-restart`, `fork-vfork-bare-status0`, `fork-vfork-core-thread`, `fork-group-end-park`, `fork-jvm-crash-jspawn`, `fork-fmajit-bare`, `fork-jvm-trap-spawn`, `fork-exit-refuse-flush`, `fork-exit-gone-thread`, `fork-sigchld-flags`, `fork-exit-suspend-lost`, `fork-flush-last-fragment`, `fork-mprotect-holes`, `fork-app-signal-48`, `fork-sent-signal-core-thread`, `fork-nested-signal-drop`, `fork-signal-lost-wakeup`, `fork-squash-lock-order`, `fork-vfork-ledger-atomic`, `fork-reroute-once`, `fork-init-ignores`, `fork-thread-start-mask`, `fork-app-48-no-dcontext`, `fork-exit-requeue`, `fork-sigtimedwait-order`, `fork-pending-tail`, `fork-process-held`, `fork-restart-window`, `fork-eintr-app-restart`, `fork-reroute-restart`, `fork-thread-directed-tag`, `fork-held-48-cap`, `fork-kernel-hold`.
 <!-- END GENERATED: ratings -->
 
 ## Overview
@@ -302,13 +302,13 @@ _None._
 <!-- BEGIN GENERATED: timeline -->
 [The timeline](roadmap/timeline.md) shows every dated node as a bar from its start to its end.
 
-Generated on 2026-12-08.
+Generated on 2026-12-09.
 <!-- END GENERATED: timeline -->
 
 ## Done, by month
 
 <!-- BEGIN GENERATED: done-by-month -->
-<details><summary><b>Dec 2026</b>: 45 done, 2 abandoned</summary>
+<details><summary><b>Dec 2026</b>: 47 done, 2 abandoned</summary>
 
 - `fork-bare-dr-hang`: Bare DynamoRIO hangs in control runs (✔ fixed). DynamoRIO without our client, and with an empty client, hung at exit in about 1 of 8 runs while threads started; the exit flag is now set under the lock new threads take.
 - `fork-exit-default-action`: Default action after the exit; first ender decides (✔ done · unrated). A fatal signal's default action is installed only once the other threads are gone, and the first thread to end the process decides how it ends, so no thread crashes in DynamoRIO's init and a later fault no longer changes the exit status.
@@ -360,6 +360,8 @@ Generated on 2026-12-08.
 - `fork-eintr-app-restart`: App signal decides EINTR restart (✔ done · successful). After the held list (#71), a pipe read whose handler has SA_RESTART could return EINTR when DynamoRIO ended it for a staged signal while an app signal was pending. That signal now decides whether the read restarts, as natively.
 - `fork-reroute-restart`: Reroute leaves syscall running (✔ done · successful). A signal the kernel handed to a thread that blocks it, and DynamoRIO passed on to one that does not, ended the first thread's read or accept with EINTR, and a thread starting under a transient signal count made it happen to an SA_RESTART read in about 1 run in 800. The reroute now leaves the syscall running, and the count changes only for signals whose state changes.
 - `fork-restart-window`: Signal in the syscall restart window (✔ done · successful). A signal the app handles, arriving while DynamoRIO restarts a blocking syscall, ran the handler and returned into the syscall: sigsuspend and pause slept past the signal (about 0.5% of sig_eintr runs) and a nanosleep returned 0 after its full time. The signal now ends the syscall as natively; an SA_RESTART handler no longer makes sigsuspend, pause, sleeps, poll, select or epoll run again.
+- `fork-held-48-cap`: Cap held 48s at signal limit (✔ done · successful). DynamoRIO holds the app's signal 48 itself, so a flood of them grew its lists without bound (4.2 GB in a minute). It now drops an instance past the app's RLIMIT_SIGPENDING, as the kernel would refuse it. The cap is about 3 KB a signal, so a big node's default limit can still exceed a small pod's memory limit.
+- `fork-thread-directed-tag`: Thread-directed signal stays with its thread (✔ done · mixed). A signal the app queued to one of its own threads with pthread_sigqueue was taken for the process's, so a thread that blocked it lost it to another thread. A tag in the siginfo now tells them apart. It holds locally; the runners never showed the wrong reroute, and a flood that leaves its handler with 48 blocked still ends only with the backpressure change.
 
 </details>
 
@@ -527,7 +529,7 @@ Each track has its own page with its tree, node table and per-node details.
 
 - [emu - instruction emulation](roadmap/tracks/emu.md): 10 nodes (7 done, 1 next, 1 parked, 1 abandoned)
 - [client - translator client](roadmap/tracks/client.md): 12 nodes (10 done, 2 abandoned)
-- [fork - DynamoRIO fork](roadmap/tracks/fork.md): 86 nodes (74 done, 3 in progress, 4 next, 2 parked, 3 abandoned)
+- [fork - DynamoRIO fork](roadmap/tracks/fork.md): 88 nodes (76 done, 3 in progress, 4 next, 2 parked, 3 abandoned)
 - [launch - launcher and exec](roadmap/tracks/launch.md): 4 nodes (3 done, 1 next)
 - [cache - translation cache](roadmap/tracks/cache.md): 10 nodes (5 done, 1 in progress, 1 next, 3 blocked)
 - [perf - performance](roadmap/tracks/perf.md): 29 nodes (21 done, 2 in progress, 1 next, 5 abandoned)

@@ -1290,6 +1290,52 @@ against the fix parts, 12 jobs interleaved run by run): `forcewin read-r 1` 10 w
 360 of 360 wrong against 0, forcewin susp, susp-r, sleep, sleep-r, read, read-r with 30 trials 0 everywhere. Suites 48079461898 and
 48086941626: the same failures on both sides apart from known flakes.
 
+**A thread-directed queued signal is never the process's** (fork branch `fix-thread-directed-queue`,
+[lhns/dynamorio#77](https://github.com/lhns/dynamorio/pull/77), merged as `d1c95393`). The app's `rt_tgsigqueueinfo` to one of its own
+threads (glibc's `pthread_sigqueue`) and its `rt_sigqueueinfo` to the process give the same siginfo (`SI_QUEUE`, pid, uid, value), so
+`signal_is_process_wide()` took every `SI_QUEUE` instance as the process's. For the signals the kernel cannot hold for the app (48, the
+nudge signal, the alarms), one sent to a thread that blocks it was rerouted to another thread that has it unblocked (natively it stays
+pending for the target), or staged for the process list (#71), where another thread's `sigtimedwait` could take it; under a flood the
+target spent its time staging, moving and taking back. The fix: in `pre_system_call()` the app's `rt_tgsigqueueinfo` to its own pid sends a
+copy of the app's siginfo with a tag in bytes 40..47 (unused by `SI_QUEUE`; the kernel passes them through, checked on 6.12), the app's
+buffer untouched and its register restored wherever the syscall ends or is skipped. The tag is taken out before the app can read a
+siginfo: in our handler (`record_pending_signal()`, as a local, 7d98e983: a nested 48 overwrote a per-thread copy), in our
+`sigtimedwait`, and in the kernel's own answer to an `rt_sigtimedwait` for a signal it held; a signalfd read cannot show it. Entries
+carry `thread_directed`, so the exit requeue (#65) no longer sends one to the process: natively it dies with the thread. Limit: a sender in
+another process using `rt_tgsigqueueinfo` on one of our threads is not tagged and is still taken as process-wide.
+**[measured]**:
+- Locally (docker, kernel 6.12, DynamoRIO alone): reroute of 48 (thread A blocks it, B takes it, main sends 50 to A) base wrong 3 of 3,
+  right 3 of 3 on the fix; `hold48` mask and jmp (a flood to a thread whose handler leaves with 48 blocked) base never finished, the fix 0.5-0.6 s.
+- On the runners it does not reproduce: lab-tdq 48224348407 (native, base `177684b4` and the fix interleaved; Xeon 6975P-C x4, EPYC 7763 x2;
+  24 and 12 runs per cell and arm) reroute 48, SIGUSR1, SIGRTMIN+1 and `leak` right on every run of both arms, client and DynamoRIO alone, so the
+  ctests here (`reroute-td-*`, `tag-leak`) pass on the old pin as well and guard against a regression only; `hold48` mask and jmp are killed
+  at 60 s on every run of both arms (8-10 GB VmHWM). Only the backpressure change (fork `fix-bp48-block`, not merged) ends them: lab-bp48tc
+  48224173469 killed 30 of 30 on base and on #77 and 0 with it, except `dr-jmp` 2 of 25 on Xeon 6975P-C.
+- Gate: suite-tdq 48224300914 no fix-only failure; ctest A/B lab-tdqct 48224315909 0 of 4 x 1,383 against 1 (`vfork-group-end`); stress lab-tdqst
+  48224333425 all 0; confirmation of 7d98e983 lab-tdq2 48274897199, the signal ctests 0 of 324 on both arms.
+
+**The app's held 48s are capped at `RLIMIT_SIGPENDING`** (fork branch `fix-bp48-cap`,
+[lhns/dynamorio#76](https://github.com/lhns/dynamorio/pull/76), merged as `ef7c4f0f`). 48 is our suspend signal (ADR 0013), never blocked in the
+kernel, so the kernel never refuses an instance to the sender as it does natively at `RLIMIT_SIGPENDING`: a flood grew our pending lists
+without bound (`storm48` on EPYC 9V45 4.2 GB in 60 s; a thread-directed flood at a thread that blocks 48, 1.9 GB in 3 s). The process now counts the
+app's 48s that it holds (each thread's list, an atomic count kept by the pending helpers, plus the process list of #71); past the app's
+`RLIMIT_SIGPENDING`, read at init, a new instance is dropped at receipt (`num_signals_dropped`), the closest to the sender's EAGAIN. With
+`RLIM_INFINITY` there is no cap. Natively the limit counts every signal the user has queued; here only these, so the cap is never tighter.
+Fork resets the count; thread exit takes its own entries out before the sighand can be freed (the first version, 8291ef75, did it after
+`signal_info_exit_sigaction()`: a NULL dereference at every vfork child's exit, so every vfork, clone3, exec, spawn, setuid and docker ctest hung
+and the exit lab was 100 of 100 bad; fixed in `f7dde37e`, rebased as `87b87379`). Debug builds check each thread's count at every delivery.
+**[measured]**: lab-bp48g 48189858141 (base against the fix, interleaved, peak VmHWM, `hold48 pile`: a thread blocking 48, flooded with thread-directed 48s for 3 s):
+EPYC 9V45 1.9-2.0 GB to 172 MB, 9V74 1.6 GB to 172 MB, 7763 0.8-1.0 GB to 83 MB at a limit of 58,121; under `prlimit --sigpending=1000` 1.5-1.9 GB to 6-8 MB (native 1 MB, the
+kernel holds them); `storm48` peak 9V45 4.2 GB to 173 MB. Stalls are unchanged: this bounds memory only. Gate: suite-bp48d2 48280297047 no fix-only
+failure; ctest A/B lab-bp48dct2 48280266387 0 of 4 x 1,383 on both arms; stress lab-bp48dst2 48280281270 all 0; the rebase, lab-bp48drb 48316070427, the signal, vfork,
+clone3, exec, spawn and setuid ctest groups 0 of 534 on both arms, exit lab 0 of 100.
+- *The bound's scale.* 172 MB at a limit of 58,121 is about 3 KB per held signal, so
+  the cap is `3 KB x RLIMIT_SIGPENDING`, per process. The kernel's default limit is `max_threads / 2` at boot, which is about the machine's RAM
+  divided by 256 KiB, so the cap is about 1.2% of the node's RAM (3 GB on a 256 GB node), not of the pod's memory limit: a container inherits
+  the node's default and a cgroup limit does not lower it. Not measured on the cluster: it has no v3compat canary pod to `ulimit -i` in (2026-12-09, no
+  RuntimeClass or pod of ours). So the bound does **not** fit a small pod limit on a big node (a 512 MiB pod is covered only at a limit under about 170,000,
+  a node under about 44 GB); the wrapper can lower it (`setrlimit` before the exec) where the pod's limit is known. Recommended, not built.
+
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
 `fix-group-end-park`, `ef6c6001`, not merged). After #33 a thread past the unlocked check of a claimed group end could
 in principle run its locked init after the default action, and a parked thread left its signals unblocked. The branch

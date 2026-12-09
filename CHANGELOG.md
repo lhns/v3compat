@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fork pin `ef7c4f0f` (lhns/dynamorio#76, #77): a signal the app queues to one of its own threads with `pthread_sigqueue` stays with that
+  thread (it could go to another thread, or be taken by another thread's `sigtimedwait`, when the target blocked it), and the app's held
+  instances of signal 48 stop at its `RLIMIT_SIGPENDING` (a flood of them grew memory without bound: 1.9 GB in 3 s, 4 GB in a minute).
 - Fork pin `177684b4` (lhns/dynamorio#75): a signal the app blocks in one thread but not in another no longer ends that thread's blocking
   `read` or `accept` with `EINTR` (natively the signal never touches it), and an `SA_RESTART` pipe `read` no longer returns `EINTR` on
   rare occasions when threads are starting (about 1 run in 800 of a single-trial test).
