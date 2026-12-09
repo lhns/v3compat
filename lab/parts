@@ -1,5 +1,5 @@
 # ctest A/B: base 177684b4 against D (fix-bp48-cap), every test, 3 rounds, interleaved; a test alive at 240 s is dumped.
-c1 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 8291ef75e859fbc0c8c146c749dd7e4a72dec580
-c2 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 8291ef75e859fbc0c8c146c749dd7e4a72dec580
-c3 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 8291ef75e859fbc0c8c146c749dd7e4a72dec580
-c4 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df 8291ef75e859fbc0c8c146c749dd7e4a72dec580
+c1 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df f7dde37e5b151813972a45b32df3b1e2c8ac9fcb
+c2 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df f7dde37e5b151813972a45b32df3b1e2c8ac9fcb
+c3 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df f7dde37e5b151813972a45b32df3b1e2c8ac9fcb
+c4 bash lab/ctestab.sh 3 177684b4733dc153e2c98b4563f864a7150fe9df f7dde37e5b151813972a45b32df3b1e2c8ac9fcb
