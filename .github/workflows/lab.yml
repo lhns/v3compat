@@ -37,8 +37,8 @@ jobs:
           cmake -S . -B build
           cmake --build build -j
           case "${{ matrix.part.name }}" in ab*)
-            git fetch -q origin main
-            git worktree add /tmp/base origin/main
+            git fetch -q origin main base-holdtime
+            git worktree add /tmp/base origin/base-holdtime
             cmake -S /tmp/base -B /tmp/base/build
             cmake --build /tmp/base/build -j ;;
           esac

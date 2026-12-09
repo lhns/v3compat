@@ -43,8 +43,13 @@ for i in $(seq "$N"); do
     echo "@@R $a $i $p $rc $hang $out $(grep '^@@T' lab-out/e.txt | awk '{print $2 "=" $3}' | tr '\n' ' ')" >> lab-out/runs.txt
   done
 done
+# Hold times (diag-holdtime builds): b arms with the base's symbols, the others with this branch's.
+if [ -f lab-out/holds.txt ]; then
+  BDBG=$HOME/.cache/v3compat/dr-$(sed -n 's/^set(V3COMPAT_DR_COMMIT \([0-9a-f]*\))/\1/p' /tmp/base/cmake/FetchDynamoRIO.cmake 2>/dev/null)/lib64/release/libdynamorio.so.debug
+  { printf '#include <stdio.h>\n#include <time.h>\n#include <x86intrin.h>\nint main(void){struct timespec a,b,d={0,200000000};unsigned long long t0,t1;clock_gettime(CLOCK_MONOTONIC,&a);t0=__rdtsc();nanosleep(&d,0);t1=__rdtsc();clock_gettime(CLOCK_MONOTONIC,&b);printf("%%.4f\\n",(t1-t0)/((b.tv_sec-a.tv_sec)*1e9+(b.tv_nsec-a.tv_nsec)));return 0;}\n' > /tmp/tsc.c && gcc -O2 /tmp/tsc.c -o /tmp/tsc && python3 lab/holds.py lab-out/holds.txt "$DBG" "$(/tmp/tsc)" "$(echo $ARMS | tr " " "\\n" | grep -v "^b" | tr "\\n" " ")" | tee lab-out/holds-summary.txt | grep '^RESULT'; }
+  python3 lab/holds.py lab-out/holds.txt "$BDBG" "$(/tmp/tsc)" "$(echo $ARMS | tr " " "\\n" | grep "^b" | tr "\\n" " ")" | tee -a lab-out/holds-summary.txt | grep '^RESULT'
+fi
 if [ -n "$NOTRACE" ]; then
-  [ -f lab-out/holds.txt ] && { printf '#include <stdio.h>\n#include <time.h>\n#include <x86intrin.h>\nint main(void){struct timespec a,b,d={0,200000000};unsigned long long t0,t1;clock_gettime(CLOCK_MONOTONIC,&a);t0=__rdtsc();nanosleep(&d,0);t1=__rdtsc();clock_gettime(CLOCK_MONOTONIC,&b);printf("%%.4f\\n",(t1-t0)/((b.tv_sec-a.tv_sec)*1e9+(b.tv_nsec-a.tv_nsec)));return 0;}\n' > /tmp/tsc.c && gcc -O2 /tmp/tsc.c -o /tmp/tsc && python3 lab/holds.py lab-out/holds.txt "$DBG" "$(/tmp/tsc)" "$ARMS" | tee lab-out/holds-summary.txt | grep '^RESULT'; }
   for a in $ARMS; do
     awk -v a=$a '$2 == a {n++; if ($5 != 3) {b++; r[$5]++}; h += $6; o += $7} END {s = ""; for (k in r) s = s " " k ":" r[k];
       printf "RESULT %s: %d runs, status != 3 in %d (%s ), hangs %d, children outliving %d\n", a, n, b, s, h, o}' lab-out/runs.txt
