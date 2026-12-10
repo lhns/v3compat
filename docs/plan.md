@@ -1290,6 +1290,56 @@ against the fix parts, 12 jobs interleaved run by run): `forcewin read-r 1` 10 w
 360 of 360 wrong against 0, forcewin susp, susp-r, sleep, sleep-r, read, read-r with 30 trials 0 everywhere. Suites 48079461898 and
 48086941626: the same failures on both sides apart from known flakes.
 
+**A thread-directed queued signal is never the process's** (fork branch `fix-thread-directed-queue`,
+[lhns/dynamorio#77](https://github.com/lhns/dynamorio/pull/77), merged as `d1c95393`). The app's `rt_tgsigqueueinfo` to one of its own
+threads (glibc's `pthread_sigqueue`) and its `rt_sigqueueinfo` to the process give the same siginfo (`SI_QUEUE`, pid, uid, value), so
+`signal_is_process_wide()` took every `SI_QUEUE` instance as the process's. For the signals the kernel cannot hold for the app (48, the
+nudge signal, the alarms), one sent to a thread that blocks it was rerouted to another thread that has it unblocked (natively it stays
+pending for the target), or staged for the process list (#71), where another thread's `sigtimedwait` could take it; under a flood the
+target spent its time staging, moving and taking back. The fix: in `pre_system_call()` the app's `rt_tgsigqueueinfo` to its own pid sends a
+copy of the app's siginfo with a tag in bytes 40..47 (unused by `SI_QUEUE`; the kernel passes them through, checked on 6.12), the app's
+buffer untouched and its register restored wherever the syscall ends or is skipped. The tag is taken out before the app can read a
+siginfo: in our handler (`record_pending_signal()`, as a local, 7d98e983: a nested 48 overwrote a per-thread copy), in our
+`sigtimedwait`, and in the kernel's own answer to an `rt_sigtimedwait` for a signal it held; a signalfd read cannot show it. Entries
+carry `thread_directed`, so the exit requeue (#65) no longer sends one to the process: natively it dies with the thread. Limit: a sender in
+another process using `rt_tgsigqueueinfo` on one of our threads is not tagged and is still taken as process-wide.
+**[measured]**:
+- Locally (docker, kernel 6.12, DynamoRIO alone): reroute of 48 (thread A blocks it, B takes it, main sends 50 to A) base wrong 3 of 3,
+  right 3 of 3 on the fix; `hold48` mask and jmp (a flood to a thread whose handler leaves with 48 blocked) base never finished, the fix 0.5-0.6 s.
+- On the runners lab-tdq 48224348407 (native, base `177684b4` and the fix interleaved; Xeon 6975P-C x4, EPYC 7763 x2;
+  24 and 12 runs per cell and arm) saw reroute 48, SIGUSR1, SIGRTMIN+1 and `leak` right on every run of both arms, client and DynamoRIO alone; `hold48` mask and jmp were killed
+  at 60 s on every run of both arms (8-10 GB VmHWM). The pin's lab later reproduced the wrong reroute of 48 with the ctest `reroute-td-48` (see "The pin moved on to `ef7c4f0f`":
+  60 of 60 bad on `177684b4`, 0 of 60 on the new pin), so lab-tdq's reroute cell did not exercise it; `reroute-td-10`, `-35` and `tag-leak` pass on both pins and guard against a regression
+  only. The flood is not ended by #77: lab-bp48tc 48224173469 (the backpressure change, fork `fix-bp48-block`, not merged) killed 30 of 30 on base and on #77 and 0 with it,
+  except `dr-jmp` 2 of 25 on Xeon 6975P-C; on `ef7c4f0f` (#76 and #77) the client ended 0 of 8 killed, DynamoRIO alone 4 of 8 bad.
+- Gate: suite-tdq 48224300914 no fix-only failure; ctest A/B lab-tdqct 48224315909 0 of 4 x 1,383 against 1 (`vfork-group-end`); stress lab-tdqst
+  48224333425 all 0; confirmation of 7d98e983 lab-tdq2 48274897199, the signal ctests 0 of 324 on both arms.
+
+**The app's held 48s are capped at `RLIMIT_SIGPENDING`** (fork branch `fix-bp48-cap`,
+[lhns/dynamorio#76](https://github.com/lhns/dynamorio/pull/76), merged as `ef7c4f0f`). 48 is our suspend signal (ADR 0013), never blocked in the
+kernel, so the kernel never refuses an instance to the sender as it does natively at `RLIMIT_SIGPENDING`: a flood grew our pending lists
+without bound (`storm48` on EPYC 9V45 4.2 GB in 60 s; a thread-directed flood at a thread that blocks 48, 1.9 GB in 3 s). The process now counts the
+app's 48s that it holds (each thread's list, an atomic count kept by the pending helpers, plus the process list of #71); past the app's
+`RLIMIT_SIGPENDING`, read at init, a new instance is dropped at receipt (`num_signals_dropped`), the closest to the sender's EAGAIN. With
+`RLIM_INFINITY` there is no cap. Natively the limit counts every signal the user has queued; here only these, so the cap is never tighter.
+Fork resets the count; thread exit takes its own entries out before the sighand can be freed (the first version, 8291ef75, did it after
+`signal_info_exit_sigaction()`: a NULL dereference at every vfork child's exit, so every vfork, clone3, exec, spawn, setuid and docker ctest hung
+and the exit lab was 100 of 100 bad; fixed in `f7dde37e`, rebased as `87b87379`). Debug builds check each thread's count at every delivery.
+**[measured]**: lab-bp48g 48189858141 (base against the fix, interleaved, peak VmHWM, `hold48 pile`: a thread blocking 48, flooded with thread-directed 48s for 3 s):
+EPYC 9V45 1.9-2.0 GB to 172 MB, 9V74 1.6 GB to 172 MB, 7763 0.8-1.0 GB to 83 MB at a limit of 58,121; under `prlimit --sigpending=1000` 1.5-1.9 GB to 6-8 MB (native 1 MB, the
+kernel holds them); `storm48` peak 9V45 4.2 GB to 173 MB. Stalls are unchanged: this bounds memory only. Gate: suite-bp48d2 48280297047 no fix-only
+failure; ctest A/B lab-bp48dct2 48280266387 0 of 4 x 1,383 on both arms; stress lab-bp48dst2 48280281270 all 0; the rebase, lab-bp48drb 48316070427, the signal, vfork,
+clone3, exec, spawn and setuid ctest groups 0 of 534 on both arms, exit lab 0 of 100.
+- *The bound's scale* (2026-12-09). **[measured]** 172 MB at a limit of 58,121 on the runners is about 3 KB per held signal, so the cap is
+  `3 KB x RLIMIT_SIGPENDING` per process. **[measured, one point]** a Docker host with 63.8 GiB of RAM gave `ulimit -i` 260,960 (RAM divided by 256 KiB).
+  **[inferred]** the kernel sets the default at boot to `max_threads / 2`, which is that ratio, and a container inherits the node's value (a cgroup
+  memory limit does not lower it); so the cap is about 1.2% of the node's RAM, not of the pod's limit. The cluster's nodes (`kubectl get nodes`, read-only,
+  capacity.memory): kube-worker-02, -03 and -04 about 64 GiB, kube-worker-gpu-01 about 23 GiB, hence a limit near 261,000 and a cap near 780 MB, and near 96,000 and
+  290 MB on the gpu node. **Not measured in a pod:** the cluster has no v3compat canary pod or RuntimeClass to `ulimit -i` in (checked 2026-12-09), and the
+  pod memory limits are not known here. So the cap does not fit a pod limit under about 1 GiB (a 512 MiB pod is covered only below a limit of about 170,000);
+  it bounds the growth from unbounded to a fixed size, not to one that fits every pod. Open, recommended and not built: the wrapper lowers `RLIMIT_SIGPENDING`
+  (a `setrlimit` before the exec, to a figure that fits the pod's limit); the canary pod's actual `ulimit -i` and limit settle it.
+
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
 `fix-group-end-park`, `ef6c6001`, not merged). After #33 a thread past the unlocked check of a claimed group end could
 in principle run its locked init after the default action, and a parked thread left its signals unblocked. The branch
@@ -1340,6 +1390,35 @@ bad against 0 (alone and under the client); `sig_chld`, `sig_nested` 6 of 6 agai
 fix (Xeon 6975P-C, 40 runs): client `sig jit` signals 3577 to 3561, iterations 1229 to 1232; `jit` iterations 891 to 880;
 DynamoRIO alone `sig jit` 5746 to 5801 signals; the 1 s short loop 9032 to 9008; `bench/ab.sh 6` medians duckdb compute
 0.81 to 0.805 s, varied 7.24 to 7.61 s (ranges overlap), Java 8.16 to 8.15 s, Node 2.89 to 2.91 s, digests equal native.
+
+**The pin moved on to `ef7c4f0f`** (#76 and #77) against `177684b4`, interleaved in each job (lab `lab-pin-ef7c4f0f`, run 48357511900; suite 48355717208;
+Xeon 6975P-C, 8573C, 8370C, EPYC 9V74, 9V45, 7763) **[measured]**, bad of runs, old then new:
+- *`reroute_td 48`, `hold48 pile`* (`lab/pinab.sh td`, 20 runs per cell in each of three jobs, EPYC 7763 and Xeon 6975P-C x2; `pile` under `prlimit --sigpending=1000`):
+  `reroute_td 48` the client 60 of 60 bad then 0 of 60, DynamoRIO alone 60 of 60 then 0 of 60 (exit 1 on the old pin in every run; the lab keeps no stdout, so what it printed is not
+  recorded); `pile` the client 57 of 60 then 0 of 60 (one old-pin run killed at 60 s, the rest exit 1), alone 57 of 60 then 0 of 60. `reroute_td 10` and `35` and `tag_leak` 0 of 60 on both
+  pins, client and alone; native 0 of 60 in every cell on both. So the wrong reroute of 48 does reproduce on the runners with this test (lab-tdq, above, did not see it).
+- *The flood* (`hold48 mask` and `jmp`, `lab/pinab.sh flood`, 4 runs per cell, one job, EPYC 9V45; a 60 s limit): the client 8 of 8 killed at 60 s then 0 of 8 (slowest 15.5 s mask,
+  6.1 s jmp); DynamoRIO alone 8 of 8 killed then 4 of 8 bad (mask 1 killed; jmp 2 killed and 1 exit 3 from the test's watchdog); native 0 of 8, 0.4 s. So on the new pin the flood
+  mostly ends under the client and half of the time alone: not killed at 60 s everywhere, and not a ctest while it can hang. **[inferred]** from the cap of #76, which bounds what
+  the stalled thread's lists hold; the lab measured no memory.
+- *`sig_eintr`* (200 runs per cell, Xeon 8573C): 0 of 200 and 0, client and alone. `forcewin read-r 1` (`fw1`, 1,500 runs per cell, Xeon 8370C) 0 of 1,500 and 0, client and alone;
+  `forcewin read-r` with 30 trials (40 runs, EPYC 7763) 0 of 40 and 0; `reroute` (`rr`, 40 runs, Xeon 6975P-C) client, alone and native 0 of 40 and 0. `restartwin` (`rw`, 20 runs, EPYC 7763),
+  the six cells, client and alone: 0 of 20 and 0. `stormp` (20 runs, Xeon 6975P-C and EPYC 9V74): 0 of 40 and 0 on the client; alone 1 of 40 (Xeon, exit 1) then 0.
+- *Held list, exits and vfork* (`held` 20 runs, EPYC 7763 and 9V45; `exits` 8 runs, EPYC 7763 x2; `vf` 20 runs, Xeon 6975P-C and 8573C): `join_wait`, `held_intr` read and accept, `wait_intr` plain and
+  restart, client and alone, 0 of 40 and 0; `churn`, `churnd`, `sigchld`, `sigchldflags`, `siglate`, `signested`, `sigrestart`, `spawn`, `suspendsig`, `vfsig`, `vfexit`, `vfsig-dyn`, `vfsig-static`,
+  `vfsigd-dyn`, `vfkill` 0 and 0; `te64`, `tenproc` and `vfsig-term` end with the test's status on both pins (all runs, as before). `suspend_sig` ign, handler, linger and wait 20 of 20
+  ok in every arm of two jobs (EPYC 9V74, Xeon 6975P-C). `vkill` 50 per cell (EPYC 7763), `exit_faulting` 400 per cell (client and alone, Xeon 6975P-C), the `kh` cells (30 cells, 20 runs, EPYC 7763): 0 and 0.
+- *Stress set* (0 bad on both pins): signal stress 130 per job, 390 per pin (Xeon 6975P-C x2, EPYC 7763), `regc` and `regd` 50 per kind (EPYC 9V74, Xeon 6975P-C), short loop 400
+  (EPYC 9V45), traces on 40 per cell and time 40 per cell (EPYC 9V45), duckdb 30 (EPYC 9V74). Work per second, one job, old to new: signal stress (Xeon 6975P-C, 130 runs) signals 3201
+  to 3172 and 3298 to 3292, iterations 1283 to 1285 and 1268 to 1270; (EPYC 7763) signals 1508 to 1622, iterations 1342 to 1318; short loop (EPYC 9V45, 400 runs) signals 6532 to 6701,
+  iterations 611 to 575. The change touches signal bookkeeping only; no benchmark job.
+- *New ctests* (`lab/newtests.sh`, 20 runs per case in each of three jobs, Xeon 6975P-C x2 and EPYC 9V74): `reroute-td-48`, `-10`, `-35`, `tag-leak`, `hold48-pile` and their `-native` twins 0 of 60
+  failed each, registered. The other ctest groups (Xeon 6975P-C): signal and sync 97 cases x10, vfork, exec, spawn and sigchld 172 cases x10, exit-status 30 cases x20: 0 failed.
+- *DynamoRIO's suite* (run 48355717208, release and debug, a and b; debug a EPYC 9V74, debug b EPYC 7763, release a Xeon 8573C, release b EPYC 9V45): nothing fails only on the new side beyond known flakes;
+  first-pass failures, old pin and new: debug a 3 and 3, debug b 8 and 5, release a 10 and 11, release b 10 and 12; after rerun 2 and 2, 2 and 3, 8 and 8, 9 and 9. The one extra after
+  rerun, `linux.signal_pre_syscall` in debug b, is a known flake (5 and 4 of 20 on repeat). One-sided repeats of 20 (old, new): `client.attach_test` 2 and 0, 1 and 1; `tool.drcachesim.instr-only-trace` 1 and 5;
+  `sample.memval_simple` 3 and 6; `tool.drcacheoff.synch_attach` 3 and 3; `tool.drcachesim.threads-with-config-file` 2 and 0; `client.detach_test` 20 and 20; `api.detach_signal` 0 and 1;
+  `coherence`, `longblock`, `drx_sleep_scale-test`, `schedule_stats_nopreempt` 0 and 0.
 
 **The pin moved on to `177684b4`** (#75) against `5ecffdb8`, interleaved in each job (lab `lab-pin-177684b4`, run 48115035997; suite 48114690457;
 Xeon 6975P-C, 6973P-C, 8573C, 8370C, EPYC 9V74, 7763) **[measured]**, bad of runs, old then new:
@@ -1998,6 +2077,14 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
     order under a flood (40 to 60% of instances arrive below the highest seen, about 1% natively); the cost per delivery (about 7x
     native); a kernel fault's default action hits the `heap.c:2029` assert in debug builds (unfreed blocks at exit), as init or not;
     a core after one thread `tgkill`s another with a fatal signal lists only the target thread.
+  - *A flood of 48s at a thread that leaves its handler with 48 blocked* (`hold48 mask` and `jmp`, `lab/defer/hold48.c`; the sigreturn mask or a `siglongjmp`),
+    then main exits the process while that thread spins with the rest pending: natively it ends at once; on the runners it is killed at 60 s (8-10 GB) on the pin
+    before #76 and #77 and on #77 (lab-tdq), though a local docker run ended in 0.5 s on #77. On `ef7c4f0f` (see "The pin moved on to `ef7c4f0f`") the client ended in
+    6 to 16 s on 8 of 8 runs and DynamoRIO alone was bad on 4 of 8 (3 killed at 60 s, one watchdog exit), so the cap of #76 mostly ends it. The backpressure change
+    (fork `fix-bp48-block`, not merged; lab-bp48tc 48224173469: 0 of 30 killed, `dr-jmp` 2 of 25) ended it more fully. The two flood variants are not ctests yet; `hold48 pile`
+    is (`hold48-pile`). #76 bounds the memory; the stall is not gone on DynamoRIO alone.
+  - *The cap against small pod limits:* see "The bound's scale" under #76; the wrapper lowering `RLIMIT_SIGPENDING` is recommended, not built.
+  - *A sender in another process using `rt_tgsigqueueinfo` on one of our threads* is not tagged (#77) and is taken as process-wide.
   - *A timed `FUTEX_WAIT` restarts with the app's full timeout* after a handler with `SA_RESTART`, where natively it is
     -ERESTART_RESTARTBLOCK and returns EINTR. Only a raw futex call with a relative timeout whose wait our handler ends (#72's window,
     #73's pending app signal, the before-entry path) and whose handler has `SA_RESTART`; glibc retries EINTR, so its users wait the

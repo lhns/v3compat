@@ -90,6 +90,8 @@ flowchart TB
     fork_restart_window["✔ Signal in the<br/>syscall restart window"]
     fork_eintr_app_restart["✔ App signal decides<br/>EINTR restart"]
     fork_reroute_restart["✔ Reroute leaves<br/>syscall running"]
+    fork_thread_directed_tag["✔ Thread-directed<br/>signal stays with its<br/>thread"]
+    fork_held_48_cap["✔ Cap held 48s at<br/>signal limit"]
     fork_exit_lock_review("○ Review the fork's<br/>exit lock change")
     fork_reset_fix["⏸ Make the cache reset<br/>safe"]
     fork_signal_hang ~~~ fork_thread_private
@@ -180,8 +182,10 @@ flowchart TB
     fork_process_held ~~~ fork_restart_window
     fork_receive_defer ~~~ fork_eintr_app_restart
     fork_restart_window ~~~ fork_reroute_restart
-    fork_eintr_app_restart ~~~ fork_exit_lock_review
-    fork_eintr_app_restart ~~~ fork_reset_fix
+    fork_eintr_app_restart ~~~ fork_thread_directed_tag
+    fork_reroute_restart ~~~ fork_held_48_cap
+    fork_thread_directed_tag ~~~ fork_exit_lock_review
+    fork_thread_directed_tag ~~~ fork_reset_fix
     fork_signal_hang --> fork_thread_private
     fork_signal_hang --> fork_build
     fork_build --> fork_clone3
@@ -261,6 +265,8 @@ flowchart TB
     fork_process_held --> fork_restart_window
     fork_process_held --> fork_eintr_app_restart
     fork_eintr_app_restart --> fork_reroute_restart
+    fork_process_held --> fork_thread_directed_tag
+    fork_thread_directed_tag --> fork_held_48_cap
     fork_vfork_kill --> fork_exit_lock_review
     fork_safe_spot --> fork_reset_fix
     classDef vsucc fill:#2e9e4f,stroke:#1b6b34,color:#fff
@@ -281,7 +287,7 @@ flowchart TB
     class fork_thread_private,fork_vfork_state,fork_group_end_park dead
     class fork_build,fork_clone3,fork_exit_default_action,fork_exit_shift,fork_flush_synch_batch unrated
     class fork_cache_reset,fork_vfork_kill mixed
-    class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate,fork_jvm_crash_jspawn,fork_jvm_trap_spawn,fork_sigchld_flags,fork_flush_last_fragment,fork_mprotect_holes,fork_squash_lock_order,fork_vfork_ledger_atomic,fork_init_ignores,fork_thread_start_mask,fork_exit_requeue,fork_sigtimedwait_order,fork_pending_tail,fork_process_held,fork_restart_window,fork_eintr_app_restart,fork_reroute_restart succ
+    class fork_rebase,fork_refuse_untranslatable,fork_exit_sigsegv,fork_bare_dr_hang,fork_vfork_window,fork_vfork_kill_gate,fork_jvm_crash_jspawn,fork_jvm_trap_spawn,fork_sigchld_flags,fork_flush_last_fragment,fork_mprotect_holes,fork_squash_lock_order,fork_vfork_ledger_atomic,fork_init_ignores,fork_thread_start_mask,fork_exit_requeue,fork_sigtimedwait_order,fork_pending_tail,fork_process_held,fork_restart_window,fork_eintr_app_restart,fork_reroute_restart,fork_thread_directed_tag,fork_held_48_cap succ
     class fork_regstress_segv,fork_reset_fix parked
     class fork_signal_deviations,fork_exit_synch_limit,fork_fmajit_rare,fork_ignored_signal_eintr,fork_java_spawn_rate,fork_receive_defer finding
     class fork_exit_lock_review next
@@ -377,6 +383,8 @@ flowchart TB
 | `fork-restart-window` | Signal in the syscall restart window | fix | agent | done | successful | 2026-12-07 | 2026-12-08 | fork-process-held |  |  | sig_eintr: 11 hangs of 1,200 to 0 | lhns/dynamorio#72; lhns/dynamorio#74; branch fix-restart-window; branch fix-before-entry-restart2; branch lab-eintrfix; branch lab-pin-5ecffdb8; docs/plan.md |
 | `fork-eintr-app-restart` | App signal decides EINTR restart | fix | agent | done | successful | 2026-12-07 | 2026-12-08 | fork-process-held |  |  | read-r: 109 of 120 to 120 of 120 | lhns/dynamorio#73; branch fix-eintr-app-restart2; branch lab-readrfix; branch lab-pin-5ecffdb8; docs/plan.md |
 | `fork-reroute-restart` | Reroute leaves syscall running | fix | agent | done | successful | 2026-12-08 | 2026-12-08 | fork-eintr-app-restart |  |  | read-r trial 0: 23 of 18,000 to 0 | lhns/dynamorio#75; branch fix-reroute-restart; branch lab-eintr0; branch lab-pin-177684b4; docs/plan.md |
+| `fork-thread-directed-tag` | Thread-directed signal stays with its thread | fix | agent | done | successful | 2026-12-08 | 2026-12-09 | fork-process-held |  |  | reroute_td 48 on the runners: 60 of 60 bad to 0 of 60 | lhns/dynamorio#77; branch fix-thread-directed-queue; branch lab-tdq; branch lab-pin-ef7c4f0f; docs/plan.md |
+| `fork-held-48-cap` | Cap held 48s at signal limit | fix | agent | done | successful | 2026-12-08 | 2026-12-09 | fork-process-held, fork-thread-directed-tag |  |  | hold48 pile 9V45: 1.9 GB to 172 MB | lhns/dynamorio#76; branch fix-bp48-cap; branch lab-bp48g; branch lab-pin-ef7c4f0f; docs/plan.md |
 | `fork-receive-defer` | Receive-time drop of a held 48 | defect | agent | next | unrated | 2026-12-05 |  | fork-app-48-no-dcontext |  |  |  | docs/plan.md |
 | `fork-kernel-hold` | Kernel holds app-blocked signals | fix | agent | done | very-successful | 2026-12-04 | 2026-12-05 | fork-nested-signal-drop |  |  | 0/60 | docs/plan.md; lhns/dynamorio#53; lhns/dynamorio#64; branch lab-a-hold |
 
@@ -468,6 +476,8 @@ flowchart TB
 | `fork-restart-window` | Signal in the syscall restart window | `sig_eintr` 11 hangs of 1,200 against 0 | sig_eintr: 11 hangs of 1,200 to 0 | A signal the app handles, arriving while DynamoRIO restarts a blocking syscall, ran the handler and returned into the syscall: sigsuspend and pause slept past the signal (about 0.5% of sig_eintr runs) and a nanosleep returned 0 after its full time. The signal now ends the syscall as natively; an SA_RESTART handler no longer makes sigsuspend, pause, sleeps, poll, select or epoll run again. |  |  |  |  |  |
 | `fork-eintr-app-restart` | App signal decides EINTR restart | `read-r` fix 120/120 with and without the forced-window hook, against base 109 and 108 of 120 | read-r: 109 of 120 to 120 of 120 | After the held list (#71), a pipe read whose handler has SA_RESTART could return EINTR when DynamoRIO ended it for a staged signal while an app signal was pending. That signal now decides whether the read restarts, as natively. |  |  |  |  |  |
 | `fork-reroute-restart` | Reroute leaves syscall running | the client 8 of 9,000 wrong then 0 of 9,000 | read-r trial 0: 23 of 18,000 to 0 | A signal the kernel handed to a thread that blocks it, and DynamoRIO passed on to one that does not, ended the first thread's read or accept with EINTR, and a thread starting under a transient signal count made it happen to an SA_RESTART read in about 1 run in 800. The reroute now leaves the syscall running, and the count changes only for signals whose state changes. |  |  |  |  |  |
+| `fork-thread-directed-tag` | Thread-directed signal stays with its thread | the client 60 of 60 bad then 0 of 60 | reroute_td 48 on the runners: 60 of 60 bad to 0 of 60 | A signal the app queued to one of its own threads with pthread_sigqueue was taken for the process's, so a thread that blocked it lost it to another thread. A tag in the siginfo now tells them apart: the reroute test of signal 48 failed on every run of the old pin on the runners and passes on the new one. A flood that leaves its handler with 48 blocked is not fully ended: the client now finishes it, DynamoRIO alone still hangs in half the runs. |  |  |  |  |  |
+| `fork-held-48-cap` | Cap held 48s at signal limit | `storm48` peak 9V45 4.2 GB to 173 MB | hold48 pile 9V45: 1.9 GB to 172 MB | DynamoRIO holds the app's signal 48 itself, so a flood of them grew its lists without bound (4.2 GB in a minute). It now drops an instance past the app's RLIMIT_SIGPENDING, as the kernel would refuse it. The cap is about 3 KB a signal, so a big node's default limit can still exceed a small pod's memory limit. |  |  |  |  |  |
 | `fork-receive-defer` | Receive-time drop of a held 48 |  |  | An unpaced storm of the app's own 48 still loses one instance in most runs (99 and 117 of 120 on the fix): the receive-time drop. Not fixed yet. |  |  |  |  |  |
 | `fork-kernel-hold` | Kernel holds app-blocked signals | 60/60 bad \| 0/60 \| fixed | 0/60 | DynamoRIO held the signals the app blocks in its own list, where sigwaitinfo, sigtimedwait, sigwait, sigpending and signalfd could not see them, so a daemon waiting for SIGTERM could not shut down. The kernel now holds them; the app's own signal 48 and execve remain. |  |  |  |  |  |
 
