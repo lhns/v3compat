@@ -227,6 +227,13 @@ v3test(regstress-fmajit stdout-has ok exit 0 -- ${RUN} -- $<TARGET_FILE:regstres
 add_executable(killed killed.c)
 v3test(killed stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:killed>)
 v3test(killed-native stdout-has PASS exit 0 -- $<TARGET_FILE:killed>)
+# A real-time signal that kills the program at a full signal queue: the parent sees it killed by that signal.
+add_executable(rt_fatal_fullq rt_fatal_fullq.c)
+target_link_options(rt_fatal_fullq PRIVATE -pthread)
+foreach(c main thread tgkill)
+  v3test(rt-fatal-fullq-${c} stdout-has PASS exit 0 -- ${RUN} -- $<TARGET_FILE:rt_fatal_fullq> ${c})
+  v3test(rt-fatal-fullq-${c}-native stdout-has PASS exit 0 -- $<TARGET_FILE:rt_fatal_fullq> ${c})
+endforeach()
 # A signal sent to a thread before DynamoRIO has initialized it goes to the program's handler.
 add_executable(thread_start_sig thread_start_sig.c)
 target_link_options(thread_start_sig PRIVATE -pthread)
