@@ -1337,8 +1337,10 @@ clone3, exec, spawn and setuid ctest groups 0 of 534 on both arms, exit lab 0 of
   capacity.memory): kube-worker-02, -03 and -04 about 64 GiB, kube-worker-gpu-01 about 23 GiB, hence a limit near 261,000 and a cap near 780 MB, and near 96,000 and
   290 MB on the gpu node. **Not measured in a pod:** the cluster has no v3compat canary pod or RuntimeClass to `ulimit -i` in (checked 2026-12-09), and the
   pod memory limits are not known here. So the cap does not fit a pod limit under about 1 GiB (a 512 MiB pod is covered only below a limit of about 170,000);
-  it bounds the growth from unbounded to a fixed size, not to one that fits every pod. Open, recommended and not built: the wrapper lowers `RLIMIT_SIGPENDING`
-  (a `setrlimit` before the exec, to a figure that fits the pod's limit); the canary pod's actual `ulimit -i` and limit settle it.
+  it bounds the growth from unbounded to a fixed size, not to one that fits every pod. Lowering `RLIMIT_SIGPENDING` in the wrapper is ruled out for now:
+  our suspend needs a free slot in that queue, and an app that fills it hangs every synch on the shipped pin (lab-hblock run 48401529085, `qfill` under
+  `prlimit --sigpending=1000`: 36 of 36 hung on 177684b4 and on ef7c4f0f, native ends in 0.2 s). A smaller limit makes that easier to hit. The slot-free
+  suspend (Open items) comes first.
 
 **Considered and not needed: parking a new thread of an ending group with its signals blocked** (fork branch
 `fix-group-end-park`, `ef6c6001`, not merged). After #33 a thread past the unlocked check of a claimed group end could
@@ -2083,7 +2085,10 @@ Failures seen that are not regressions; a PR may cite them, with the counts, ins
     6 to 16 s on 8 of 8 runs and DynamoRIO alone was bad on 4 of 8 (3 killed at 60 s, one watchdog exit), so the cap of #76 mostly ends it. The backpressure change
     (fork `fix-bp48-block`, not merged; lab-bp48tc 48224173469: 0 of 30 killed, `dr-jmp` 2 of 25) ended it more fully. The two flood variants are not ctests yet; `hold48 pile`
     is (`hold48-pile`). #76 bounds the memory; the stall is not gone on DynamoRIO alone.
-  - *The cap against small pod limits:* see "The bound's scale" under #76; the wrapper lowering `RLIMIT_SIGPENDING` is recommended, not built.
+  - *The cap against small pod limits:* see "The bound's scale" under #76; lowering `RLIMIT_SIGPENDING` in the wrapper is ruled out until our suspend needs no queue slot.
+  - *A full signal queue hangs every synch* (shipped): an app that fills its `RLIMIT_SIGPENDING` with a blocked real-time signal, then exits or
+    modifies code from another thread, hangs; native ends in 0.2 s (lab-hblock run 48401529085, 36 of 36 on 177684b4 and on ef7c4f0f). Our suspend is
+    queued with `rt_tgsigqueueinfo`, which fails with EAGAIN at the limit. Design under review: a suspend that needs no slot.
   - *A sender in another process using `rt_tgsigqueueinfo` on one of our threads* is not tagged (#77) and is taken as process-wide.
   - *A timed `FUTEX_WAIT` restarts with the app's full timeout* after a handler with `SA_RESTART`, where natively it is
     -ERESTART_RESTARTBLOCK and returns EINTR. Only a raw futex call with a relative timeout whose wait our handler ends (#72's window,
