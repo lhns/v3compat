@@ -1,17 +1,16 @@
-# One lab job per line: NAME COMMAND. A lab-* branch edits this file; every job builds the branch, and
-# /tmp/base (origin/main) when NAME starts with "ab". Lines starting with # are ignored.
-ab bash bench/ab.sh 6
-duck bash lab/stress.sh duck 240
-siga bash lab/stress.sh sig 434
-sigb bash lab/stress.sh sig 433
-sigc bash lab/stress.sh sig 433
-regc bash lab/stress.sh regc 340
-regd bash lab/stress.sh regd 340
-shorta bash lab/stress.sh short 1500
-shortb bash lab/stress.sh short 1500
-shortc bash lab/stress.sh short 1500
-vkill bash lab/stress.sh vkill 100
-# The javac crash under any client (plan, Open items): uncomment on a lab branch.
-# javac bash lab/javac.sh 8
-# vfork_exit and a lost SIGCHLD, base (origin/main) against this branch, EPYC 7763 only: over-launch, most runners skip.
-# ab-vfx bash lab/vfxab.sh 500
+# vfork-group-end: base (origin/main, fork ef7c4f0f) against fork fix-group-end-handoff (bdabba1), native alongside, interleaved per round.
+abvge1 bash lab/vge.sh 85 "base fix native"
+abvge2 bash lab/vge.sh 85 "base fix native"
+abvge3 bash lab/vge.sh 85 "base fix native"
+abvge4 bash lab/vge.sh 85 "base fix native"
+abvge5 bash lab/vge.sh 85 "base fix native"
+abvge6 bash lab/vge.sh 85 "base fix native"
+abvge7 bash lab/vge.sh 85 "base fix native"
+abvge8 bash lab/vge.sh 85 "base fix native"
+abvge9 bash lab/vge.sh 85 "base fix native"
+abvge10 bash lab/vge.sh 85 "base fix native"
+abvge11 bash lab/vge.sh 85 "base fix native"
+abvge12 bash lab/vge.sh 85 "base fix native"
+# A parent stuck in its end (core dump to a pipe that waits 20 s): the vfork child takes the kept lock over after 5 s.
+abstuck1 python3 lab/vgestuck.py 8 "base fix native"
+abstuck2 python3 lab/vgestuck.py 8 "base fix native"
