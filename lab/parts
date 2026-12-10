@@ -1,14 +1,14 @@
-# The abort-delay curve on the plain build (fork 177684b4), untraced, TE_STAMP unset, 128 threads: N = 2, 5, 10 ms
-# against native; w arms log main's context switches from the faulter (lab-abortcurve)
-ac1 NOTRACE=1 bash lab/exitstall.sh 2000 'c2qx128 c5qx128 c10qx128 n2qx128 n5qx128 n10qx128 c2qwx128 c5qwx128'
-ac2 NOTRACE=1 bash lab/exitstall.sh 2000 'c2qx128 c5qx128 c10qx128 n2qx128 n5qx128 n10qx128 c2qwx128 c5qwx128'
-ac3 NOTRACE=1 bash lab/exitstall.sh 2000 'c2qx128 c5qx128 c10qx128 n2qx128 n5qx128 n10qx128 c2qwx128 c5qwx128'
-ac4 NOTRACE=1 bash lab/exitstall.sh 2000 'c2qx128 c5qx128 c10qx128 n2qx128 n5qx128 n10qx128 c2qwx128 c5qwx128'
-ac5 NOTRACE=1 bash lab/exitstall.sh 2000 'c2qx128 c5qx128 c10qx128 n2qx128 n5qx128 n10qx128 c2qwx128 c5qwx128'
-ac6 NOTRACE=1 bash lab/exitstall.sh 2000 'c2qx128 c5qx128 c10qx128 n2qx128 n5qx128 n10qx128 c2qwx128 c5qwx128'
-ac7 NOTRACE=1 bash lab/exitstall.sh 2000 'c2qx128 c5qx128 c10qx128 n2qx128 n5qx128 n10qx128 c2qwx128 c5qwx128'
-ac8 NOTRACE=1 bash lab/exitstall.sh 2000 'c2qx128 c5qx128 c10qx128 n2qx128 n5qx128 n10qx128 c2qwx128 c5qwx128'
-ac9 NOTRACE=1 bash lab/exitstall.sh 2000 'c2qx128 c5qx128 c10qx128 n2qx128 n5qx128 n10qx128 c2qwx128 c5qwx128'
-ac10 NOTRACE=1 bash lab/exitstall.sh 2000 'c2qx128 c5qx128 c10qx128 n2qx128 n5qx128 n10qx128 c2qwx128 c5qwx128'
-ac11 NOTRACE=1 bash lab/exitstall.sh 2000 'c2qx128 c5qx128 c10qx128 n2qx128 n5qx128 n10qx128 c2qwx128 c5qwx128'
-ac12 NOTRACE=1 bash lab/exitstall.sh 2000 'c2qx128 c5qx128 c10qx128 n2qx128 n5qx128 n10qx128 c2qwx128 c5qwx128'
+# Dose test: main runs K never-run functions between go and _exit (K = 0, 16, 64), plain build 177684b4, untraced,
+# TE_STAMP unset, 128 threads, abort 5 ms after go, native alongside; the w arm samples main from the faulter (lab-abortdose)
+ad1 NOTRACE=1 bash lab/exitstall.sh 2500 'c5qx128 c5qk16x128 c5qk64x128 n5qk64x128 c5qwk64x128'
+ad2 NOTRACE=1 bash lab/exitstall.sh 2500 'c5qx128 c5qk16x128 c5qk64x128 n5qk64x128 c5qwk64x128'
+ad3 NOTRACE=1 bash lab/exitstall.sh 2500 'c5qx128 c5qk16x128 c5qk64x128 n5qk64x128 c5qwk64x128'
+ad4 NOTRACE=1 bash lab/exitstall.sh 2500 'c5qx128 c5qk16x128 c5qk64x128 n5qk64x128 c5qwk64x128'
+ad5 NOTRACE=1 bash lab/exitstall.sh 2500 'c5qx128 c5qk16x128 c5qk64x128 n5qk64x128 c5qwk64x128'
+ad6 NOTRACE=1 bash lab/exitstall.sh 2500 'c5qx128 c5qk16x128 c5qk64x128 n5qk64x128 c5qwk64x128'
+ad7 NOTRACE=1 bash lab/exitstall.sh 2500 'c5qx128 c5qk16x128 c5qk64x128 n5qk64x128 c5qwk64x128'
+ad8 NOTRACE=1 bash lab/exitstall.sh 2500 'c5qx128 c5qk16x128 c5qk64x128 n5qk64x128 c5qwk64x128'
+ad9 NOTRACE=1 bash lab/exitstall.sh 2500 'c5qx128 c5qk16x128 c5qk64x128 n5qk64x128 c5qwk64x128'
+ad10 NOTRACE=1 bash lab/exitstall.sh 2500 'c5qx128 c5qk16x128 c5qk64x128 n5qk64x128 c5qwk64x128'
+ad11 NOTRACE=1 bash lab/exitstall.sh 2500 'c5qx128 c5qk16x128 c5qk64x128 n5qk64x128 c5qwk64x128'
+ad12 NOTRACE=1 bash lab/exitstall.sh 2500 'c5qx128 c5qk16x128 c5qk64x128 n5qk64x128 c5qwk64x128'

@@ -6,6 +6,8 @@
 # (c20q) runs without TE_STAMP, as ctest does; xCAP (c10x128) sets the churning threads; o is c with $OPTS in
 # V3COMPAT_DR_OPTS. NOTRACE=1: no bpftrace, only the statuses.
 # A w suffix after q (c2qwx128) sets TE_CSW=1: the faulter logs main's context switches over its sleep (@@C).
+# A kK part before xCAP (c5qk128x128) sets TE_K=K: main runs K never-run functions between go and _exit.
+# Every non-3 run keeps its stderr as lab-out/err-ARM-I.txt.
 # lab/exitstall.py turns the trace into RESULT lines.
 grep -m1 "model name" /proc/cpuinfo; uname -r; nproc
 ulimit -c 0
@@ -21,10 +23,17 @@ if [ -z "$NOTRACE" ]; then
   grep -q '@@B ready' lab-out/bt.txt || { echo "RESULT bpftrace did not start"; cat lab-out/bt.err; exit 1; }
 fi
 : > lab-out/runs.txt
+# kK arms: main's cost for the K new functions under the client (TE_KCAL, abort 1 s late, 10 runs each).
+for k in $(echo $ARMS | tr ' ' '\n' | grep '^c' | grep -o 'k[0-9]*' | sort -u | tr -d k); do
+  for r in $(seq 10); do
+    env -u TE_STAMP TE_KCAL=1 TE_K=$k TE_POSTMS=1000 build/inst/bin/v3compat-run -- build/test/group_end 128 300 post abrt vfork 2>&1 >/dev/null | grep '^@@K'
+  done | awk '{print $2/1e6}' | sort -g | awk -v k=$k '{x[NR]=$1} END {printf "RESULT calibration K=%d: main ms over %d runs: median %.2f max %.2f\n", k, NR, x[int((NR+1)/2)], x[NR]}'
+done
 for i in $(seq "$N"); do
   for a in $ARMS; do
     # ARM: b base, c this branch, o this branch with $OPTS, n native; then TE_POSTMS, q (no stamps), xCAP threads.
     cap=64; spec=${a#?}; case $spec in *x*) cap=${spec#*x}; spec=${spec%x*} ;; esac
+    k=0; case $spec in *k*) k=${spec#*k}; spec=${spec%k*} ;; esac
     pm=$spec; cw=; case $pm in *w) pm=${pm%w}; cw="TE_CSW=1" ;; esac
     st=1; case $pm in *q) pm=${pm%q}; st= ;; esac
     opts=
@@ -36,13 +45,14 @@ for i in $(seq "$N"); do
     esac
     # An empty TE_STAMP still counts as set: unset it for q arms.
     stv=TE_STAMP=1; [ -z "$st" ] && stv="-u TE_STAMP"
-    env $stv $cw V3COMPAT_DR_OPTS=$opts TE_POSTMS=$pm $pre -- "$T" $cap 300 post abrt vfork >/dev/null 2>lab-out/e.txt &
+    env $stv $cw TE_K=$k V3COMPAT_DR_OPTS=$opts TE_POSTMS=$pm $pre -- "$T" $cap 300 post abrt vfork >/dev/null 2>lab-out/e.txt &
     p=$!; t=0
     while kill -0 $p 2>/dev/null && [ $t -lt 300 ]; do sleep 0.1; t=$((t + 1)); done
     hang=0; kill -0 $p 2>/dev/null && { hang=1; kill -9 $p; }
     wait $p; rc=$?
     w=0; while pgrep -x group_end >/dev/null && [ $w -lt 20 ]; do sleep 0.1; w=$((w + 1)); done
     out=0; pgrep -x group_end >/dev/null && { out=1; pkill -9 -x group_end; }
+    [ $rc != 3 ] && cp lab-out/e.txt lab-out/err-$a-$i.txt
     grep '^@@H' lab-out/e.txt | sed "s/^/$a /" >> lab-out/holds.txt
     echo "@@R $a $i $p $rc $hang $out $(grep '^@@T' lab-out/e.txt | awk '{print $2 "=" $3}' | tr '\n' ' ')$(grep -m1 '^@@C' lab-out/e.txt)" >> lab-out/runs.txt
   done
